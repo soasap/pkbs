@@ -20,6 +20,9 @@
   <form class="card" method="post" onsubmit="return confirm('Delete your account and profile for good?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete">
     <h3>Delete my account</h3>
     <p class="small muted">This removes your profile, photos, interests and messages. It cannot be undone.</p>
+    <label for="reason">Why are you leaving? (optional, helps us improve)</label>
+    <select id="reason" name="reason"><option value="">Rather not say</option>{% for r in leave_reasons %}<option>{{ r }}</option>{% endfor %}</select>
+    <label for="note">Anything else? (optional)</label><input id="note" type="text" name="note" maxlength="300">
     <label>Your password</label><input type="password" name="current" required>
     <div class="form-actions"><button class="btn small danger">Delete for good</button></div>
   </form>

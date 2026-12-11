@@ -7,7 +7,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from app import db
-from app.services import mailer, security
+from app.services import geo, mailer, security
 from app.services.security import current_user, login_required
 
 bp = Blueprint("auth", __name__)
@@ -71,6 +71,9 @@ def join():
             problem = "Please accept the Terms and Privacy Policy."
         elif db.query("SELECT id FROM pk_users WHERE email = ?", (email,), one=True):
             problem = "That email already has an account. Please log in, or use Forgot password."
+        elif db.scalar("SELECT COUNT(*) AS n FROM pk_departed WHERE email_hash = ? AND was_suspended = 1",
+                       (email_hash(email),)):
+            problem = "This email cannot be used to join. Please contact us if you think this is a mistake."
         if problem:
             flash(problem)
             return render_template("auth/join.html", form=form), 400
@@ -82,9 +85,14 @@ def join():
                    "birth_date, updated_at) VALUES (?, 'draft', ?, ?, ?, ?, ?, ?)",
                    (uid, form.get("created_for") or "Myself", form.get("first_name", "").strip()[:50], gender,
                     "Man" if gender == "Woman" else "Woman", birth.isoformat(), now))
+        # came back? link the new account to their old history line so matchmakers can check them
+        before = db.scalar("SELECT id FROM pk_departed WHERE email_hash = ? ORDER BY id DESC LIMIT 1", (email_hash(email),))
+        if before:
+            db.execute("UPDATE pk_users SET returned_from = ? WHERE id = ?", (before, uid))
         user = db.query("SELECT * FROM pk_users WHERE id = ?", (uid,), one=True)
         send_verify_email(user)
         security.login_user(user)
+        geo.record(uid, "signup")
         flash("Welcome! We sent you an email to confirm your address. Next, let's build your profile.")
         return redirect(url_for("profile.edit", step="basics"))
     return render_template("auth/join.html", form=form)
@@ -133,6 +141,7 @@ def login():
             flash("This account is suspended. Please contact us if you think this is a mistake.")
             return render_template("auth/login.html"), 403
         security.login_user(user)
+        geo.record(user["id"], "login")
         return redirect(_safe_next(request.args.get("next", "")))
     return render_template("auth/login.html")
 
@@ -214,19 +223,45 @@ def settings():
             elif u["role"] >= db.ROLE_SUPER:
                 flash("The Super Admin account cannot be deleted here.")
             else:
-                delete_member(u["id"])
+                delete_member(u["id"], "self", request.form.get("reason"), request.form.get("note"))
                 security.logout_user()
                 flash("Your account and profile are deleted. We wish you all the best.")
                 return redirect(url_for("main.home"))
         return redirect(url_for("auth.settings"))
     prof = db.query("SELECT hidden FROM pk_profiles WHERE user_id = ?", (u["id"],), one=True) or {"hidden": 0}
-    return render_template("auth/settings.html", hidden=prof["hidden"])
+    return render_template("auth/settings.html", hidden=prof["hidden"], leave_reasons=LEAVE_REASONS)
 
 
-def delete_member(uid: int) -> None:
-    """Removes a member. The database links (ON DELETE CASCADE) remove their profile, photos, interests,
-    messages and lists; reports and admin records are kept with the member link cleared."""
+LEAVE_REASONS = ["Found my match on PKBS", "Found my match elsewhere", "Taking a break", "Not enough matches",
+                 "Too expensive", "Privacy worries", "Other"]
+
+
+def email_hash(email: str) -> str:
+    """A one-way code for an email: we can recognise it again, but nobody can read it back."""
+    import hashlib
+    salt = current_app.config.get("SECRET_KEY") or ""
+    return hashlib.sha256(f"{salt}:email:{email.strip().lower()}".encode()).hexdigest()
+
+
+def delete_member(uid: int, how: str = "self", reason: str | None = None, note: str | None = None) -> None:
+    """Removes a member. First a private history line is kept in pk_departed (when they joined and left, why,
+    state, city, gender, birth year, community, plan, their matchmaker; no name, photos, phone or messages;
+    email only as a hash). Then the database links (ON DELETE CASCADE) remove their profile, photos,
+    interests, messages and lists; reports and admin records are kept with the member link cleared."""
+    u = db.query("SELECT u.*, p.gender, p.birth_date, p.state, p.city, p.community FROM pk_users u "
+                 "LEFT JOIN pk_profiles p ON p.user_id = u.id WHERE u.id = ?", (uid,), one=True)
+    if u:
+        born = str(u.get("birth_date") or "")[:4]
+        db.execute("INSERT INTO pk_departed (email_hash, former_ref, joined_at, left_at, how, reason, note, gender, "
+                   "birth_year, state, city, community, plan, was_suspended, former_admin_id) "
+                   "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                   (email_hash(u["email"]), f"PK{10000 + uid}", u["created_at"], db.now(), how,
+                    (reason or None) and reason[:40], (note or None) and note[:300], u.get("gender"),
+                    int(born) if born.isdigit() else None, u.get("state"), u.get("city"), u.get("community"),
+                    u["plan"], 0 if u["is_active"] else 1, u.get("admin_id")))
     db.execute("UPDATE pk_reports SET details = NULL WHERE reporter_id = ?", (uid,))
+    from app.services import assign
+    assign.move_members_of(uid)            # an Admin leaving: their members go to another admin first
     db.execute("DELETE FROM pk_users WHERE id = ?", (uid,))
     db.execute("INSERT INTO pk_audit (actor_id, target_id, action, details, created_at) VALUES (?, ?, ?, ?, ?)",
                (None, None, "account_deleted", f"member #{uid}", db.now()))

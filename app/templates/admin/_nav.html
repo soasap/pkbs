@@ -1,6 +1,12 @@
-{# Admin menu #}
+{# Admin menu. Calls: voice/video calls started from Customers or a profile. Matchmakers (Pelli Peddalu) see Customer management; the Super Admin also sees Matchmaker
+   management and the audit log. The map shows for the Super Admin and for matchmakers allowed to use it. #}
 <nav class="tabs">
-  <a href="{{ url_for('admin.dashboard') }}">Overview</a><a href="{{ url_for('admin.profiles') }}">Profiles to check</a>
-  <a href="{{ url_for('admin.photos') }}">Photos to check</a><a href="{{ url_for('admin.reports') }}">Reports</a>
-  <a href="{{ url_for('admin.member_list') }}">Members</a><a href="{{ url_for('admin.team') }}">Admins by area</a>{% if me.role >= ROLE_SUPER %}<a href="{{ url_for('admin.audit') }}">Audit log</a>{% endif %}
+  <a href="{{ url_for('admin.dashboard') }}" class="{{ 'on' if request.endpoint == 'admin.dashboard' }}">Overview</a>
+  <a href="{{ url_for('admin.customers') }}" class="{{ 'on' if request.endpoint == 'admin.customers' }}">Customers</a>
+  {% if me.role >= ROLE_SUPER %}<a href="{{ url_for('admin.admins') }}" class="{{ 'on' if request.endpoint == 'admin.admins' }}">{{ PEDDALU }} · Matchmakers</a>{% endif %}
+  {% if me.role >= ROLE_SUPER or me.can_geo %}<a href="{{ url_for('admin.where') }}" class="{{ 'on' if request.endpoint == 'admin.where' }}">Login map</a>{% endif %}
+  <a href="{{ url_for('admin.profiles') }}" class="{{ 'on' if request.endpoint == 'admin.profiles' }}">Profiles to check</a><a href="{{ url_for('admin.photos') }}" class="{{ 'on' if request.endpoint == 'admin.photos' }}">Photos to check</a>
+  <a href="{{ url_for('admin.reports') }}" class="{{ 'on' if request.endpoint == 'admin.reports' }}">Reports</a><a href="{{ url_for('admin.member_list') }}" class="{{ 'on' if request.endpoint == 'admin.member_list' }}">Members</a>
+  <a href="{{ url_for('admin.call_list') }}" class="{{ 'on' if request.endpoint == 'admin.call_list' }}">Calls</a>
+  <a href="{{ url_for('admin.team') }}" class="{{ 'on' if request.endpoint == 'admin.team' }}">By area</a>{% if me.role >= ROLE_SUPER %}<a href="{{ url_for('admin.escalations') }}" class="{{ 'on' if request.endpoint == 'admin.escalations' }}">To validate</a><a href="{{ url_for('admin.departed') }}" class="{{ 'on' if request.endpoint == 'admin.departed' }}">Left members</a><a href="{{ url_for('admin.audit') }}" class="{{ 'on' if request.endpoint == 'admin.audit' }}">Audit log</a>{% endif %}
 </nav>

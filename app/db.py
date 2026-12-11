@@ -105,6 +105,7 @@ def now() -> datetime:
 # ---------- schema ----------
 # How the tables fit together (every arrow is a real foreign key, checked by the database):
 #
+#   pk_users.admin_id → pk_users   (every member is looked after by one Admin; cleared if that admin is deleted)
 #   pk_users ─┬─ pk_profiles   (one profile per account; deleted with the account)
 #             ├─ pk_photos     (up to 6 per member; deleted with the account)
 #             ├─ pk_interests  (from → to; one per pair and direction; never to yourself)
@@ -113,6 +114,9 @@ def now() -> datetime:
 #             ├─ pk_reports    (kept for safety records; the member link is cleared if an account is deleted)
 #             └─ pk_audit      (admin actions; kept, member link cleared on delete)
 #
+#   pk_login_events (where each join / login came from: city, state, country; deleted with the account)
+#   pk_users.returned_from → pk_departed.id   (someone who left and joined again; checked in code, see auth.join)
+#   pk_departed     (private history of members who left: no name, photos or messages; email only as a hash)
 #   pk_site_switch  (exactly one row; live = FALSE shows Coming Soon, TRUE opens the site)
 #
 # {ID} is the auto-numbered key, {REF} the matching type for links to it, {BLOB} the photo bytes.
@@ -130,7 +134,11 @@ CREATE TABLE IF NOT EXISTS pk_users (
   plan_until DATETIME NULL,
   stripe_customer VARCHAR(64) NULL,
   created_at DATETIME NOT NULL,
-  last_login_at DATETIME NULL
+  last_login_at DATETIME NULL,
+  admin_id {REF} NULL,
+  can_geo SMALLINT NOT NULL DEFAULT 0 CHECK (can_geo IN (0, 1)),
+  returned_from {REF} NULL,
+  FOREIGN KEY (admin_id) REFERENCES pk_users(id) ON DELETE SET NULL
 );
 CREATE TABLE IF NOT EXISTS pk_profiles (
   user_id {REF} NOT NULL PRIMARY KEY,
@@ -276,6 +284,63 @@ CREATE TABLE IF NOT EXISTS pk_audit (
   FOREIGN KEY (actor_id) REFERENCES pk_users(id) ON DELETE SET NULL,
   FOREIGN KEY (target_id) REFERENCES pk_users(id) ON DELETE SET NULL
 );
+CREATE TABLE IF NOT EXISTS pk_login_events (
+  id {ID},
+  user_id {REF} NOT NULL,
+  event_type VARCHAR(10) NOT NULL CHECK (event_type IN ('login', 'signup')),
+  ip_hash VARCHAR(64) NULL,
+  country VARCHAR(60) NULL,
+  country_code VARCHAR(2) NULL,
+  region VARCHAR(80) NULL,
+  city VARCHAR(80) NULL,
+  latitude DECIMAL(7, 2) NULL,
+  longitude DECIMAL(7, 2) NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS pk_departed (
+  id {ID},
+  email_hash VARCHAR(64) NOT NULL,
+  former_ref VARCHAR(12) NULL,
+  joined_at DATETIME NULL,
+  left_at DATETIME NOT NULL,
+  how VARCHAR(12) NOT NULL DEFAULT 'self' CHECK (how IN ('self', 'removed')),
+  reason VARCHAR(40) NULL,
+  note VARCHAR(300) NULL,
+  gender VARCHAR(10) NULL,
+  birth_year SMALLINT NULL,
+  state VARCHAR(30) NULL,
+  city VARCHAR(80) NULL,
+  community VARCHAR(80) NULL,
+  plan VARCHAR(20) NULL,
+  was_suspended SMALLINT NOT NULL DEFAULT 0 CHECK (was_suspended IN (0, 1)),
+  former_admin_id {REF} NULL,
+  FOREIGN KEY (former_admin_id) REFERENCES pk_users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS pk_calls (
+  id {ID},
+  caller_id {REF} NULL,
+  member_id {REF} NOT NULL,
+  room VARCHAR(64) NOT NULL UNIQUE,
+  kind VARCHAR(10) NOT NULL DEFAULT 'video' CHECK (kind IN ('video', 'voice')),
+  created_at DATETIME NOT NULL,
+  ended_at DATETIME NULL,
+  FOREIGN KEY (caller_id) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (member_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS pk_member_log (
+  id {ID},
+  member_id {REF} NOT NULL,
+  author_id {REF} NULL,
+  kind VARCHAR(12) NOT NULL DEFAULT 'note' CHECK (kind IN ('note', 'visit', 'call', 'concern', 'escalate')),
+  body VARCHAR(4000) NOT NULL,
+  created_at DATETIME NOT NULL,
+  resolved_at DATETIME NULL,
+  resolved_by {REF} NULL,
+  FOREIGN KEY (member_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (author_id) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (resolved_by) REFERENCES pk_users(id) ON DELETE SET NULL
+);
 CREATE TABLE IF NOT EXISTS pk_site_switch (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
   live BOOLEAN NOT NULL DEFAULT FALSE CHECK (live IN (0, 1))
@@ -283,6 +348,11 @@ CREATE TABLE IF NOT EXISTS pk_site_switch (
 """
 # Indexes for the searches and lists the site runs most often.
 INDEXES = [
+    "CREATE INDEX pk_idx_users_admin ON pk_users (admin_id, role)",
+    "CREATE INDEX pk_idx_login_time ON pk_login_events (created_at)",
+    "CREATE INDEX pk_idx_departed_email ON pk_departed (email_hash)",
+    "CREATE INDEX pk_idx_departed_time ON pk_departed (left_at)",
+    "CREATE INDEX pk_idx_login_user ON pk_login_events (user_id, created_at)",
     "CREATE INDEX pk_idx_prof_search ON pk_profiles (status, hidden, gender, birth_date)",
     "CREATE INDEX pk_idx_prof_place ON pk_profiles (state, religion, mother_tongue)",
     "CREATE INDEX pk_idx_photos_user ON pk_photos (user_id, status)",
@@ -293,6 +363,10 @@ INDEXES = [
     "CREATE INDEX pk_idx_views_viewed ON pk_views (viewed_id, viewed_at)",
     "CREATE INDEX pk_idx_reports_status ON pk_reports (status, created_at)",
     "CREATE INDEX pk_idx_audit_time ON pk_audit (created_at)",
+    "CREATE INDEX pk_idx_calls_member ON pk_calls (member_id, ended_at, created_at)",
+    "CREATE INDEX pk_idx_calls_caller ON pk_calls (caller_id, created_at)",
+    "CREATE INDEX pk_idx_member_log ON pk_member_log (member_id, created_at)",
+    "CREATE INDEX pk_idx_member_log_open ON pk_member_log (kind, resolved_at)",
 ]
 
 

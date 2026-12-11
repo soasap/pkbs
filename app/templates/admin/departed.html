@@ -1,0 +1,20 @@
+{# Members who left: private history for the Super Admin. No names, photos, phone or messages are kept;
+   the email is kept only as a one-way code so a suspended person cannot join again. #}
+{% extends "base.html" %}{% block title %}Left members{% endblock %}
+{% block content %}
+<h1>Members who left</h1>{% include "admin/_nav.html" %}
+<p class="muted small">Private to the Super Admin. Names, photos, phone numbers and messages were deleted with the account.</p>
+<div class="grid" style="margin-bottom:14px">{% for r in reasons %}<div class="card"><h2>{{ r.n }}</h2><p class="small muted">{{ r.reason }}</p></div>{% endfor %}</div>
+<div class="card" style="overflow-x:auto">
+<table class="table">
+  <tr><th>Was</th><th>Joined</th><th>Left</th><th>How</th><th>Why</th><th></th><th>Born</th><th>City, state</th><th>Community</th><th>Plan</th><th>{{ PEDDA }}</th><th>Came back</th></tr>
+  {% for r in rows %}<tr><td>{{ r.former_ref }}</td><td class="small">{{ (r.joined_at|string)[:10] }}</td><td class="small">{{ (r.left_at|string)[:10] }}</td>
+    <td>{{ 'Deleted own account' if r.how == 'self' else 'Removed by us' }}{% if r.was_suspended %} <span class="pill bad">was suspended</span>{% endif %}</td>
+    <td class="small">{{ r.reason or '—' }}{% if r.note %}<br><span class="muted">{{ r.note }}</span>{% endif %}</td>
+    <td>{{ 'F' if r.gender == 'Woman' else ('M' if r.gender == 'Man' else '') }}</td><td>{{ r.birth_year or '' }}</td>
+    <td class="small">{{ r.city or '' }}{{ ', ' if r.city and r.state }}{{ r.state or '' }}</td><td class="small">{{ r.community or '' }}</td>
+    <td>{{ r.plan or '' }}</td><td class="small">{{ r.admin_email or '—' }}</td>
+    <td>{% if r.back_id %}<a href="{{ url_for('profile.view', uid=r.back_id) }}">PK{{ 10000 + r.back_id }}</a>{% else %}—{% endif %}</td></tr>
+  {% else %}<tr><td colspan="12">No one has left yet.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

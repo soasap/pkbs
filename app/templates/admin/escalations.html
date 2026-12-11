@@ -1,0 +1,20 @@
+{# Super Admin queue: customers a matchmaker asked to be validated again (from the private customer log). #}
+{% extends "base.html" %}{% block title %}To validate{% endblock %}
+{% block content %}
+<h1>To validate</h1>{% include "admin/_nav.html" %}
+<p class="muted small">A matchmaker wrote "Ask Super Admin to validate" in a customer's log. Open the customer, read the whole log,
+  check, write what you found, then mark it checked.</p>
+<div class="card" style="overflow-x:auto">
+<table class="table">
+  <tr><th>When (UTC)</th><th>Customer</th><th>Asked by</th><th>What they wrote</th><th>Status</th></tr>
+  {% for r in rows %}<tr>
+    <td class="small">{{ (r.created_at|string)[:16] }}</td>
+    <td><a href="{{ url_for('profile.view', uid=r.member_id) }}#log">{{ r.ref }}</a> {{ r.member_name or '' }}</td>
+    <td class="small">{{ r.author_name or '—' }}</td>
+    <td class="small" style="max-width:420px">{{ r.body }}</td>
+    <td>{% if r.resolved_at %}<span class="pill ok">Checked</span>{% else %}
+      <form method="post" action="{{ url_for('admin.resolve_log', lid=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny">Mark checked</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5">Nothing waiting.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

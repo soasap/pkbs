@@ -1,4 +1,35 @@
-{# Step tabs shown above every profile editing step #}
-<nav class="tabs" aria-label="Profile steps">
-  {% for s in order %}<a class="{{ 'on' if s == step }}" href="{{ url_for('profile.edit', step=s) }}">{{ loop.index }}. {{ steps[s][0] if s in steps else 'Photos' }}</a>{% endfor %}
+{# Profile steps as a ribbon of medallions: icon + number + name, in the four theme colours, joined by a gold line.
+   The current step glows gold; a finished step (all its required boxes filled) shows a green tick.
+   Pointing at a step makes it grow a little. #}
+{% set icons = {
+  'basics':    '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
+  'location':  '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  'career':    '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/>',
+  'family':    '<circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="12" cy="13" r="2.5"/><path d="M2 20c0-3 2-6 5-6M22 20c0-3-2-6-5-6M8 21c0-2.5 2-4 4-4s4 1.5 4 4"/>',
+  'lifestyle': '<path d="M2 20 9 8l4 7 3-4 6 9z"/><circle cx="18" cy="5" r="2"/>',
+  'horoscope': '<path d="M12 2l2.6 6.3L21 9l-5 4.4L17.5 20 12 16.6 6.5 20 8 13.4 3 9l6.4-.7z"/>',
+  'about':     '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+  'partner':   '<circle cx="9" cy="14" r="5"/><circle cx="15" cy="14" r="5"/><path d="M9 4l1.5 3M15 4l-1.5 3"/>',
+  'photos':    '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/>',
+} %}
+{% set colours = ['var(--brand)', 'var(--green)', 'var(--teal)', 'var(--orange)'] %}
+<nav class="step-ribbon" aria-label="Profile steps">
+  {% for s in order %}
+    {% if s == 'photos' %}
+      {% set done = (photos is defined and photos) %}
+      {% set label = 'Photos' %}
+    {% else %}
+      {% set req = steps[s][1] | selectattr(4) | map(attribute=0) | list %}
+      {% set ns = namespace(ok=true) %}
+      {% for col in req %}{% if not p[col] %}{% set ns.ok = false %}{% endif %}{% endfor %}
+      {% set done = ns.ok and req %}
+      {% set label = steps[s][0] %}
+    {% endif %}
+    <a class="step {{ 'on' if s == step }} {{ 'done' if done }}" href="{{ url_for('profile.edit', step=s) }}"
+       style="--c: {{ colours[loop.index0 % 4] }}" {% if s == step %}aria-current="step"{% endif %}>
+      <span class="medal"><svg viewBox="0 0 24 24" aria-hidden="true">{{ icons[s] | safe }}</svg>
+        <b class="num">{{ loop.index }}</b>{% if done %}<i class="tick" aria-label="done">&#10003;</i>{% endif %}</span>
+      <span class="name">{{ label }}</span>
+    </a>
+  {% endfor %}
 </nav>

@@ -1,0 +1,24 @@
+{# Search boxes shared by Customer management and Matchmaker management.
+   kind = 'customers' or 'admins'. Names take a * wildcard: Pri* starts with, *reddy ends with. #}
+<form class="card find" method="get">
+  <div class="find-grid">
+    <label>First name<input type="text" name="first" value="{{ f.first }}" placeholder="Pri* or *ya"></label>
+    <label>Last name<input type="text" name="last" value="{{ f.last }}" placeholder="*reddy"></label>
+    <label>City<input type="text" name="city" value="{{ f.city }}"></label>
+    <label>State<select name="state"><option value="">Any state</option>{% for s in C.US_STATES %}<option {{ 'selected' if f.state == s }}>{{ s }}</option>{% endfor %}</select></label>
+    <label>Email or PK number<input type="text" name="q" value="{{ f.q }}" placeholder="name@mail.com or PK10234"></label>
+    {% if kind == 'customers' %}
+    <label>Female or male<select name="gender"><option value="">Both</option><option value="Woman" {{ 'selected' if f.gender == 'Woman' }}>Female (brides)</option><option value="Man" {{ 'selected' if f.gender == 'Man' }}>Male (grooms)</option></select></label>
+    <label>Age from<input type="number" name="age_min" min="18" max="90" value="{{ f.age_min }}" placeholder="18"></label>
+    <label>Age to<input type="number" name="age_max" min="18" max="90" value="{{ f.age_max }}" placeholder="90"></label>
+    <label>Caste / community<input type="text" name="community" value="{{ f.community }}" placeholder="Reddy, Iyer*, *Jain"></label>
+    <label>Profile<select name="status"><option value="">Any</option>{% for s in ['approved','pending','draft','rejected'] %}<option value="{{ s }}" {{ 'selected' if f.status == s }}>{{ s|capitalize }}</option>{% endfor %}</select></label>
+    {% endif %}
+    {% if geo %}<label>Logged in from<input type="text" name="from" value="{{ f.from }}" placeholder="city, state or country"></label>{% endif %}
+    {% if kind == 'customers' %}<label class="check"><input type="checkbox" name="mine" value="1" {{ 'checked' if f.mine }}> Only my members</label>
+    <label class="check"><input type="checkbox" name="returning" value="1" {{ 'checked' if f.returning }}> Only people who came back</label>{% endif %}
+  </div>
+  <div class="row"><button class="btn">Search</button>
+    <a class="btn line" href="{{ url_for(request.endpoint) }}">Clear</a>
+    {% if kind == 'admins' %}<a class="btn line" href="{{ url_for('admin.admins', all=1) }}">Show all</a>{% endif %}</div>
+</form>

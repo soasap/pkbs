@@ -1,0 +1,51 @@
+{# Find: search customers (brides and grooms) by name, city, state, email or PK number.
+   The Super Admin can switch to searching Admins; clicking an admin's member count lists all their members. #}
+{% extends "base.html" %}{% block title %}Find{% endblock %}
+{% block content %}
+<h1>Find</h1>{% include "admin/_nav.html" %}
+<form class="card find" method="get">
+  {% if me.role >= ROLE_SUPER %}
+  <div class="who" role="radiogroup" aria-label="Who are you checking">
+    <span class="small muted">Who are you checking?</span>
+    <label class="{{ 'on' if who == 'customers' }}"><input type="radio" name="who" value="customers" {{ 'checked' if who == 'customers' }} onchange="this.form.submit()"> Customers (brides &amp; grooms)</label>
+    <label class="{{ 'on' if who == 'admins' }}"><input type="radio" name="who" value="admins" {{ 'checked' if who == 'admins' }} onchange="this.form.submit()"> Admins</label>
+  </div>
+  {% endif %}
+  <div class="find-grid">
+    <label>First name<input type="text" name="first" value="{{ f.first }}"></label>
+    <label>Last name<input type="text" name="last" value="{{ f.last }}"></label>
+    <label>City<input type="text" name="city" value="{{ f.city }}"></label>
+    <label>State<select name="state"><option value="">Any state</option>{% for s in C.US_STATES %}<option {{ 'selected' if f.state == s }}>{{ s }}</option>{% endfor %}</select></label>
+    <label>Email or PK number<input type="text" name="q" value="{{ f.q }}" placeholder="name@mail.com or PK10234"></label>
+    {% if who == 'customers' %}
+    <label>Bride or groom<select name="gender"><option value="">Both</option><option value="Woman" {{ 'selected' if f.gender == 'Woman' }}>Brides</option><option value="Man" {{ 'selected' if f.gender == 'Man' }}>Grooms</option></select></label>
+    <label>Profile<select name="status"><option value="">Any</option>{% for s in ['approved','pending','draft','rejected'] %}<option value="{{ s }}" {{ 'selected' if f.status == s }}>{{ s|capitalize }}</option>{% endfor %}</select></label>
+    <label class="check"><input type="checkbox" name="mine" value="1" {{ 'checked' if f.mine }}> Only my members</label>
+    {% endif %}
+  </div>
+  <div class="row"><button class="btn">Search</button><a class="btn line" href="{{ url_for('admin.find', who=who) }}">Clear</a></div>
+</form>
+
+{% if searched %}
+<p class="muted small">{{ rows|length }}{{ '+' if rows|length == 200 }} found.</p>
+<div class="card" style="overflow-x:auto">
+<table class="table">
+  {% if who == 'admins' %}
+  <tr><th>Name</th><th>Email</th><th>Role</th><th>City</th><th>State</th><th>Members</th></tr>
+  {% for r in rows %}<tr><td>{{ r.first_name or '' }} {{ r.last_name or '' }}{% if not r.is_active %} <span class="pill bad">Suspended</span>{% endif %}</td>
+    <td class="small">{{ r.email }}</td><td>{{ 'Super Admin' if r.role == 3 else 'Admin' }}</td><td>{{ r.city or '' }}</td><td>{{ r.state or '' }}</td>
+    <td><a href="{{ url_for('admin.member_list', admin=r.id) }}">{{ r.n_members }} members</a></td></tr>
+  {% else %}<tr><td colspan="6">No admins match.</td></tr>{% endfor %}
+  {% else %}
+  <tr><th>No.</th><th>Name</th><th></th><th>Age</th><th>City</th><th>State</th><th>Profile</th><th>Plan</th><th>Admin</th></tr>
+  {% for r in rows %}<tr><td><a href="{{ url_for('profile.view', uid=r.id) }}">{{ r.ref }}</a></td>
+    <td><a href="{{ url_for('profile.view', uid=r.id) }}">{{ r.first_name or '' }} {{ r.last_name or '' }}</a>{% if not r.is_active %} <span class="pill bad">Suspended</span>{% endif %}</td>
+    <td class="small">{{ 'Bride' if r.gender == 'Woman' else 'Groom' }}</td><td>{{ r.age or '' }}</td><td>{{ r.city or '' }}</td><td>{{ r.state or '' }}</td>
+    <td>{{ r.status or '' }}</td><td>{{ r.plan }}</td>
+    <td class="small">{% if r.admin_id %}<a href="{{ url_for('admin.member_list', admin=r.admin_id) }}">{{ r.admin_email }}</a>{% else %}—{% endif %}</td></tr>
+  {% else %}<tr><td colspan="9">No one matches. Try fewer boxes.</td></tr>{% endfor %}
+  {% endif %}
+</table>
+</div>
+{% endif %}
+{% endblock %}

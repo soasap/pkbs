@@ -47,7 +47,7 @@ The name comes from the four parts of the theme picture:
 | D12 | All pictures are drawn by us (no stock photos), one per page and profile step | Done |
 | D13 | Logo: PKBS medallion with the four words turning around it | Done |
 | D14 | Home page laid out like the theme picture, with login on top of it | Done |
-| D15 | Calling and video between admins and members | Under analysis (section 9) |
+| D15 | Calling and video between matchmakers / Super Admin and people: free Jitsi calls from the site, no phone numbers shown (9.1) | Done (Jitsi); real phone calls (Twilio) later if needed |
 | D16 | Photo-style pictures made by an image service, drawings as fallback | Script ready; needs an API key |
 | D17 | Personal pictures from the member's own photo, seen only by them and admins | Proposal (7.2) |
 | D18 | Personal pictures are made once per member and kept for their whole membership | Decided |
@@ -66,6 +66,11 @@ The name comes from the four parts of the theme picture:
 | D32 | When a member deletes their account, a private history line is kept (join/leave dates, reason, state, city, gender, birth year, community, plan, matchmaker); no name, photos, phone or messages; email only as a one-way code. Super Admin only. A suspended person's email cannot join again | Done |
 | D33 | Someone who left and joins again with the same email is recognised: the new account links to the old history line and shows a "Returning" label (with when and why they left) to matchmakers and the Super Admin | Done |
 | D34 | Login map shows matchmakers as green pins and members as maroon-gold dots, each can be switched on or off | Done |
+| D35 | Plans follow the big sites' format: free to join, build a profile, search and send a few interests; **Premium** (3, 6 or 12 months) to see contacts and talk; later a **Pelli Pedda Assisted** plan where a matchmaker searches for you. Prices: section 4.6 (proposal) | Decided; prices open (O4) |
+| D36 | **What makes PKBS different:** before Premium opens, the matchmaker visits the family at the address they gave, meets the parents, takes the photos and checks every detail in person (community, job, education, family). Always in person: no video visits. The visit is part of Premium (no extra fee). Everything is transparent and written in a visit log | Decided; to build (4.12) |
+| D37 | Admin = పెళ్ళి పెద్ద = Matchmaker: three names for the same role (role 2) | Decided |
+| D38 | **Private customer log:** on every customer's profile, matchmakers write as many entries as they like (home visit, call, note, concern). Every matchmaker and the Super Admin read the whole history; the customer never sees it. Entries cannot be edited | Done |
+| D39 | **Ask Super Admin to validate:** a matchmaker can post a log entry that goes to the Super Admin's "To validate" queue; the Super Admin checks, writes what they found and marks it checked | Done |
 | D19 | Personal pictures saved as files (one folder per member), only the path kept in the database | Decided; live storage choice open (O10) |
 
 ## 3. People and roles
@@ -120,10 +125,36 @@ Status path: **draft → pending → approved** (or **rejected** with a reason, 
 - If neither is Premium, both see an invitation to upgrade; either one upgrading opens it for both.
 - Messages are only between connected members.
 
-### 4.6 Premium
-- Monthly or yearly through Stripe; prices to be decided (open item O4).
-- Gives: unlimited interests, "who viewed me", higher ranking, and opens talking for the pair.
+### 4.6 Premium (same format as the big sites, D35)
+- Gives: unlimited interests, "who viewed me", higher ranking, and opens talking (full contact and chat) for the pair.
 - Admins are treated as Premium so they can check everything.
+- Paid through Stripe. Today the code has monthly and yearly; it changes to 3 / 6 / 12 months once prices are decided.
+
+**How the big sites charge (US App Store prices, checked December 2026)**
+
+| Site | Free | Paid plans (USD) | Extra |
+|---|---|---|---|
+| Shaadi.com (NRI app) | join, profile, browse, send interest | Gold 3 months $109.99 · Diamond 6 months $159.99 · Platinum+ 12 months $349.99 | "Plus" plans add top placement; Personalised plan gives a relationship advisor |
+| BharatMatrimony | join, profile, browse, send interest | Gold 3 months $109.99 · Diamond 3 months $139.99 · Platinum 3 months $169.99 · 6-month plans $199.99 to $299.99 | Profile highlighter $9 / 15 days; assisted service "TUM" $399.99 |
+
+What their paid plans open: contact numbers, unlimited chat, hidden photos and full names, voice and video calls, WhatsApp.
+
+**PKBS proposal (Suresh decides, open item O4)**
+
+| Plan | Length | Proposed price | Gives |
+|---|---|---|---|
+| Free | always | $0 | join, 8-step profile, photos, matches, search, 5 interests a day |
+| Premium | 3 months | about $49 | everything above + unlimited interests, who viewed me, contacts and chat |
+| Premium | 6 months | about $79 | same, longer |
+| Premium | 12 months | about $129 | same, best value |
+| Pelli Pedda Assisted | 3 months | about $299 (later) | a matchmaker from your area searches, shortlists and talks to the other family for you |
+
+**How PKBS is different from them**
+- **Home visit (D36):** before Premium opens, a matchmaker (పెళ్ళి పెద్ద) from the member's own city or state goes to the family's home, meets the parents, takes the photos and checks every detail in person, and writes it in a visit log. The big sites only check online.
+- Made for families: a parent can create and run the profile for a son or daughter.
+- Telugu culture in the look and words (Pellichupulu · Kutumbalu · Bandhutvalu · Sambaralu).
+- Lower prices than the big sites, and no free trial (D3).
+- Privacy: a member who leaves is fully removed; only an anonymous history line is kept (D32).
 
 ### 4.7 Safety
 - **Block**: both disappear for each other everywhere.
@@ -132,6 +163,7 @@ Status path: **draft → pending → approved** (or **rejected** with a reason, 
 - A visitor never sees profiles. Members see first name + initial until connected.
 
 ### 4.8 Admin and Super Admin
+- Customer log on every profile (D38) and the Super Admin's "To validate" queue (D39). Voice/video calls (9.1).
 - Queues: profiles to check, photos to check, reports.
 - Members list: find by email, name or PK number; suspend or reactivate.
 - **Admins by area**: one tab per state, admins listed by city.
@@ -159,6 +191,25 @@ Status path: **draft → pending → approved** (or **rejected** with a reason, 
 - `UPDATE pk_site_switch SET live = TRUE;` opens the site within 30 seconds; `FALSE` shows Coming Soon.
 - While off: visitors see only Coming Soon; admins can still log in and test the full site.
 - A new database always starts OFF. The table holds exactly one row and only true/false.
+
+### 4.12 Home visit before Premium (D36, to build)
+1. **Free first:** anyone joins free, builds a profile, looks at matches and sends a few interests (like the big sites).
+2. **Wants to subscribe:** the member presses "Subscribe" and chooses a Premium plan. The matchmaker for their city
+   (else state) is assigned as today (D23).
+3. **Schedule a day:** the member and the matchmaker agree on a date and time for the visit (member picks from the
+   matchmaker's free days; both get an email).
+4. **Visit in person, always:** the matchmaker goes to the address on the profile, meets the person and the
+   parents, takes the photos there, and checks: community / caste, job and employer, education, family details,
+   address. No video visits.
+5. **Visit log:** the matchmaker writes what they found in the customer's private log (D38, already built):
+   who was met, each detail checked, anything suspicious. Any number of entries, kept for every matchmaker and the
+   Super Admin to read later; the customer never sees them. If unsure, "Ask Super Admin to validate" (D39).
+6. **Result:** all good → payment goes through and Premium opens, with a "Verified by పెళ్ళి పెద్ద" badge on the
+   profile. Something not true → the matchmaker explains what to fix; no charge.
+7. The visit is included in the Premium price (no separate fee).
+
+Data to add when built: `pk_visits` (member, matchmaker, scheduled time, status, visited time). The notes from the
+visit go in `pk_member_log` (built).
 
 ## 5. Data design
 
@@ -334,7 +385,7 @@ Status: **proposal**, waiting for Suresh's go-ahead (open item O9).
 
 ![Where it runs](4_where_it_runs.png)
 
-## 9. Calling and video (analysis, not decided)
+## 9. Calling and video
 
 Goal: admins can call members, and connected members can talk by voice or video, **without anyone
 showing their own phone number**. Prices checked on 10 December 2026.
@@ -359,6 +410,22 @@ showing their own phone number**. Prices checked on 10 December 2026.
    pages, so admins never use their own phones and every call is logged. Google Voice is the
    zero-cost stop-gap for a few admins while we build it.
 3. Decide after a month of real numbers.
+
+### 9.1 Built: matchmaker calls with Jitsi (free)
+- **Who can call:** matchmakers and the Super Admin, from Customers (📞 voice / 🎥 video on each row), from
+  Matchmaker management (Super Admin calling a matchmaker) and from any profile page. Members cannot start calls.
+- **How it works:** each call gets a random room name (table `pk_calls`). The call opens in a new tab for the
+  caller. The person sees a green "… is calling you · Join call" bar on every PKBS page for 30 minutes or until the
+  caller presses End. Only that person can open their call.
+- **No phone numbers** are shown to either side; nothing from our database goes to Jitsi except the random room name.
+  Calls are encrypted on the way and not recorded.
+- **Calls page** (admin tab "Calls"): a matchmaker sees their own calls, the Super Admin sees everyone's; Rejoin / End.
+  Every call is also written to the audit log.
+- **Service:** setting `JITSI_DOMAIN`, default `meet.jit.si` (free, run by 8x8). On meet.jit.si the caller signs in
+  once with Google, GitHub or Facebook to open the room; the person joins without an account.
+- **Full privacy later:** run our own Jitsi server (free software, about $10–$20 a month for the server) and set
+  `JITSI_DOMAIN` to it. No code change.
+- **Next (not built):** calls between two connected members (same rule as chat); real phone ringing via Twilio.
 
 ## 10. Project rules (security)
 
@@ -385,8 +452,8 @@ showing their own phone number**. Prices checked on 10 December 2026.
 |---|---|---|
 | O1 | Community / caste list | Suresh |
 | O2 | Exact PKBS domain | Suresh |
-| O3 | Calling and video choice (section 9) | Suresh + Kasi |
-| O4 | Premium prices (monthly, yearly) | Suresh |
+| O3 | Calls: stay on free meet.jit.si, or own Jitsi server later; member-to-member calls? (9.1) | Suresh + Kasi |
+| O4 | Premium prices: 3 / 6 / 12 months and the Assisted plan (proposal in 4.6) | Suresh |
 | O5 | Aiven production and test databases | Suresh (Kasi guides) |
 | O6 | Photo-style pictures: get a Google AI Studio key, run `scripts/make_photos.py` | Suresh (script ready) |
 | O7 | Cream background: keep or change | Suresh |
@@ -398,7 +465,7 @@ showing their own phone number**. Prices checked on 10 December 2026.
 
 | Version | Date | What changed |
 |---|---|---|
-| 2.3 | 10 Dec 2026 | Test-data scripts: `load_test_data.py` adds, `remove_test_data.py` removes. New diagrams: behind the scenes (B1) and every member path (B2). Appendix A: full database design (tables, columns, sizes, keys, links) made from the code; Appendix B: all workflows at the bottom; life-cycle and matchmaker diagrams updated |
+| 2.3 | 10 Dec 2026 | Private customer log for matchmakers (D38, table pk_member_log) and "Ask Super Admin to validate" queue (D39). Home visit gates Premium, always in person, visit log, included in Premium (D36, 4.12); Admin = Pelli Pedda = Matchmaker (D37). Matchmaker voice/video calls with Jitsi (9.1, table pk_calls). Home visit by a matchmaker before sign-in is what makes PKBS different (D36, 4.12, shown on How it works). Plans follow the big sites' format (D35, 4.6 with their prices and our proposal). Test-data scripts: `load_test_data.py` adds, `remove_test_data.py` removes. New diagrams: behind the scenes (B1) and every member path (B2). Appendix A: full database design (tables, columns, sizes, keys, links) made from the code; Appendix B: all workflows at the bottom; life-cycle and matchmaker diagrams updated |
 | 2.2 | 10 Dec 2026 | Returning members recognised; matchmaker pins on the login map |
 | 2.1 | 10 Dec 2026 | Private history of members who leave, reason for leaving, richer look |
 | 2.0 | 10 Dec 2026 | Matchmakers (Pelli Peddalu), customer and matchmaker management, login map, highlighted tabs |

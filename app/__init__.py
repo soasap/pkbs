@@ -74,7 +74,19 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     @app.context_processor
     def _globals():
-        return {"C": choices, "site_name": app.config["SITE_NAME"], "art": art}
+        return {"C": choices, "site_name": app.config["SITE_NAME"], "art": art,
+                "ROLE_NAME": {1: "Member", 2: "Matchmaker", 3: "Super Admin"},
+                "PEDDA": "పెళ్ళి పెద్ద", "PEDDALU": "పెళ్ళి పెద్దలు", "ringing": _ringing()}
+
+    def _ringing():
+        """An open call for the signed-in person (shows the "Join call" bar on every page)."""
+        from app.services import calls
+        from app.services.security import current_user
+        try:
+            u = current_user()
+            return calls.ringing_for(u["id"]) if u else None
+        except Exception:
+            return None
 
     @app.errorhandler(403)
     def _403(_):

@@ -1,0 +1,36 @@
+{# Matchmaker (Pelli Pedda) management, Super Admin only: search, see their members, change roles,
+   and give or take away the location search. #}
+{% extends "base.html" %}{% block title %}Matchmakers{% endblock %}
+{% block content %}
+<h1>{{ PEDDALU }} · Matchmaker management</h1>{% include "admin/_nav.html" %}
+{% set kind = 'admins' %}{% set geo = true %}{% include "admin/_search_form.html" %}
+{% if searched %}
+<form method="post" action="{{ url_for('admin.bulk') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="bulk-bar row">
+  <span class="muted small">{{ rows|length }} found · with the ticked matchmakers:</span>
+  <button class="btn small gold" name="action" value="geo_on">Allow location search</button>
+  <button class="btn small line" name="action" value="geo_off">Remove location search</button>
+  <button class="btn small line" name="action" value="suspend">Suspend</button>
+  <button class="btn small line" name="action" value="reactivate">Reactivate</button>
+  <button class="btn small danger" name="action" value="remove_admin">Remove as {{ PEDDA }}</button>
+</div>
+<div class="card" style="overflow-x:auto">
+<table class="table">
+  <tr><th><input type="checkbox" aria-label="Tick all" onclick="document.querySelectorAll('.pick').forEach(c => c.checked = this.checked)"></th>
+      <th>Name</th><th>Email</th><th>Role</th><th>City, state</th><th>Members</th><th>Location search</th><th>Last login from</th><th>Call</th></tr>
+  {% for r in rows %}<tr>
+    <td>{% if r.role < ROLE_SUPER %}<input class="pick" type="checkbox" name="ids" value="{{ r.id }}" aria-label="Tick {{ r.first_name }}">{% endif %}</td>
+    <td>{{ r.first_name or '' }} {{ r.last_name or '' }}{% if not r.is_active %} <span class="pill bad">Suspended</span>{% endif %}</td>
+    <td class="small">{{ r.email }}</td><td>{{ ROLE_NAME[r.role] }}</td>
+    <td class="small">{{ r.city or '' }}{{ ', ' if r.city and r.state }}{{ r.state or '' }}</td>
+    <td><a href="{{ url_for('admin.member_list', admin=r.id) }}">{{ r.n_members }} members</a></td>
+    <td>{% if r.role >= ROLE_SUPER or r.can_geo %}<span class="pill ok">Yes</span>{% else %}<span class="pill">No</span>{% endif %}</td>
+    <td class="small">{{ r.last_place or '—' }}</td>
+    {% if r.id != me.id %}<td class="nowrap">{% if r.is_active %}<button class="btn tiny line" formaction="{{ url_for('admin.call', uid=r.id) }}" formtarget="_blank" name="kind" value="voice" title="Voice call">📞</button><button class="btn tiny line" formaction="{{ url_for('admin.call', uid=r.id) }}" formtarget="_blank" name="kind" value="video" title="Video call">🎥</button>{% endif %}</td>{% else %}<td></td>{% endif %}</tr>
+  {% else %}<tr><td colspan="9">No matchmakers match.</td></tr>{% endfor %}
+</table>
+</div>
+</form>
+{% endif %}
+{% endblock %}

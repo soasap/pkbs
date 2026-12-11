@@ -31,7 +31,7 @@ def csrf(client):
     html = client.get("/account/login").get_data(as_text=True)
     m = re.search(r'name="csrf_token" value="([^"]+)"', html)
     if not m:  # logged in: the login page redirects, so use the dashboard
-        html = client.get("/dashboard").get_data(as_text=True)
+        html = client.get("/dashboard", follow_redirects=True).get_data(as_text=True)   # admins go on to /admin
         m = re.search(r'name="csrf_token" value="([^"]+)"', html)
     return m.group(1)
 

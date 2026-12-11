@@ -1,4 +1,5 @@
-{# One member's profile, with interest, shortlist, chat, block and report #}
+{# One member's profile, with interest, shortlist, chat, block and report; matchmakers also get voice/video call
+   and the private customer log (visits, calls, notes, concerns) that the customer never sees. #}
 {% extends "base.html" %}{% block title %}{{ name }}{% endblock %}
 {% block content %}
 <div class="two">
@@ -12,6 +13,13 @@
         <p class="small muted" style="margin-top:8px">{% if p.photo_visibility == 'accepted' %}Photos are shown after they accept your interest.{% else %}No photos to show.{% endif %}</p>
       {% endif %}
     </div>
+    {% if not mine and me.role >= ROLE_ADMIN %}
+    <form class="card stack" method="post" action="{{ url_for('admin.call', uid=p.user_id) }}" target="_blank">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <b>Call {{ name }}</b><span class="small muted">Opens in a new tab. They see a "Join call" bar on PKBS.</span>
+      <div class="row"><button class="btn small" name="kind" value="voice">📞 Voice call</button><button class="btn small gold" name="kind" value="video">🎥 Video call</button></div>
+    </form>
+    {% endif %}
     {% if not mine %}
     <div class="card stack">
       {% if not interest %}
@@ -52,4 +60,29 @@
     {% else %}<p class="muted small">Contact details open once you are connected and one of you has Premium.</p>{% endif %}
   </section>
 </div>
+{% if log %}
+<section class="card member-log" id="log">
+  <h2>Customer log <span class="pill">Private: {{ PEDDALU }} and Super Admin only</span></h2>
+  <p class="muted small">Write what you saw on a visit or call. Every matchmaker who opens this customer reads the whole log.
+    The customer never sees it. Entries cannot be edited, so write carefully.
+    Need a second check? Choose "Ask Super Admin to validate": it goes to the Super Admin's queue.</p>
+  <form method="post" action="{{ url_for('admin.add_log', uid=p.user_id) }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row">{% for k, label in log.kinds.items() %}<label class="chip"><input type="radio" name="kind" value="{{ k }}" {{ 'checked' if k == 'note' }}> {{ label }}</label>{% endfor %}</div>
+    <label for="log-body" class="sr-only">Log entry</label>
+    <textarea id="log-body" name="body" maxlength="4000" required placeholder="e.g. Visited the home in Plano with both parents. Job at the bank confirmed. Community matches. Looks good, but the address on file is old."></textarea>
+    <div class="form-actions"><button class="btn">Add to log</button></div>
+  </form>
+  <ol class="log-list">
+    {% for e in log.rows %}<li class="log-{{ e.kind }}">
+      <div class="log-head"><span class="pill">{{ e.label }}</span> <b>{{ e.author_name or e.author_email or 'Former matchmaker' }}</b>
+        <span class="muted small">{{ (e.created_at|string)[:16] }} UTC</span></div>
+      <p>{{ e.body }}</p>
+      {% if e.kind == 'escalate' %}<div class="small">{% if e.resolved_at %}<span class="pill ok">Checked by Super Admin {{ (e.resolved_at|string)[:10] }}</span>
+        {% elif me.role >= ROLE_SUPER %}<form method="post" action="{{ url_for('admin.resolve_log', lid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny">Mark checked</button></form>
+        {% else %}<span class="pill warn">Waiting for Super Admin</span>{% endif %}</div>{% endif %}</li>
+    {% else %}<li class="muted small">No entries yet.</li>{% endfor %}
+  </ol>
+</section>
+{% endif %}
 {% endblock %}

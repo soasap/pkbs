@@ -29,6 +29,8 @@ PLAIN = {  # one line per table, in words
     "pk_audit": "Every admin action, for the Super Admin's audit log.",
     "pk_login_events": "Where each join and login came from (city, state, country, map point).",
     "pk_departed": "Private history of members who left. No name, photos or messages; email only as a hash.",
+    "pk_calls": "Voice / video calls a matchmaker or the Super Admin started with a person (random Jitsi room, no phone numbers).",
+    "pk_member_log": "Private customer log: what matchmakers saw on visits and calls, concerns, and requests for the Super Admin to validate. Never shown to the customer.",
     "pk_site_switch": "The one ON/OFF row: live = FALSE shows Coming Soon, TRUE opens the site.",
 }
 TYPES = {"{ID}": "BIGINT AUTO_INCREMENT", "{REF}": "BIGINT", "{BLOB}": "MEDIUMBLOB"}

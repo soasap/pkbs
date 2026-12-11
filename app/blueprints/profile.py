@@ -30,6 +30,10 @@ def edit(step):
         status = "pending" if p["status"] in ("approved", "rejected") else p["status"]
         db.execute(f"UPDATE pk_profiles SET {sets}, status = ?, updated_at = ? WHERE user_id = ?",
                    (*values.values(), status, db.now(), me["id"]))
+        if step == "location":
+            from app.services import assign
+            moved = (values.get("city") or "").lower() != (p.get("city") or "").lower() or values.get("state") != p.get("state")
+            assign.assign(me["id"], force=moved)
         if status == "pending" and p["status"] == "approved":
             flash("Saved. Because the profile changed, an admin will check it again soon.")
         nxt = forms.ORDER[forms.ORDER.index(step) + 1]
@@ -137,6 +141,11 @@ def view(uid):
                                 (me["id"], uid), one=True))
     # Full name only after both accept; before that, first name and initial.
     name = f"{p['first_name'] or ''} {p['last_name'] or ''}".strip() if contact else members.display_name(p)
+    # The private customer log: only matchmakers and the Super Admin, never the customer.
+    log = None
+    if me["role"] >= db.ROLE_ADMIN and me["id"] != uid:
+        from app.blueprints.admin import LOG_KINDS, member_log
+        log = {"rows": member_log(uid), "kinds": LOG_KINDS}
     return render_template("profile/view.html", p=p, pics=pics, show_photos=show_photos, interest=interest,
                            contact=contact, shortlisted=shortlisted, age=members.age(p), name=name,
-                           ref=members.ref(uid), mine=(me["id"] == uid))
+                           ref=members.ref(uid), mine=(me["id"] == uid), log=log)

@@ -1,9 +1,15 @@
-{# Admin overview #}
+{# Admin overview. Admins and the Super Admin land here after logging in (they have no member page). #}
 {% extends "base.html" %}{% block title %}Admin{% endblock %}
 {% block content %}
-<h1>Admin</h1>{% include "admin/_nav.html" %}
+<h1>{{ 'Super Admin' if me.role >= ROLE_SUPER else PEDDA + ' · Matchmaker' }}</h1>{% include "admin/_nav.html" %}
 <div class="grid">
-  {% for label, key, link in [('Profiles to check','pending_profiles','admin.profiles'),('Photos to check','pending_photos','admin.photos'),('Open reports','open_reports','admin.reports'),('Members','members','admin.member_list')] %}
+  <a class="card" href="{{ url_for('admin.member_list', mine=1) }}"><h2>{{ s.mine }}</h2><p class="small muted">My members</p></a>
+  {% if me.role >= ROLE_SUPER %}
+  <a class="card" href="{{ url_for('admin.admins', all=1) }}"><h2>{{ s.admins }}</h2><p class="small muted">{{ PEDDALU }} · Matchmakers</p></a>
+  <a class="card" href="{{ url_for('admin.member_list', unassigned=1) }}"><h2>{{ s.unassigned }}</h2><p class="small muted">Members without a matchmaker</p></a>
+  {% if me.role >= ROLE_SUPER %}<a class="card" href="{{ url_for('admin.escalations') }}"><h2>{{ s.to_validate }}</h2><p class="small muted">Customers to validate (asked by matchmakers)</p></a>{% endif %}
+  {% endif %}
+  {% for label, key, link in [('Profiles to check','pending_profiles','admin.profiles'),('Photos to check','pending_photos','admin.photos'),('Open reports','open_reports','admin.reports'),('All members','members','admin.member_list')] %}
   <a class="card" href="{{ url_for(link) }}"><h2>{{ s[key] }}</h2><p class="small muted">{{ label }}</p></a>{% endfor %}
   <div class="card"><h2>{{ s.approved }}</h2><p class="small muted">Live profiles</p></div>
   <div class="card"><h2>{{ s.premium }}</h2><p class="small muted">Premium members</p></div>

@@ -1,8 +1,8 @@
 """Public pages (home, safety, terms, privacy) and the member's own dashboard."""
-from flask import Blueprint, redirect, render_template, url_for
+from flask import Blueprint, abort, redirect, render_template, url_for
 
 from app import db
-from app.services import forms, members, photos
+from app.services import calls, forms, members, photos
 from app.services.security import current_user, login_required
 
 bp = Blueprint("main", __name__)
@@ -33,6 +33,8 @@ def healthz():
 @login_required
 def dashboard():
     me = current_user()
+    if me["role"] >= db.ROLE_ADMIN:
+        return redirect(url_for("admin.dashboard"))    # admins don't have a member page
     p = members.profile(me["id"])
     pics = photos.list_for(me["id"], approved_only=False)
     n = lambda q, *a: db.scalar(q, a) or 0  # noqa: E731
@@ -64,3 +66,13 @@ def terms():
 @bp.route("/privacy")
 def privacy():
     return render_template("pages/privacy.html")
+
+
+@bp.route("/call/<int:cid>")
+@login_required
+def join_call(cid):
+    """The person joins the call their matchmaker started (only their own call, only while it is open)."""
+    c = calls.get(cid)
+    if not c or c["member_id"] != current_user()["id"] or not calls.is_open(c):
+        abort(404)
+    return redirect(calls.url(c))

@@ -1,0 +1,48 @@
+{# Where people join and log in from: map + table (Super Admin, or a matchmaker allowed by the Super Admin). #}
+{% extends "base.html" %}{% block title %}Where they log in from{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<h1>Where they log in from</h1>{% include "admin/_nav.html" %}
+<nav class="tabs">{% for d, label in [(1,'Last 24 hours'),(7,'Last 7 days'),(30,'Last 30 days'),(365,'Last year')] %}
+  <a href="{{ url_for('admin.where', days=d) }}" class="{{ 'on' if d == days }}">{{ label }}</a>{% endfor %}</nav>
+<div class="grid" style="margin-bottom:14px">
+  <div class="card"><h2>{{ totals.logins or 0 }}</h2><p class="small muted">Logins</p></div>
+  <div class="card"><h2>{{ totals.signups or 0 }}</h2><p class="small muted">New sign-ups</p></div>
+  <div class="card"><h2>{{ totals.people or 0 }}</h2><p class="small muted">Different people</p></div>
+</div>
+<div class="map-legend row">
+  <label><input type="checkbox" id="show-mm" checked> <span class="pin-key"></span> {{ PEDDALU }} · Matchmakers</label>
+  <label><input type="checkbox" id="show-mem" checked> <span class="dot-key"></span> Members (brides &amp; grooms)</label>
+</div>
+<div id="pk-map" class="card" style="height:440px;padding:0;overflow:hidden"></div>
+<div class="card" style="margin-top:14px;overflow-x:auto">
+  <table class="table"><tr><th>State / region</th><th>Country</th><th>Logins</th><th>People</th></tr>
+  {% for p in places %}<tr><td>{{ p.region }}</td><td>{{ p.country }}</td><td>{{ p.n }}</td><td>{{ p.people }}</td></tr>
+  {% else %}<tr><td colspan="4">No logins in this period yet.</td></tr>{% endfor %}</table>
+</div>
+<script>
+  /* Matchmakers: green pins. Members: maroon-and-gold dots, bigger where more people log in. */
+  (function () {
+    var points = {{ points|tojson }};
+    if (!window.L) return;
+    var map = L.map('pk-map').setView([39.5, -96], 4);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 12,
+      attribution: '&copy; OpenStreetMap contributors'}).addTo(map);
+    var pin = L.divIcon({className: 'mm-pin', html: '<span></span>', iconSize: [22, 30], iconAnchor: [11, 30]});
+    var mm = L.layerGroup().addTo(map), mem = L.layerGroup().addTo(map);
+    points.forEach(function (p) {
+      var where = (p.city || '') + (p.region ? ', ' + p.region : '');
+      if (p.mm) {
+        L.marker([p.lat, p.lng], {icon: pin}).bindTooltip('Matchmaker · ' + where + ': ' + p.people + ' (' + p.n + ' logins)').addTo(mm);
+      } else {
+        L.circleMarker([p.lat, p.lng], {radius: Math.min(4 + Math.sqrt(p.people) * 1.6, 22), color: '#7d1f2c',
+          fillColor: '#c9a15a', fillOpacity: .65, weight: 2})
+          .bindTooltip('Members · ' + where + ': ' + p.people + ' (' + p.n + ' logins)').addTo(mem);
+      }
+    });
+    document.getElementById('show-mm').onchange = function () { this.checked ? mm.addTo(map) : map.removeLayer(mm); };
+    document.getElementById('show-mem').onchange = function () { this.checked ? mem.addTo(map) : map.removeLayer(mem); };
+  })();
+</script>
+{% endblock %}

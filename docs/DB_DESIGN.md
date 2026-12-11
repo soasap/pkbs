@@ -1,6 +1,6 @@
 ## Appendix A. Database design (generated from app/db.py)
 
-13 tables. Names on the left of an arrow point to the table on the right. **PK** = primary key, **FK** = link to another table, **composite** = a key made of two columns. Types are MySQL (Aiven); the laptop's SQLite uses the matching types.
+15 tables. Names on the left of an arrow point to the table on the right. **PK** = primary key, **FK** = link to another table, **composite** = a key made of two columns. Types are MySQL (Aiven); the laptop's SQLite uses the matching types.
 
 ![Database diagram](8_database_er.png)
 
@@ -282,6 +282,44 @@ Private history of members who left. No name, photos or messages; email only as 
 | `plan` | VARCHAR(20) | NULL |  |  |  |
 | `was_suspended` | SMALLINT | NOT NULL | 0 |  | was_suspended IN (0, 1) |
 | `former_admin_id` | BIGINT | NULL |  | FK → pk_users |  |
+
+### pk_calls
+
+Voice / video calls a matchmaker or the Super Admin started with a person (random Jitsi room, no phone numbers).
+
+**Primary key:** id  
+**Unique:** room  
+**Links:** `caller_id` → `pk_users.id` (on delete: set null); `member_id` → `pk_users.id` (on delete: cascade)  
+**Indexes:** pk_idx_calls_member (member_id, ended_at, created_at); pk_idx_calls_caller (caller_id, created_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `caller_id` | BIGINT | NULL |  | FK → pk_users |  |
+| `member_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `room` | VARCHAR(64) | NOT NULL |  | unique |  |
+| `kind` | VARCHAR(10) | NOT NULL | 'video' |  | kind IN ('video', 'voice') |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+| `ended_at` | DATETIME | NULL |  |  |  |
+
+### pk_member_log
+
+Private customer log: what matchmakers saw on visits and calls, concerns, and requests for the Super Admin to validate. Never shown to the customer.
+
+**Primary key:** id  
+**Links:** `member_id` → `pk_users.id` (on delete: cascade); `author_id` → `pk_users.id` (on delete: set null); `resolved_by` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_member_log (member_id, created_at); pk_idx_member_log_open (kind, resolved_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `member_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `author_id` | BIGINT | NULL |  | FK → pk_users |  |
+| `kind` | VARCHAR(12) | NOT NULL | 'note' |  | kind IN ('note', 'visit', 'call', 'concern', 'escalate') |
+| `body` | VARCHAR(4000) | NOT NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+| `resolved_at` | DATETIME | NULL |  |  |  |
+| `resolved_by` | BIGINT | NULL |  | FK → pk_users |  |
 
 ### pk_site_switch
 

@@ -163,7 +163,7 @@ flowchart TD
     ED --> RQ{Required parts done<br/>and email confirmed?}:::member
     RQ -- no --> ED
     RQ -- yes --> MM[Matchmaker assigned<br/>same city, else same state]:::team --> PEN[Status: pending]:::team
-    PEN --> AD{Admin checks}:::team
+    PEN --> AD{Matchmaker checks profile}:::team
     AD -- reject + reason --> REJ[Status: rejected<br/>email says what to fix]:::stop --> ED
     AD -- approve --> LIVE[Status: approved<br/>visible to the other side]:::team
 
@@ -184,7 +184,10 @@ flowchart TD
     IN -- they accept --> AC2[Accepted: connected<br/>'accepted-only' photos open]:::conn
     AC2 --> TK{At least one<br/>of the two Premium?}:::money
     TK -- no --> UP
-    UP -- paid --> TK
+    UP -- subscribe --> HV[Schedule a day with the matchmaker]:::team --> VIS{Home visit in person<br/>meets parents · photos<br/>checks community, job, family<br/>visit log}:::team
+    VIS -- all true --> PAID[Premium opens<br/>Verified badge]:::money
+    VIS -- not true --> FIX[Told what to fix · no charge]:::stop
+    PAID --> TK
     TK -- yes --> CH[Full name, phone, email<br/>and chat for BOTH]:::conn
     CH --> CEL([Families meet · celebrations]):::money
 
@@ -261,6 +264,13 @@ flowchart LR
     AD --> Q2[Photos to check]:::q
     AD --> Q3[Reports]:::q
     CM --> BK[Tick boxes: bulk<br/>suspend / reactivate]:::act
+    CM --> CL[📞 / 🎥 Call a person<br/>Jitsi room, no numbers]:::act
+    MG --> CL
+    CL --> AU
+    CM --> LOG[Customer log on the profile<br/>visit · call · note · concern<br/>customer never sees it]:::act
+    LOG -- Ask Super Admin to validate --> VQ[To validate queue]:::sup
+    VQ --> AU
+    CL -. Join call bar .-> M
     MY --> BK
     Q1 --> A1[Approve / Reject with reason]:::act
     Q2 --> A2[Approve / Reject photo]:::act
@@ -315,6 +325,9 @@ flowchart LR
     WEB -- login place --> GEO[GeoLite2 map file<br/>city / state]:::ext
     WEB -- verify, reset,<br/>approval emails --> RES[Resend email]:::ext --> INBOX([Member's inbox]):::ppl
     WEB -- checkout --> STR[Stripe payments]:::ext
+    WEB -- random room name --> JIT[Jitsi meet.jit.si<br/>voice / video calls]:::ext
+    MM -. call in new tab .-> JIT
+    USER -. join call .-> JIT
     STR -- webhook: paid --> WEB
 ```
 
@@ -367,7 +380,8 @@ flowchart TD
     INT -- accepted --> MSG[Messages<br/>chat · full contact]:::talk
     MSG -- neither is Premium --> PLAN[Plans<br/>monthly / yearly · Stripe]:::talk
     INT -- 5 a day used --> PLAN
-    PLAN -- paid --> MSG
+    PLAN -- subscribe --> VISIT[Pick a visit day<br/>matchmaker visits home,<br/>meets parents, checks details]:::talk
+    VISIT -- verified + paid --> MSG
     PLAN --> BILL[Manage billing<br/>cancel · card]:::talk
 
     MY --> SET[Settings]:::set
@@ -375,4 +389,5 @@ flowchart TD
     SET --> HIDE[Hide / show profile]:::set
     SET --> DEL[Delete account<br/>reason · private history kept]:::stop
     MY --> OUT[Log out]:::set --> HOME
+    RING([Matchmaker calling:<br/>Join call bar on every page]):::talk -. join .-> CALL[Voice / video call<br/>in a new tab, no numbers]:::talk
 ```

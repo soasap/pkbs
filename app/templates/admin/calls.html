@@ -1,0 +1,21 @@
+{# Recent voice/video calls. A matchmaker sees their own calls; the Super Admin sees everyone's. #}
+{% extends "base.html" %}{% block title %}Calls{% endblock %}
+{% block content %}
+<h1>Calls</h1>{% include "admin/_nav.html" %}
+<p class="muted small">Start a call from Customers (📞 / 🎥) or from a profile. No phone numbers are shown; the person sees a
+  "Join call" bar on PKBS for {{ 30 }} minutes or until you end it.</p>
+<div class="card" style="overflow-x:auto">
+<table class="table">
+  <tr><th>When (UTC)</th><th>Person</th><th>Kind</th>{% if me.role >= ROLE_SUPER %}<th>By</th>{% endif %}<th>Status</th><th></th></tr>
+  {% for r in rows %}<tr>
+    <td class="small">{{ (r.created_at|string)[:16] }}</td>
+    <td><a href="{{ url_for('profile.view', uid=r.member_id) }}">{{ r.ref }}</a> {{ r.member_name or '' }}</td>
+    <td>{{ '🎥 Video' if r.kind == 'video' else '📞 Voice' }}</td>
+    {% if me.role >= ROLE_SUPER %}<td class="small">{{ r.caller_name or '—' }}</td>{% endif %}
+    <td>{% if r.open %}<span class="pill ok">Open</span>{% else %}<span class="pill">Ended</span>{% endif %}</td>
+    <td class="row">{% if r.open %}<a class="btn tiny" href="{{ r.url }}" target="_blank" rel="noopener">Rejoin</a>
+      <form method="post" action="{{ url_for('admin.end_call', cid=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny line">End</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6">No calls yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

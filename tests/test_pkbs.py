@@ -368,3 +368,198 @@ def test_page_pictures_use_photo_when_there(app, client, tmp_path):
     finally:
         if made:
             photo.unlink()
+
+
+# ---------- every member has an Admin ----------
+def _set_place(email, city, state):
+    db.execute("UPDATE pk_profiles SET city = ?, state = ? WHERE user_id = (SELECT id FROM pk_users WHERE email = ?)",
+               (city, state, email))
+
+
+def test_member_gets_admin_from_own_city_then_state(client):
+    from app.services import assign
+    for e, city, state in (("adm.dallas@example.com", "Dallas", "Texas"), ("adm.austin@example.com", "Austin", "Texas"),
+                           ("adm.edison@example.com", "Edison", "New Jersey")):
+        join(client, e); logout(client); make_role(e, db.ROLE_ADMIN); _set_place(e, city, state)
+    uid = make_live_member(client, "m1@example.com", city="Dallas", state="Texas")
+    dallas = db.scalar("SELECT id FROM pk_users WHERE email = 'adm.dallas@example.com'")
+    assert assign.assign(uid) == dallas                                   # same city
+    uid2 = make_live_member(client, "m2@example.com", "Man", "Ravi", city="Houston", state="Texas")
+    assert assign.assign(uid2) in (dallas, db.scalar("SELECT id FROM pk_users WHERE email = 'adm.austin@example.com'"))
+    assert assign.assign(uid2) != dallas                                   # same state, the less busy one
+    # removing an admin hands their members to someone else
+    assert assign.move_members_of(dallas) == 1
+    assert db.scalar("SELECT admin_id FROM pk_users WHERE id = ?", (uid,)) not in (None, dallas)
+
+
+def test_admin_lands_on_admin_page_and_sees_my_members(client):
+    join(client, "boss@example.com")
+    make_role("boss@example.com", db.ROLE_SUPER)
+    r = client.get("/dashboard")
+    assert r.status_code == 302 and "/admin" in r.headers["Location"]
+    html = client.get("/admin/").get_data(as_text=True)
+    assert "My members" in html and "Matchmakers" in html and "Members without a matchmaker" in html
+    assert "Members without a matchmaker" in client.get("/admin/members?unassigned=1").get_data(as_text=True)
+
+
+def test_customer_and_matchmaker_management(client):
+    join(client, "boss@example.com")
+    logout(client)
+    make_role("boss@example.com", db.ROLE_SUPER)
+    pid = make_live_member(client, "priya@example.com", first="Priya", city="Plano", state="Texas", community="Reddy")
+    make_live_member(client, "ravi@example.com", "Man", "Ravi", "1990-01-01", city="Dallas", state="Texas")
+    login(client, "boss@example.com")
+    html = client.get("/admin/customers?first=pri*&state=Texas&gender=Woman").get_data(as_text=True)
+    assert "Priya" in html and "Ravi" not in html                                   # wildcard + female
+    assert "Priya" in client.get("/admin/customers?community=*eddy").get_data(as_text=True)
+    html = client.get("/admin/customers?age_min=33&state=Texas").get_data(as_text=True)
+    assert "Ravi" in html and "Priya" not in html                                   # age from 33 (Priya is 31, Ravi 36)
+    # Super Admin makes Ravi a matchmaker and gives him the location search, with the tick boxes
+    rid = db.scalar("SELECT id FROM pk_users WHERE email = 'ravi@example.com'")
+    post(client, "/admin/bulk", {"ids": [str(rid)], "action": "make_admin"})
+    post(client, "/admin/bulk", {"ids": [str(rid)], "action": "geo_on"})
+    assert db.query("SELECT role, can_geo FROM pk_users WHERE id = ?", (rid,), one=True) == {"role": 2, "can_geo": 1}
+    html = client.get("/admin/peddalu?all=1").get_data(as_text=True)
+    assert "ravi@example.com" in html and "Allow location search" in html
+    assert client.get("/admin/where").status_code == 200
+
+
+def test_matchmaker_limits(client):
+    join(client, "a1@example.com")
+    make_role("a1@example.com", db.ROLE_ADMIN)
+    assert client.get("/admin/peddalu").status_code == 403                          # Super Admin only
+    assert client.get("/admin/where").status_code == 403                            # not allowed yet
+    assert "Logged in from" not in client.get("/admin/customers?state=Texas").get_data(as_text=True)
+    db.execute("UPDATE pk_users SET can_geo = 1 WHERE email = 'a1@example.com'")
+    assert client.get("/admin/where").status_code == 200
+    assert "Logged in from" in client.get("/admin/customers?state=Texas").get_data(as_text=True)
+
+
+def test_login_is_recorded(client):
+    join(client, "who@example.com")
+    logout(client)
+    login(client, "who@example.com")
+    kinds = [r["event_type"] for r in db.query("SELECT event_type FROM pk_login_events ORDER BY id")]
+    assert kinds == ["signup", "login"]
+
+
+# ---------- members who leave: private history, no personal details ----------
+def test_leaving_keeps_private_history_only(client):
+    uid = make_live_member(client, "gone@example.com", city="Edison", state="New Jersey", community="Iyer")
+    login(client, "gone@example.com")
+    post(client, "/account/settings", {"action": "delete", "current": "goodpass123", "reason": "Found my match on PKBS"})
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_users WHERE id = ?", (uid,)) == 0          # account gone
+    d = db.query("SELECT * FROM pk_departed", one=True)
+    assert d["reason"] == "Found my match on PKBS" and d["state"] == "New Jersey" and d["community"] == "Iyer"
+    assert "gone@example.com" not in str(d.values()) and len(d["email_hash"]) == 64           # email only as a code
+    # Super Admin sees it; nobody else does
+    join(client, "boss@example.com")
+    make_role("boss@example.com", db.ROLE_SUPER)
+    assert "Found my match on PKBS" in client.get("/admin/left").get_data(as_text=True)
+
+
+def test_suspended_person_cannot_join_again(client, app):
+    from app.blueprints.auth import delete_member
+    uid = make_live_member(client, "bad@example.com")
+    db.execute("UPDATE pk_users SET is_active = 0 WHERE id = ?", (uid,))
+    delete_member(uid, "removed")
+    r = join(client, "bad@example.com")
+    assert r.status_code == 400 and db.scalar("SELECT COUNT(*) AS n FROM pk_users WHERE email = 'bad@example.com'") == 0
+
+
+def test_login_map_splits_matchmakers_and_members(client):
+    join(client, "boss@example.com"); logout(client)
+    make_role("boss@example.com", db.ROLE_SUPER)
+    join(client, "mm@example.com"); logout(client)
+    make_role("mm@example.com", db.ROLE_ADMIN)
+    mid = make_live_member(client, "mem@example.com")
+    mmid = db.scalar("SELECT id FROM pk_users WHERE email = 'mm@example.com'")
+    for uid in (mid, mmid):
+        db.execute("INSERT INTO pk_login_events (user_id, event_type, city, region, latitude, longitude, created_at) "
+                   "VALUES (?, 'login', 'Dallas', 'Texas', 32.78, -96.8, ?)", (uid, db.now()))
+    login(client, "boss@example.com")
+    html = client.get("/admin/where").get_data(as_text=True)
+    assert '"mm": true' in html and '"mm": false' in html and "Matchmakers" in html
+
+
+def test_member_who_comes_back_is_recognised(client):
+    uid = make_live_member(client, "again@example.com")
+    login(client, "again@example.com")
+    post(client, "/account/settings", {"action": "delete", "current": "goodpass123", "reason": "Taking a break"})
+    join(client, "again@example.com")
+    logout(client)
+    new = db.query("SELECT id, returned_from FROM pk_users WHERE email = 'again@example.com'", one=True)
+    assert new["returned_from"] == db.scalar("SELECT id FROM pk_departed")
+    join(client, "boss@example.com"); make_role("boss@example.com", db.ROLE_SUPER)
+    html = client.get("/admin/customers?returning=1").get_data(as_text=True)
+    assert "Returning" in html and "Taking a break" in html
+
+
+def test_matchmaker_calls_member_and_member_joins(client):
+    """A matchmaker starts a video call; the member sees the Join bar and joins; nobody else can; ending clears it."""
+    m = make_live_member(client, "bride@example.com")
+    join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
+    login(client, "mm@example.com")
+    r = post(client, f"/admin/call/{m}", {"kind": "video"})
+    assert r.status_code == 302 and r.headers["Location"].startswith("https://meet.jit.si/PKBS-")
+    assert "startWithVideoMuted" in post(client, f"/admin/call/{m}", {"kind": "voice"}).headers["Location"]
+    cid = db.scalar("SELECT MAX(id) AS n FROM pk_calls")
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_audit WHERE action LIKE 'call_%'") == 2
+    assert b"Rejoin" in client.get("/admin/calls").data
+    logout(client)
+
+    login(client, "bride@example.com")
+    page = client.get("/dashboard").get_data(as_text=True)
+    assert "is calling you" in page and f"/call/{cid}" in page
+    assert client.get(f"/call/{cid}").headers["Location"].startswith("https://meet.jit.si/PKBS-")
+    assert post(client, f"/admin/call/{m}", {"kind": "video"}).status_code in (302, 403)   # members cannot start calls
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_calls") == 2
+    logout(client)
+
+    make_live_member(client, "other@example.com", gender="Man", first="Ravi")
+    login(client, "other@example.com")
+    assert client.get(f"/call/{cid}").status_code == 404                                  # not their call
+    logout(client)
+
+    login(client, "mm@example.com")
+    for c in db.query("SELECT id FROM pk_calls"):
+        post(client, f"/admin/calls/{c['id']}/end")
+    logout(client)
+    login(client, "bride@example.com")
+    assert "is calling you" not in client.get("/dashboard").get_data(as_text=True)
+    assert client.get(f"/call/{cid}").status_code == 404
+
+
+def test_customer_log_private_and_escalation_reaches_super_admin(client):
+    """Matchmakers write any number of log entries on a customer; every matchmaker and the Super Admin read them;
+    the customer never sees them; "Ask Super Admin to validate" lands in the Super Admin's queue."""
+    m = make_live_member(client, "groom@example.com", gender="Man", first="Ravi")
+    for e, role in (("mm1@example.com", db.ROLE_ADMIN), ("mm2@example.com", db.ROLE_ADMIN), ("boss@example.com", db.ROLE_SUPER)):
+        join(client, e); logout(client); make_role(e, role)
+
+    login(client, "mm1@example.com")
+    post(client, f"/admin/log/{m}", {"kind": "visit", "body": "Visited the home, met both parents. Job confirmed."})
+    post(client, f"/admin/log/{m}", {"kind": "concern", "body": "Looks good but address seems old."})
+    post(client, f"/admin/log/{m}", {"kind": "escalate", "body": "Please validate the employer again."})
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_member_log WHERE member_id = ?", (m,)) == 3
+    assert b"Waiting for Super Admin" in client.get(f"/profile/{m}").data
+    assert client.get("/admin/escalations").status_code == 403                  # matchmakers do not see the queue
+    logout(client)
+
+    login(client, "mm2@example.com")                                             # another matchmaker reads the history
+    assert b"met both parents" in client.get(f"/profile/{m}").data
+    logout(client)
+
+    login(client, "groom@example.com")                                           # the customer never sees it
+    page = client.get(f"/profile/{m}").data
+    assert b"met both parents" not in page and b"Customer log" not in page
+    assert post(client, f"/admin/log/{m}", {"kind": "note", "body": "x"}).status_code in (302, 403)
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_member_log") == 3
+    logout(client)
+
+    login(client, "boss@example.com")
+    q = client.get("/admin/escalations").get_data(as_text=True)
+    assert "validate the employer" in q
+    lid = db.scalar("SELECT id FROM pk_member_log WHERE kind = 'escalate'")
+    post(client, f"/admin/log/{lid}/resolve")
+    assert db.scalar("SELECT resolved_by FROM pk_member_log WHERE id = ?", (lid,)) is not None
