@@ -10,7 +10,7 @@ What it adds (every email ends in @example.com, every password is  demo12345):
     2000  Members       member0001@example.com ... member2000@example.com
                         women and men, ages 22-40, many languages, religions, cities, jobs and plans;
                         mostly approved profiles, plus some waiting, draft, rejected, hidden and suspended
-    plus interests, shortlists, profile views, chats, blocks and reports between them.
+    plus interests, shortlists, profile views, chats, blocks, reports, login places, and 30 members who left.
 It also sets pk_site_switch.live = TRUE in this database so the full site opens on the laptop.
 
 Safety: it refuses to run on Render, and refuses any MySQL database that is not DATABASE_URL_TEST.
@@ -236,6 +236,24 @@ with app.app_context():
                                 rnd.choice(WOMEN if woman else MEN), random_place()))
     many(f"INSERT INTO pk_profiles ({PROFILE_COLS}) VALUES ({', '.join('?' * len(rows[0]))})", rows)
 
+    # 2b. every member gets an Admin: same city, else same state, else anyone; fewest members first
+    #     (same rule as app/services/assign.py, done in one pass so it is fast on Aiven too)
+    admins = db.query("SELECT u.id, LOWER(p.city) AS city, p.state FROM pk_users u JOIN pk_profiles p "
+                      "ON p.user_id = u.id WHERE u.role = 2")
+    load = {a["id"]: 0 for a in admins}
+    where_of = {r["user_id"]: (r["city"], r["state"]) for r in db.query(
+        "SELECT user_id, LOWER(city) AS city, state FROM pk_profiles WHERE user_id IN "
+        "(SELECT id FROM pk_users WHERE role = 1 AND email LIKE ?)", ("%@example.com",))}
+    links = []
+    for uid, _w, _s in member_ids:
+        city, state = where_of.get(uid, (None, None))
+        pool = ([a for a in admins if a["city"] == city and a["state"] == state]
+                or [a for a in admins if a["state"] == state] or admins)
+        best = min(pool, key=lambda a: (load[a["id"]], a["id"]))
+        load[best["id"]] += 1
+        links.append((best["id"], uid))
+    many("UPDATE pk_users SET admin_id = ? WHERE id = ?", links)
+
     # 3. activity between approved members (always woman <-> man, never to yourself, one per pair)
     women = [u for u, w, s in member_ids if w and s == "approved"]
     men = [u for u, w, s in member_ids if not w and s == "approved"]
@@ -275,6 +293,37 @@ with app.app_context():
     many("INSERT INTO pk_reports (reporter_id, target_id, reason, details, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
          [(a, b, rnd.choice(C.REPORT_REASONS), "Made-up report for testing.", rnd.choice(["open", "open", "dismissed"]),
            now - timedelta(days=rnd.randint(0, 10))) for a, b in blocks[:25]])
+
+    # 3b. made-up logins with places, so the Super Admin's login map has something to show
+    COORDS = {"San Jose": (37.34, -121.89), "Fremont": (37.55, -121.99), "Sunnyvale": (37.37, -122.04),
+              "Irvine": (33.68, -117.83), "Los Angeles": (34.05, -118.24), "San Diego": (32.72, -117.16),
+              "Dallas": (32.78, -96.80), "Irving": (32.81, -96.95), "Plano": (33.02, -96.70), "Frisco": (33.15, -96.82),
+              "Houston": (29.76, -95.37), "Austin": (30.27, -97.74), "Edison": (40.52, -74.41),
+              "Jersey City": (40.73, -74.08), "New York City": (40.71, -74.01), "Chicago": (41.88, -87.63),
+              "Naperville": (41.75, -88.15), "Atlanta": (33.75, -84.39), "Alpharetta": (34.08, -84.29),
+              "Charlotte": (35.23, -80.84), "Raleigh": (35.78, -78.64), "Cary": (35.79, -78.78),
+              "Fort Mill": (35.01, -80.95), "Seattle": (47.61, -122.33), "Redmond": (47.67, -122.12),
+              "Bellevue": (47.61, -122.20), "Boston": (42.36, -71.06), "Ashburn": (39.04, -77.49),
+              "Fairfax": (38.85, -77.31), "Phoenix": (33.45, -112.07), "Columbus": (39.96, -83.00),
+              "Detroit": (42.33, -83.05), "Philadelphia": (39.95, -75.17), "Tampa": (27.95, -82.46),
+              "Orlando": (28.54, -81.38), "Denver": (39.74, -104.99), "Minneapolis": (44.98, -93.27),
+              "Baltimore": (39.29, -76.61), "Indianapolis": (39.77, -86.16), "Nashville": (36.16, -86.78)}
+    places = {r["user_id"]: (r["city"], r["state"]) for r in db.query(
+        "SELECT user_id, city, state FROM pk_profiles WHERE user_id IN (SELECT id FROM pk_users WHERE email LIKE ?)",
+        ("%@example.com",))}
+    events = []
+    for uid, (city, state) in places.items():
+        lat, lng = COORDS.get(city, (None, None))
+        for k in range(rnd.randint(1, 4)):
+            events.append((uid, "signup" if k == 0 else "login", city, state, "United States", "US", lat, lng,
+                           now - timedelta(days=rnd.randint(0, 60), hours=rnd.randint(0, 23))))
+    many("INSERT INTO pk_login_events (user_id, event_type, city, region, country, country_code, latitude, longitude, "
+         "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", events)
+
+    # 3c. thirty members leave, so the Super Admin's "Members who left" page has something to show
+    from app.blueprints.auth import LEAVE_REASONS, delete_member
+    for uid in rnd.sample([u for u, _w, s in member_ids if s == "approved"], 30):
+        delete_member(uid, "self", rnd.choice(LEAVE_REASONS + [None]))
 
     # 4. open the full site in this (test) database
     from app.services import site_switch

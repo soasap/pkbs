@@ -30,7 +30,8 @@ python -m venv pkb_env
 pkb_env\Scripts\activate
 pip install -r requirements.txt
 python -m pytest -q
-python scripts/seed_demo.py        (test data: 1 Super Admin, 200 Admins in every state, 2000 members; password demo12345)
+python scripts/load_test_data.py        (test data: 1 Super Admin, 200 Admins in every state, 2000 members; password demo12345)
+python scripts/remove_test_data.py      (removes all that test data again; asks you to type YES)
 python wsgi.py                     (open http://127.0.0.1:5000)
 ```
 Without a `.env`, the laptop uses a local file database (`pkbs_local.db`), so you can try everything first.

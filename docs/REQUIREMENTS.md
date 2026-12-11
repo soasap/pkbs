@@ -6,7 +6,7 @@
 | | |
 |---|---|
 | Document | PKBS requirements, workflows and decisions (the one place we keep everything) |
-| Version | 1.7 · 10 December 2026 |
+| Version | 2.3 · 10 December 2026 |
 | Owner | Suresh Kolluru |
 | Source file | `docs/REQUIREMENTS.md` (edit this) → `docs/PKBS_Requirements.pdf` (built from it) |
 
@@ -53,6 +53,19 @@ The name comes from the four parts of the theme picture:
 | D18 | Personal pictures are made once per member and kept for their whole membership | Decided |
 | D20 | Every page fits one screen: the home page never scrolls; long content gets its own page ("How it works") | Done |
 | D21 | Header: maroon velvet with gold line, mango-leaf toran below it, marigold and jasmine strands hanging at both sides | Done |
+| D22 | Success stories: public page, both partners must agree, admin approves, first names only | Decided; to build |
+| D23 | Every member is looked after by one Admin (same city, else same state, fewest members); members move on when an admin leaves | Done |
+| D24 | Admins and the Super Admin land on the admin page; their menu shows Admin, Find, My members (and Admins for the Super Admin) | Done |
+| D25 | Find page: search by first name, last name, city, state, email or PK number, bride or groom, status; Super Admin can switch to Admins | Done |
+| D26 | Profile steps shown as a ribbon of coloured medallions; every page keeps the same width | Done |
+| D27 | On screen, admins are called పెళ్ళి పెద్దలు · Matchmakers (role 2 inside the code) | Done |
+| D28 | Customer management (Matchmakers + Super Admin): names with * wildcard, age from/to, female/male, state, caste/community, status, my members; tick rows to suspend/reactivate | Done |
+| D29 | Matchmaker management (Super Admin only): search matchmakers, see their members, make/remove, suspend, give or take the location search | Done |
+| D30 | Where people log in from (like Natle): city/state/country per join and login, map + table; Super Admin always, matchmakers only when allowed | Done |
+| D31 | Header and admin tabs light up on hover; the current page stays darker with a gold underline | Done |
+| D32 | When a member deletes their account, a private history line is kept (join/leave dates, reason, state, city, gender, birth year, community, plan, matchmaker); no name, photos, phone or messages; email only as a one-way code. Super Admin only. A suspended person's email cannot join again | Done |
+| D33 | Someone who left and joins again with the same email is recognised: the new account links to the old history line and shows a "Returning" label (with when and why they left) to matchmakers and the Super Admin | Done |
+| D34 | Login map shows matchmakers as green pins and members as maroon-gold dots, each can be switched on or off | Done |
 | D19 | Personal pictures saved as files (one folder per member), only the path kept in the database | Decided; live storage choice open (O10) |
 
 ## 3. People and roles
@@ -127,7 +140,22 @@ Status path: **draft → pending → approved** (or **rejected** with a reason, 
 ### 4.9 Settings
 - Change password, hide profile (out of search, data kept), delete account (everything removed).
 
-### 4.10 Coming Soon switch
+### 4.10 Success stories (Sambaralu)
+- **Public page** "Success stories": anyone can see it, with no login, because happy couples build trust for new
+  members. A link from the home page and the menu.
+- **Who can send one:** two members who connected on PKBS. One partner fills in a short form: a photo of the two of
+  them, a few lines of their story, wedding or engagement date (optional), city and state.
+- **Both must agree:** the other partner gets a notice on their PKBS page and must press "Yes, share our story".
+  Nothing is shown until both agree.
+- **Admin checks it:** stories wait in an admin queue (approve / reject with reason), like profiles.
+- **Privacy:** first names only (for example "Priya & Arjun, Dallas"); no surnames, phone or email. Either partner can
+  remove the story any time.
+- **Found my match:** sending a story also offers to hide both profiles from search, with one click.
+- **Data:** table `pk_stories`: id, the two members (linked to `pk_users`, cleared if an account is deleted), names
+  shown, story text, photo file path, date, city, state, status (waiting for partner / pending / approved / rejected),
+  who approved and when.
+
+### 4.11 Coming Soon switch
 - `UPDATE pk_site_switch SET live = TRUE;` opens the site within 30 seconds; `FALSE` shows Coming Soon.
 - While off: visitors see only Coming Soon; admins can still log in and test the full site.
 - A new database always starts OFF. The table holds exactly one row and only true/false.
@@ -147,26 +175,29 @@ values: an unknown status, an interest to yourself, a second switch row, a heigh
 | `pk_shortlist`, `pk_blocks`, `pk_views` | member lists | both users |
 | `pk_reports` | safety reports | kept; the user link is cleared if an account is deleted |
 | `pk_audit` | every admin action | kept; the user link is cleared if an account is deleted |
+| `pk_login_events` | where each join / login came from (city, state, country, map point; address kept only as a hash) | user, deleted with the user |
+| `pk_departed` | private history of members who left (no name, photos or messages; email only as a hash) | former matchmaker, cleared if deleted |
 | `pk_site_switch` | the one ON/OFF row | none |
 
-![Database map](3_database_map.png)
+The full design (every column, its type and size, primary and composite keys, links and indexes) is in
+**Appendix A** at the bottom. It is made from the code each time the PDF is built, so it always matches.
 
 ## 6. Workflows
 
-### 6.1 The whole life cycle: every path
-![Full life cycle](5_full_lifecycle.png)
+All workflow diagrams are in **Appendix B** at the bottom, one per page. They are redrawn from
+`docs/FLOW.md` each time the PDF is built, and updated whenever a requirement changes.
 
-### 6.2 One interest, from sent to talking
-![Interest states](6_interest_states.png)
-
-### 6.3 A member's journey, step by step
-![Member journey](1_member_journey.png)
-
-### 6.4 Who can see what
-![Who sees what](2_who_sees_what.png)
-
-### 6.5 What Admins and the Super Admin do
-![Admin work](7_admin_work.png)
+| Diagram | Shows |
+|---|---|
+| B1 | Behind the scenes: laptop → GitHub → Render → live site, the databases, and every outside service (Google AI, Resend email, Stripe, map file) |
+| B2 | Every path a member can take: each page and what can be done on it |
+| B3 | The whole life cycle: site switch, join, returning members, matchmaker assigned, approval, matches, interests, Premium, reports, settings, leaving |
+| B4 | A member's journey, step by step |
+| B5 | One interest, from sent to talking |
+| B6 | Who can see what (visitor, member, matchmaker, Super Admin) |
+| B7 | Matchmakers and the Super Admin: customer and matchmaker management, bulk actions, login map, members who left |
+| B8 | Where things run (short version of B1) |
+| B9 | The tables and their links (short map; Appendix A has every column) |
 
 ## 7. Look and feel
 
@@ -299,7 +330,7 @@ Status: **proposal**, waiting for Suresh's go-ahead (open item O9).
 | Code | `C:\kolluru\suresh_vc_workspace\pkbs`, venv `pkb_env` | GitHub `soasap/pkbs` → Render |
 | Database | **Test** database (`DATABASE_URL_TEST`) or the local file | **Production** database (`DATABASE_URL`) on Aiven |
 | Site switch | ON (to try everything) | OFF until launch day |
-| Test data | Yes (`scripts/seed_demo.py`) | **Never**: the script refuses |
+| Test data | Yes (`scripts/load_test_data.py` adds, `scripts/remove_test_data.py` removes) | **Never**: the script refuses |
 
 ![Where it runs](4_where_it_runs.png)
 
@@ -367,6 +398,12 @@ showing their own phone number**. Prices checked on 10 December 2026.
 
 | Version | Date | What changed |
 |---|---|---|
+| 2.3 | 10 Dec 2026 | Test-data scripts: `load_test_data.py` adds, `remove_test_data.py` removes. New diagrams: behind the scenes (B1) and every member path (B2). Appendix A: full database design (tables, columns, sizes, keys, links) made from the code; Appendix B: all workflows at the bottom; life-cycle and matchmaker diagrams updated |
+| 2.2 | 10 Dec 2026 | Returning members recognised; matchmaker pins on the login map |
+| 2.1 | 10 Dec 2026 | Private history of members who leave, reason for leaving, richer look |
+| 2.0 | 10 Dec 2026 | Matchmakers (Pelli Peddalu), customer and matchmaker management, login map, highlighted tabs |
+| 1.9 | 10 Dec 2026 | Admin per member, admin landing page, Find page, step ribbon (D23 to D26) |
+| 1.8 | 10 Dec 2026 | Added success stories (4.10) |
 | 1.7 | 10 Dec 2026 | One-screen home page, "How it works" page, maroon header with toran and hanging garlands |
 | 1.6 | 10 Dec 2026 | Member pictures: files in a folder per member, path in `pk_my_pictures`, admin preview, live storage options |
 | 1.5 | 10 Dec 2026 | Personal pictures are made once per member and kept for life (7.2, D18) |

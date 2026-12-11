@@ -1,0 +1,295 @@
+## Appendix A. Database design (generated from app/db.py)
+
+13 tables. Names on the left of an arrow point to the table on the right. **PK** = primary key, **FK** = link to another table, **composite** = a key made of two columns. Types are MySQL (Aiven); the laptop's SQLite uses the matching types.
+
+![Database diagram](8_database_er.png)
+
+### pk_users
+
+Every account: members, matchmakers and the Super Admin. Login, role, plan, assigned matchmaker.
+
+**Primary key:** id  
+**Unique:** email  
+**Links:** `admin_id` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_users_admin (admin_id, role)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `email` | VARCHAR(255) | NOT NULL |  | unique |  |
+| `password_hash` | VARCHAR(255) | NOT NULL |  |  |  |
+| `role` | SMALLINT | NOT NULL | 1 |  | role IN (1, 2, 3) |
+| `email_verified` | SMALLINT | NOT NULL | 0 |  | email_verified IN (0, 1) |
+| `is_active` | SMALLINT | NOT NULL | 1 |  | is_active IN (0, 1) |
+| `session_version` | INTEGER | NOT NULL | 1 |  |  |
+| `plan` | VARCHAR(20) | NOT NULL | 'free' |  | plan IN ('free', 'premium') |
+| `plan_until` | DATETIME | NULL |  |  |  |
+| `stripe_customer` | VARCHAR(64) | NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+| `last_login_at` | DATETIME | NULL |  |  |  |
+| `admin_id` | BIGINT | NULL |  | FK → pk_users |  |
+| `can_geo` | SMALLINT | NOT NULL | 0 |  | can_geo IN (0, 1) |
+| `returned_from` | BIGINT | NULL |  |  |  |
+
+### pk_profiles
+
+The matrimonial profile (one per account) and the partner wishes.
+
+**Primary key:** user_id  
+**Links:** `user_id` → `pk_users.id` (on delete: cascade)  
+**Indexes:** pk_idx_prof_search (status, hidden, gender, birth_date); pk_idx_prof_place (state, religion, mother_tongue)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `user_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
+| `status` | VARCHAR(12) | NOT NULL | 'draft' |  | status IN ('draft', 'pending', 'approved', 'rejected') |
+| `reject_reason` | VARCHAR(300) | NULL |  |  |  |
+| `hidden` | SMALLINT | NOT NULL | 0 |  | hidden IN (0, 1) |
+| `created_for` | VARCHAR(20) | NULL |  |  |  |
+| `first_name` | VARCHAR(50) | NULL |  |  |  |
+| `last_name` | VARCHAR(50) | NULL |  |  |  |
+| `gender` | VARCHAR(10) | NOT NULL |  |  | gender IN ('Woman', 'Man') |
+| `looking_for` | VARCHAR(10) | NOT NULL |  |  | looking_for IN ('Woman', 'Man') |
+| `birth_date` | DATE | NOT NULL |  |  |  |
+| `height_cm` | SMALLINT | NULL |  |  | height_cm IS NULL OR height_cm BETWEEN 120 AND 230 |
+| `marital_status` | VARCHAR(20) | NULL |  |  |  |
+| `has_children` | VARCHAR(30) | NULL |  |  |  |
+| `mother_tongue` | VARCHAR(30) | NULL |  |  |  |
+| `religion` | VARCHAR(30) | NULL |  |  |  |
+| `community` | VARCHAR(80) | NULL |  |  |  |
+| `community_no_bar` | SMALLINT | NOT NULL | 0 |  |  |
+| `city` | VARCHAR(80) | NULL |  |  |  |
+| `state` | VARCHAR(30) | NULL |  |  |  |
+| `country` | VARCHAR(40) | NOT NULL | 'United States' |  |  |
+| `residency` | VARCHAR(30) | NULL |  |  |  |
+| `grew_up_in` | VARCHAR(40) | NULL |  |  |  |
+| `education` | VARCHAR(40) | NULL |  |  |  |
+| `education_field` | VARCHAR(80) | NULL |  |  |  |
+| `profession` | VARCHAR(80) | NULL |  |  |  |
+| `employer` | VARCHAR(80) | NULL |  |  |  |
+| `income` | VARCHAR(30) | NULL |  |  |  |
+| `diet` | VARCHAR(20) | NULL |  |  |  |
+| `smoke` | VARCHAR(12) | NULL |  |  |  |
+| `drink` | VARCHAR(12) | NULL |  |  |  |
+| `family_type` | VARCHAR(20) | NULL |  |  |  |
+| `family_values` | VARCHAR(20) | NULL |  |  |  |
+| `father_occupation` | VARCHAR(80) | NULL |  |  |  |
+| `mother_occupation` | VARCHAR(80) | NULL |  |  |  |
+| `siblings` | VARCHAR(120) | NULL |  |  |  |
+| `about` | TEXT | NULL |  |  |  |
+| `star` | VARCHAR(30) | NULL |  |  |  |
+| `rasi` | VARCHAR(30) | NULL |  |  |  |
+| `manglik` | VARCHAR(12) | NULL |  |  |  |
+| `birth_time` | VARCHAR(10) | NULL |  |  |  |
+| `birth_place` | VARCHAR(80) | NULL |  |  |  |
+| `phone` | VARCHAR(30) | NULL |  |  |  |
+| `phone_verified` | SMALLINT | NOT NULL | 0 |  |  |
+| `id_verified` | SMALLINT | NOT NULL | 0 |  |  |
+| `photo_visibility` | VARCHAR(12) | NOT NULL | 'members' |  | photo_visibility IN ('members', 'accepted', 'hidden') |
+| `pref_age_min` | SMALLINT | NULL |  |  |  |
+| `pref_age_max` | SMALLINT | NULL |  |  |  |
+| `pref_height_min` | SMALLINT | NULL |  |  |  |
+| `pref_height_max` | SMALLINT | NULL |  |  |  |
+| `pref_marital` | VARCHAR(120) | NULL |  |  |  |
+| `pref_religions` | VARCHAR(200) | NULL |  |  |  |
+| `pref_tongues` | VARCHAR(300) | NULL |  |  |  |
+| `pref_states` | VARCHAR(600) | NULL |  |  |  |
+| `pref_education` | VARCHAR(40) | NULL |  |  |  |
+| `pref_diet` | VARCHAR(20) | NULL |  |  |  |
+| `updated_at` | DATETIME | NULL |  |  |  |
+| `approved_at` | DATETIME | NULL |  |  |  |
+
+### pk_photos
+
+Profile photos (up to 6), with a small thumbnail; checked by a matchmaker.
+
+**Primary key:** id  
+**Links:** `user_id` → `pk_users.id` (on delete: cascade)  
+**Indexes:** pk_idx_photos_user (user_id, status)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `user_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `data` | MEDIUMBLOB | NOT NULL |  |  |  |
+| `thumb` | MEDIUMBLOB | NOT NULL |  |  |  |
+| `status` | VARCHAR(12) | NOT NULL | 'pending' |  | status IN ('pending', 'approved', 'rejected') |
+| `is_main` | SMALLINT | NOT NULL | 0 |  | is_main IN (0, 1) |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_interests
+
+Interest sent from one member to another, and the answer.
+
+**Primary key:** id  
+**Unique:** from_id, to_id (composite)  
+**Links:** `from_id` → `pk_users.id` (on delete: cascade); `to_id` → `pk_users.id` (on delete: cascade)  
+**Table rules:** `(from_id <> to_id)`  
+**Indexes:** pk_idx_int_to (to_id, status); pk_idx_int_from (from_id, created_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `from_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `to_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `status` | VARCHAR(10) | NOT NULL | 'sent' |  | status IN ('sent', 'accepted', 'declined') |
+| `note` | VARCHAR(300) | NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+| `answered_at` | DATETIME | NULL |  |  |  |
+
+### pk_messages
+
+Chat messages between two connected members.
+
+**Primary key:** id  
+**Links:** `from_id` → `pk_users.id` (on delete: cascade); `to_id` → `pk_users.id` (on delete: cascade)  
+**Table rules:** `(from_id <> to_id)`  
+**Indexes:** pk_idx_msg_pair (from_id, to_id, id); pk_idx_msg_unread (to_id, read_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `from_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `to_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `body` | VARCHAR(2000) | NOT NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+| `read_at` | DATETIME | NULL |  |  |  |
+
+### pk_shortlist
+
+Profiles a member saved to look at later.
+
+**Primary key:** user_id, target_id (composite)  
+**Links:** `user_id` → `pk_users.id` (on delete: cascade); `target_id` → `pk_users.id` (on delete: cascade)  
+**Table rules:** `(user_id <> target_id)`
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `user_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
+| `target_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_blocks
+
+Members someone blocked (both then disappear for each other).
+
+**Primary key:** user_id, target_id (composite)  
+**Links:** `user_id` → `pk_users.id` (on delete: cascade); `target_id` → `pk_users.id` (on delete: cascade)  
+**Table rules:** `(user_id <> target_id)`
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `user_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
+| `target_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_views
+
+Who viewed whose profile (last time only).
+
+**Primary key:** viewer_id, viewed_id (composite)  
+**Links:** `viewer_id` → `pk_users.id` (on delete: cascade); `viewed_id` → `pk_users.id` (on delete: cascade)  
+**Indexes:** pk_idx_views_viewed (viewed_id, viewed_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `viewer_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
+| `viewed_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
+| `viewed_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_reports
+
+Safety reports about a member, and how they were handled.
+
+**Primary key:** id  
+**Links:** `reporter_id` → `pk_users.id` (on delete: set null); `target_id` → `pk_users.id` (on delete: set null); `handled_by` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_reports_status (status, created_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `reporter_id` | BIGINT | NULL |  | FK → pk_users |  |
+| `target_id` | BIGINT | NULL |  | FK → pk_users |  |
+| `reason` | VARCHAR(40) | NOT NULL |  |  |  |
+| `details` | VARCHAR(1000) | NULL |  |  |  |
+| `status` | VARCHAR(12) | NOT NULL | 'open' |  | status IN ('open', 'action', 'dismissed') |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+| `handled_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `handled_at` | DATETIME | NULL |  |  |  |
+
+### pk_audit
+
+Every admin action, for the Super Admin's audit log.
+
+**Primary key:** id  
+**Links:** `actor_id` → `pk_users.id` (on delete: set null); `target_id` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_audit_time (created_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `actor_id` | BIGINT | NULL |  | FK → pk_users |  |
+| `target_id` | BIGINT | NULL |  | FK → pk_users |  |
+| `action` | VARCHAR(50) | NOT NULL |  |  |  |
+| `details` | VARCHAR(500) | NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_login_events
+
+Where each join and login came from (city, state, country, map point).
+
+**Primary key:** id  
+**Links:** `user_id` → `pk_users.id` (on delete: cascade)  
+**Indexes:** pk_idx_login_time (created_at); pk_idx_login_user (user_id, created_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `user_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `event_type` | VARCHAR(10) | NOT NULL |  |  | event_type IN ('login', 'signup') |
+| `ip_hash` | VARCHAR(64) | NULL |  |  |  |
+| `country` | VARCHAR(60) | NULL |  |  |  |
+| `country_code` | VARCHAR(2) | NULL |  |  |  |
+| `region` | VARCHAR(80) | NULL |  |  |  |
+| `city` | VARCHAR(80) | NULL |  |  |  |
+| `latitude` | DECIMAL(7, 2) | NULL |  |  |  |
+| `longitude` | DECIMAL(7, 2) | NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_departed
+
+Private history of members who left. No name, photos or messages; email only as a hash.
+
+**Primary key:** id  
+**Links:** `former_admin_id` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_departed_email (email_hash); pk_idx_departed_time (left_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `email_hash` | VARCHAR(64) | NOT NULL |  |  |  |
+| `former_ref` | VARCHAR(12) | NULL |  |  |  |
+| `joined_at` | DATETIME | NULL |  |  |  |
+| `left_at` | DATETIME | NOT NULL |  |  |  |
+| `how` | VARCHAR(12) | NOT NULL | 'self' |  | how IN ('self', 'removed') |
+| `reason` | VARCHAR(40) | NULL |  |  |  |
+| `note` | VARCHAR(300) | NULL |  |  |  |
+| `gender` | VARCHAR(10) | NULL |  |  |  |
+| `birth_year` | SMALLINT | NULL |  |  |  |
+| `state` | VARCHAR(30) | NULL |  |  |  |
+| `city` | VARCHAR(80) | NULL |  |  |  |
+| `community` | VARCHAR(80) | NULL |  |  |  |
+| `plan` | VARCHAR(20) | NULL |  |  |  |
+| `was_suspended` | SMALLINT | NOT NULL | 0 |  | was_suspended IN (0, 1) |
+| `former_admin_id` | BIGINT | NULL |  | FK → pk_users |  |
+
+### pk_site_switch
+
+The one ON/OFF row: live = FALSE shows Coming Soon, TRUE opens the site.
+
+**Primary key:** id
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | INTEGER | NOT NULL |  | PK | id = 1 |
+| `live` | BOOLEAN | NOT NULL | FALSE |  | live IN (0, 1) |

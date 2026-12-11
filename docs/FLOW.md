@@ -151,14 +151,18 @@ flowchart TD
     V --> J[Join<br/>for me / son / daughter / relative]:::visitor
     V --> LI[Log in]:::visitor
     LI -- 8 wrong tries in 15 min --> RL[Wait 15 minutes]:::stop
+    LI -- ok --> LE[Login place recorded<br/>for the login map]:::team
     LI -- forgot --> FP[Reset link by email<br/>1 hour, single use]:::visitor --> LI
     J --> AC{18+, new email,<br/>strong password?}:::visitor
     AC -- no --> J
-    AC -- yes --> VE[Account made · confirm email]:::member
+    AC -- yes --> RT{Email seen before?<br/>pk_departed hash}:::team
+    RT -- left while suspended --> NO[Join refused]:::stop
+    RT -- left before --> RF[Welcome back<br/>returned_from kept]:::team --> VE
+    RT -- new --> VE[Account made · confirm email<br/>join place recorded]:::member
     VE --> ED[Profile in 8 steps + photos]:::member
     ED --> RQ{Required parts done<br/>and email confirmed?}:::member
     RQ -- no --> ED
-    RQ -- yes --> PEN[Status: pending]:::team
+    RQ -- yes --> MM[Matchmaker assigned<br/>same city, else same state]:::team --> PEN[Status: pending]:::team
     PEN --> AD{Admin checks}:::team
     AD -- reject + reason --> REJ[Status: rejected<br/>email says what to fix]:::stop --> ED
     AD -- approve --> LIVE[Status: approved<br/>visible to the other side]:::team
@@ -192,7 +196,7 @@ flowchart TD
     LIVE -.-> ST[Settings]:::member
     ST --> S1[Change password<br/>other sessions logged out]:::member
     ST --> S2[Hide profile<br/>out of search, data kept]:::member
-    ST --> S3[Delete account<br/>everything removed]:::stop
+    ST --> S3[Delete account<br/>with a reason]:::stop --> DP[Private history row<br/>no name, email as hash]:::team
 ```
 
 ## 6. One interest, from sent to talking
@@ -241,23 +245,134 @@ flowchart LR
     classDef act fill:#fbe3d6,stroke:#b8441f,color:#3a2520
     classDef log fill:#fbf1dc,stroke:#c9a15a,color:#3a2520
 
-    SA[Super Admin · role 3]:::sup --> AD[Admins · role 2<br/>200, one area each]:::adm
-    SA --> SW[Site switch<br/>pk_site_switch.live]:::sup
-    SA --> MK[Make or remove Admin]:::sup
+    SA[Super Admin · role 3]:::sup --> SW[Site switch<br/>pk_site_switch.live]:::sup
+    SA --> MG[Matchmaker management<br/>search Pelli Peddalu]:::sup
+    MG --> MK[Make / remove Matchmaker<br/>members moved to another]:::act
+    MG --> GG[Give / take<br/>login-place search]:::act
+    SA --> DL[Members who left<br/>private history]:::log
     SA --> AU[Audit log]:::log
+    SA --> MP[Login map<br/>green pins = matchmakers<br/>dots = members]:::q
+    SA --> AD[Matchmakers · role 2<br/>one per city / state]:::adm
+    GG -. allowed .-> AD
+    AD --> MP
+    AD --> CM[Customer management<br/>name with *, age from-to,<br/>gender, state, community,<br/>logged in from]:::q
+    AD --> MY[My members<br/>tied by city, then state]:::q
     AD --> Q1[Profiles to check]:::q
     AD --> Q2[Photos to check]:::q
     AD --> Q3[Reports]:::q
-    AD --> Q4[Members: find by email, name, PK no.]:::q
-    AD --> Q5[Admins by area: tab per state]:::q
+    CM --> BK[Tick boxes: bulk<br/>suspend / reactivate]:::act
+    MY --> BK
     Q1 --> A1[Approve / Reject with reason]:::act
     Q2 --> A2[Approve / Reject photo]:::act
     Q3 --> A3[Dismiss / Suspend member]:::act
-    Q4 --> A4[Suspend / Reactivate]:::act
+    MK --> AU
+    GG --> AU
+    BK --> AU
     A1 --> AU
     A2 --> AU
     A3 --> AU
-    A4 --> AU
-    MK --> AU
     A1 -. email .-> M([Member told the result]):::log
+```
+
+## 9. Behind the scenes: how everything connects
+
+Picture: [9_behind_the_scenes.png](9_behind_the_scenes.png). From Suresh's laptop to GitHub, Render and the live site,
+and every outside service the site talks to. Secrets never travel through GitHub.
+
+```mermaid
+flowchart LR
+    classDef lap fill:#fbf1dc,stroke:#c9a15a,color:#3a2520
+    classDef git fill:#dceaea,stroke:#173f3f,color:#3a2520
+    classDef ren fill:#f7e1e4,stroke:#7d1f2c,color:#3a2520
+    classDef db fill:#e2eedf,stroke:#2f5a2a,color:#3a2520
+    classDef ext fill:#fbe3d6,stroke:#b8441f,color:#3a2520
+    classDef ppl fill:#ffffff,stroke:#7d1f2c,color:#3a2520
+
+    subgraph LAP[Suresh's laptop]
+        CODE[Code in VS Code<br/>app/ templates/ static/]:::lap
+        ENV[.env secrets<br/>never in git]:::lap
+        LDB[(pkbs_local.db<br/>SQLite test data)]:::lap
+        TEST[pytest · wsgi.py preview<br/>load_test_data · remove_test_data]:::lap
+        PIC[make_photos.py<br/>theme pictures]:::lap
+        DOC[build_requirements_pdf.py<br/>this PDF]:::lap
+        SWS[site_switch.py on/off --live]:::lap
+    end
+    CODE --> TEST --> LDB
+    ENV -.-> TEST
+    PIC -- prompt + key --> GAI[Google AI Studio<br/>Gemini images]:::ext
+    GAI -- pictures --> CODE
+    TEST -- test DB --> TDB[(Aiven MySQL<br/>pkbs_test)]:::db
+    CODE -- git push<br/>no secrets --> GH[GitHub<br/>soasap/pkbs]:::git
+    GH -- auto deploy --> RB[Render build<br/>pip install]:::ren
+    RB --> WEB[Render web service<br/>gunicorn + Flask]:::ren
+    RENV[Render Environment<br/>secret keys]:::ren -.-> WEB
+    WEB -- SSL + ca.pem --> PDB[(Aiven MySQL<br/>pkbs live)]:::db
+    SWS -- live = TRUE / FALSE --> PDB
+
+    USER([Visitor / member<br/>phone or computer]):::ppl -- HTTPS --> WEB
+    MM([Matchmaker / Super Admin]):::ppl -- HTTPS --> WEB
+    WEB -- 1 site switch check<br/>2 login + CSRF check<br/>3 page --> USER
+    WEB -- login place --> GEO[GeoLite2 map file<br/>city / state]:::ext
+    WEB -- verify, reset,<br/>approval emails --> RES[Resend email]:::ext --> INBOX([Member's inbox]):::ppl
+    WEB -- checkout --> STR[Stripe payments]:::ext
+    STR -- webhook: paid --> WEB
+```
+
+## 10. Every path a member can take: pages and what can be done on each
+
+Picture: [10_user_paths.png](10_user_paths.png). Boxes are pages; the lines say what the person does to move on.
+
+```mermaid
+flowchart TD
+    classDef pub fill:#fbf1dc,stroke:#c9a15a,color:#3a2520
+    classDef mem fill:#f7e1e4,stroke:#7d1f2c,color:#3a2520
+    classDef find fill:#dceaea,stroke:#173f3f,color:#3a2520
+    classDef talk fill:#fbe3d6,stroke:#b8441f,color:#3a2520
+    classDef set fill:#e2eedf,stroke:#2f5a2a,color:#3a2520
+    classDef stop fill:#f6d9d6,stroke:#b3261e,color:#3a2520
+
+    subgraph PUB[Anyone]
+        HOME[Home<br/>four scenes · log in box]:::pub
+        HOW[How it works]:::pub
+        INFO[Safety · Privacy · Terms]:::pub
+        JOIN[Join<br/>for me / son / daughter / relative]:::pub
+        LOGIN[Log in]:::pub
+        FORGOT[Forgot password → Reset link]:::pub
+        VER[Confirm email link]:::pub
+    end
+    HOME --> HOW & INFO & JOIN & LOGIN
+    LOGIN -- forgot --> FORGOT --> LOGIN
+    JOIN -- email sent --> VER --> MY
+
+    LOGIN -- member --> MY[My page<br/>next step · counts · tips]:::mem
+    LOGIN -- matchmaker --> ADM([Matchmaker pages<br/>see B7]):::set
+
+    MY --> EDIT[Profile in 8 steps<br/>basics · about · location · education<br/>career · family · lifestyle · partner wishes]:::mem
+    MY --> PH[Photos<br/>add up to 6 · main photo · who can see]:::mem
+    EDIT --> SUB[Submit for checking<br/>matchmaker approves or asks to fix]:::mem
+    PH --> SUB
+
+    MY --> MAT[Matches<br/>both sides' wishes fit]:::find
+    MY --> SEA[Search<br/>age · height · state · religion · tongue]:::find
+    MY --> GO[Go to PK number]:::find
+    MY --> VIS[Who viewed me<br/>Premium]:::find
+    MY --> SL[Shortlist]:::find
+    MAT & SEA & GO & VIS & SL --> VIEW[A profile<br/>details · photos · view recorded]:::find
+
+    VIEW -- save --> SL
+    VIEW -- send interest --> INT[Interests<br/>received · sent]:::talk
+    VIEW -- block --> BLK[Blocked list<br/>unblock]:::stop
+    VIEW -- report --> REP[Report form<br/>goes to matchmakers]:::stop
+    INT -- accept / decline / withdraw --> INT
+    INT -- accepted --> MSG[Messages<br/>chat · full contact]:::talk
+    MSG -- neither is Premium --> PLAN[Plans<br/>monthly / yearly · Stripe]:::talk
+    INT -- 5 a day used --> PLAN
+    PLAN -- paid --> MSG
+    PLAN --> BILL[Manage billing<br/>cancel · card]:::talk
+
+    MY --> SET[Settings]:::set
+    SET --> PW[Change password<br/>other devices logged out]:::set
+    SET --> HIDE[Hide / show profile]:::set
+    SET --> DEL[Delete account<br/>reason · private history kept]:::stop
+    MY --> OUT[Log out]:::set --> HOME
 ```
