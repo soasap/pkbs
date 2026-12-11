@@ -1,6 +1,6 @@
 ## Appendix A. Database design (generated from app/db.py)
 
-20 tables. Names on the left of an arrow point to the table on the right. **PK** = primary key, **FK** = link to another table, **composite** = a key made of two columns. Types are MySQL (Aiven); the laptop's SQLite uses the matching types.
+22 tables. Names on the left of an arrow point to the table on the right. **PK** = primary key, **FK** = link to another table, **composite** = a key made of two columns. Types are MySQL (Aiven); the laptop's SQLite uses the matching types.
 
 ![Database diagram](8_database_er.png)
 
@@ -455,6 +455,53 @@ Which family is coming to which meetup, and how many people.
 | `event_id` | BIGINT | NOT NULL |  | PK, FK → pk_events |  |
 | `user_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
 | `people` | SMALLINT | NOT NULL | 1 |  | people BETWEEN 1 AND 10 |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_visit_slots
+
+Home-visit calendar: times each matchmaker opens, and which family booked each one.
+
+**Primary key:** id  
+**Unique:** admin_id, starts_at (composite)  
+**Links:** `admin_id` → `pk_users.id` (on delete: cascade); `member_id` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_slots_member (member_id, status)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `admin_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `starts_at` | DATETIME | NOT NULL |  |  |  |
+| `minutes` | SMALLINT | NOT NULL | 90 |  | minutes BETWEEN 15 AND 480 |
+| `status` | VARCHAR(10) | NOT NULL | 'open' |  | status IN ('open', 'booked', 'done', 'cancelled') |
+| `member_id` | BIGINT | NULL |  | FK → pk_users |  |
+| `booked_at` | DATETIME | NULL |  |  |  |
+| `note` | VARCHAR(300) | NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_stories
+
+Success stories: written by one partner, agreed by the other, published by a matchmaker.
+
+**Primary key:** id  
+**Links:** `a_id` → `pk_users.id` (on delete: set null); `b_id` → `pk_users.id` (on delete: set null); `approved_by` → `pk_users.id` (on delete: set null)  
+**Table rules:** `(status IN ('waiting_partner', 'pending', 'approved', 'rejected'))`  
+**Indexes:** pk_idx_stories_status (status, approved_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `a_id` | BIGINT | NULL |  | FK → pk_users |  |
+| `b_id` | BIGINT | NULL |  | FK → pk_users |  |
+| `a_name` | VARCHAR(50) | NOT NULL |  |  |  |
+| `b_name` | VARCHAR(50) | NOT NULL |  |  |  |
+| `city` | VARCHAR(80) | NULL |  |  |  |
+| `state` | VARCHAR(30) | NULL |  |  |  |
+| `wedding_date` | DATE | NULL |  |  |  |
+| `story` | VARCHAR(2000) | NOT NULL |  |  |  |
+| `b_agreed` | SMALLINT | NOT NULL | 0 |  | b_agreed IN (0, 1) |
+| `status` | VARCHAR(16) | NOT NULL | 'waiting_partner' |  |  |
+| `approved_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `approved_at` | DATETIME | NULL |  |  |  |
 | `created_at` | DATETIME | NOT NULL |  |  |  |
 
 ### pk_site_switch

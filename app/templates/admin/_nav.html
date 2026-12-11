@@ -8,6 +8,8 @@
   {% if me.role >= ROLE_SUPER or me.can_geo %}<a href="{{ url_for('admin.where') }}" class="{{ 'on' if request.endpoint == 'admin.where' }}">Login map</a>{% endif %}
   <a href="{{ url_for('admin.profiles') }}" class="{{ 'on' if request.endpoint == 'admin.profiles' }}">Profiles to check</a><a href="{{ url_for('admin.photos') }}" class="{{ 'on' if request.endpoint == 'admin.photos' }}">Photos to check</a>
   <a href="{{ url_for('admin.reports') }}" class="{{ 'on' if request.endpoint == 'admin.reports' }}">Reports</a><a href="{{ url_for('admin.member_list') }}" class="{{ 'on' if request.endpoint == 'admin.member_list' }}">Members</a>
+  <a href="{{ url_for('family.visit_calendar') }}" class="{{ 'on' if request.endpoint == 'family.visit_calendar' }}">Visit calendar</a>
+  <a href="{{ url_for('family.check_stories') }}" class="{{ 'on' if request.endpoint == 'family.check_stories' }}">Stories</a>
   <a href="{{ url_for('admin.call_list') }}" class="{{ 'on' if request.endpoint == 'admin.call_list' }}">Calls</a>
   <a href="{{ url_for('admin.team') }}" class="{{ 'on' if request.endpoint == 'admin.team' }}">By area</a>{% if me.role >= ROLE_SUPER %}<a href="{{ url_for('admin.escalations') }}" class="{{ 'on' if request.endpoint == 'admin.escalations' }}">To validate</a><a href="{{ url_for('admin.departed') }}" class="{{ 'on' if request.endpoint == 'admin.departed' }}">Left members</a><a href="{{ url_for('admin.audit') }}" class="{{ 'on' if request.endpoint == 'admin.audit' }}">Audit log</a>{% endif %}
 </nav>

@@ -273,6 +273,8 @@ flowchart LR
     CM --> ARR[Arrange pellichupulu<br/>email both families]:::act
     CM --> RC[Call references<br/>confirmed / not reached]:::act
     AD --> EV[Plan meetups<br/>add wedding services]:::act
+    AD --> CAL[Visit calendar<br/>open times, see bookings]:::act
+    AD --> STC[Check success stories<br/>publish]:::act
     VQ --> AU
     CL -. Join call bar .-> M
     MY --> BK
@@ -396,6 +398,9 @@ flowchart TD
     RING([Matchmaker calling:<br/>Join call bar on every page]):::talk -. join .-> CALL[Voice / video call<br/>in a new tab, no numbers]:::talk
     MY --> REF[References<br/>two family elders]:::set
     MY --> PC[Pellichupulu card<br/>arranged by matchmaker]:::talk
+    MY --> BV[Book home visit<br/>from matchmaker's calendar]:::talk
+    MY --> SS[Share our success story<br/>partner agrees]:::talk
+    HOME --> STO[Success stories<br/>first names only]:::pub
     SET --> PAR[Parents' login<br/>look and shortlist only]:::set
     HOME -. logged in .-> MEET[Meetups by state<br/>say how many are coming]:::find
     HOME -. logged in .-> SERV[Wedding services<br/>priests, caterers, halls]:::find

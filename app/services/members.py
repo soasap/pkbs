@@ -199,7 +199,7 @@ def fits(prefs: dict, other: dict) -> bool:
 
 
 def suggested(viewer, limit=12):
-    """Members who fit my preferences AND whose preferences I fit (mutual matches), newest activity first."""
+    """Members who fit my preferences AND whose preferences I fit (mutual matches), best match score first."""
     mine = profile(viewer["id"])
     if not mine or not mine.get("looking_for"):
         return []
@@ -210,7 +210,8 @@ def suggested(viewer, limit=12):
                     f"ORDER BY u.last_login_at DESC LIMIT 300",
                     (viewer["id"], viewer["id"], viewer["id"], mine["looking_for"], viewer["id"], viewer["id"]))
     out = [r for r in rows if fits(mine, r) and fits(r, mine)]
-    return out[:limit]
+    from app.services import scoring                       # smart match score, best first (D56)
+    return scoring.rank(mine, out, viewer["id"])[:limit]
 
 
 def card(p) -> dict:
@@ -220,7 +221,8 @@ def card(p) -> dict:
     where = ", ".join(x for x in [p.get("city"), p.get("state")] if x)
     return {"id": p["user_id"], "name": display_name(p), "line1": " · ".join(b for b in bits if b),
             "line2": " · ".join(x for x in [p.get("profession"), where] if x),
-            "premium": p.get("plan") == "premium", "visited": bool(p.get("visited_at"))}
+            "premium": p.get("plan") == "premium", "visited": bool(p.get("visited_at")),
+            "score": p.get("score"), "reasons": p.get("reasons") or []}
 
 
 def display_name(p) -> str:

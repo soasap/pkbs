@@ -21,6 +21,8 @@ flowchart LR
     pk_vendors["<b>pk_vendors</b><br/>PK: id<br/>FK: added_by"]
     pk_events["<b>pk_events</b><br/>PK: id<br/>FK: created_by"]
     pk_event_rsvps["<b>pk_event_rsvps</b><br/>PK (composite): event_id, user_id<br/>FK: event_id<br/>FK: user_id"]
+    pk_visit_slots["<b>pk_visit_slots</b><br/>PK: id<br/>UNIQUE: admin_id, starts_at<br/>FK: admin_id<br/>FK: member_id"]
+    pk_stories["<b>pk_stories</b><br/>PK: id<br/>FK: a_id<br/>FK: b_id<br/>FK: approved_by"]
     pk_site_switch["<b>pk_site_switch</b><br/>PK: id"]
     pk_profiles ---|"user_id · cascade"| pk_users
     pk_photos ---|"user_id · cascade"| pk_users
@@ -39,7 +41,7 @@ flowchart LR
     pk_reports ---|"handled_by · set null"| pk_users
     pk_audit ---|"actor_id · set null"| pk_users
     pk_audit ---|"target_id · set null"| pk_users
-    pk_users ---|"user_id · cascade"| pk_login_events
+    pk_login_events ---|"user_id · cascade"| pk_users
     pk_users ---|"former_admin_id · set null"| pk_departed
     pk_users ---|"caller_id · set null"| pk_calls
     pk_users ---|"member_id · cascade"| pk_calls
@@ -55,6 +57,11 @@ flowchart LR
     pk_users ---|"created_by · set null"| pk_events
     pk_events ---|"event_id · cascade"| pk_event_rsvps
     pk_users ---|"user_id · cascade"| pk_event_rsvps
+    pk_users ---|"admin_id · cascade"| pk_visit_slots
+    pk_users ---|"member_id · set null"| pk_visit_slots
+    pk_users ---|"a_id · set null"| pk_stories
+    pk_users ---|"b_id · set null"| pk_stories
+    pk_users ---|"approved_by · set null"| pk_stories
     pk_users ---|"admin_id · set null (self)"| pk_users
     class pk_users parent
     class pk_profiles child
@@ -75,4 +82,6 @@ flowchart LR
     class pk_vendors child
     class pk_events child
     class pk_event_rsvps child
+    class pk_visit_slots child
+    class pk_stories child
     class pk_site_switch alone

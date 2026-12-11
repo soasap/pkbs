@@ -1,0 +1,22 @@
+{# Members book their home visit from their own matchmaker's open times (next 60 days). #}
+{% extends "base.html" %}{% block title %}Book home visit{% endblock %}
+{% block content %}
+<h1>Book your home visit</h1>
+<p class="muted">Your {{ PEDDA }}{{ ' ' ~ mm_name if mm_name }} comes to your home, meets you and your parents, and checks the details in person.
+  It is part of Premium; there is no extra fee.</p>
+{% if mine %}
+<div class="card meet-card">
+  <b>🏠 Booked: {{ (mine.starts_at|string)[:16]|replace('T', ' ') }}</b>
+  <p class="small">With {{ PEDDA }}{{ ' ' ~ mine.mm_name if mine.mm_name }}, at the address on your profile. Please have your parents at home.</p>
+  <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line" name="action" value="cancel">Cancel and choose another time</button></form>
+</div>
+{% elif days %}
+<div class="fam-grid">
+  {% for d, slots in days.items() %}<div class="card fam-card">
+    <span class="k">{{ d.strftime('%A') }}</span><h3>{{ d.strftime('%d %B %Y') }}</h3>
+    <div class="row" style="flex-wrap:wrap;gap:8px">{% for s in slots %}
+      <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small" name="slot" value="{{ s.id }}">{{ s.t.strftime('%I:%M %p').lstrip('0') }}</button></form>{% endfor %}</div>
+  </div>{% endfor %}
+</div>
+{% else %}<div class="card"><p>No visit times are open yet. Your {{ PEDDA }} adds times every week; please check again soon, or wait for their call.</p></div>{% endif %}
+{% endblock %}

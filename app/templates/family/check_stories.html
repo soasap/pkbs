@@ -1,0 +1,13 @@
+{# Matchmakers and the Super Admin check stories both partners agreed to, then publish them. #}
+{% extends "base.html" %}{% block title %}Stories to check{% endblock %}
+{% block content %}
+<h1>Success stories to check</h1>{% include "admin/_nav.html" %}
+{% for s in rows %}<div class="card" style="margin-bottom:12px">
+  <h3>{{ s.a_name }} &amp; {{ s.b_name }} <span class="small muted">{{ s.city or '' }}{{ ', ' if s.city and s.state }}{{ s.state or '' }}{{ ' · married ' ~ s.wedding_date if s.wedding_date }}</span></h3>
+  <p style="white-space:pre-line">{{ s.story }}</p>
+  {% if s.status == 'waiting_partner' %}<span class="pill warn">Waiting for the partner to agree</span>
+  {% else %}<form method="post" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="story" value="{{ s.id }}">
+    <button class="btn small gold" name="decision" value="approved">Publish</button><button class="btn small line" name="decision" value="rejected">Do not publish</button></form>{% endif %}
+</div>{% else %}<p class="muted">Nothing to check.</p>{% endfor %}
+<p><a href="{{ url_for('family.success_stories') }}">See the Success stories page</a></p>
+{% endblock %}

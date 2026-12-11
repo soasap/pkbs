@@ -7,6 +7,8 @@
   Photo blur          see app/blueprints/profile.py photo_blur (D52)
   Wedding services    directory of priests, caterers, halls ... in the US (D53)
   Meetups             matchmakers hold family gatherings in each state at festival times (D54)
+  Visit calendar      matchmakers open home-visit times on a month calendar; families book one (D36, D55)
+  Success stories     both partners agree, a matchmaker approves, public page with first names only (D22)
 """
 from datetime import datetime
 
@@ -24,7 +26,7 @@ VENDOR_KINDS = ["Priest", "Caterer", "Hall", "Decorator", "Photographer", "Mehen
 FAMILY_OPEN = {"main.home", "main.dashboard", "main.how", "main.safety", "main.privacy", "main.terms", "main.healthz",
                "match.matches", "match.search", "match.go_to_ref", "match.shortlist", "match.toggle_shortlist",
                "profile.view", "profile.photo", "profile.photo_blur", "auth.logout", "static",
-               "family.services", "family.meetups", "family.rsvp", "family.leave_family"}
+               "family.services", "family.meetups", "family.rsvp", "family.leave_family", "family.success_stories"}
 
 
 @bp.before_app_request
@@ -277,3 +279,212 @@ def rsvp(eid):
                    (eid, me["id"], people, db.now()))
         flash("See you there! Your family is on the list.")
     return redirect(url_for("family.meetups"))
+
+
+# ---------- Home-visit calendar (D36 step 3): matchmakers open time slots, members book one ----------
+import calendar as _cal  # noqa: E402
+from datetime import date, timedelta  # noqa: E402
+
+
+def _slot_time(s):
+    v = s["starts_at"]
+    return datetime.fromisoformat(v) if isinstance(v, str) else v
+
+
+def booked_visit(uid: int):
+    """The member's booked (not yet done) home visit, with the matchmaker's first name."""
+    return db.query("SELECT s.*, p.first_name AS mm_name FROM pk_visit_slots s LEFT JOIN pk_profiles p ON p.user_id = s.admin_id "
+                    "WHERE s.member_id = ? AND s.status = 'booked' ORDER BY s.starts_at LIMIT 1", (uid,), one=True)
+
+
+@bp.route("/calendar", methods=["GET", "POST"])
+@role_required(db.ROLE_ADMIN)
+def visit_calendar():
+    """A matchmaker's month calendar of home-visit slots. The Super Admin can open anyone's (?admin=)."""
+    me = current_user()
+    owner = me
+    if me["role"] >= db.ROLE_SUPER and request.values.get("admin", "").isdigit():
+        owner = db.query("SELECT * FROM pk_users WHERE id = ? AND role >= 2", (int(request.values["admin"]),), one=True) or me
+    if request.method == "POST":
+        action = request.form.get("action")
+        sid = request.form.get("slot", "")
+        if action == "add":
+            day = _when((request.form.get("day") or "") + "T" + (request.form.get("start") or "10:00"))
+            count = int(request.form.get("count") or 1) if (request.form.get("count") or "1").isdigit() else 1
+            minutes = int(request.form.get("minutes") or 90) if (request.form.get("minutes") or "90").isdigit() else 90
+            minutes = min(max(minutes, 15), 480)
+            if not day:
+                flash("Please choose a day and a start time.")
+            else:
+                made = 0
+                for k in range(min(count, 8)):
+                    t = day + timedelta(minutes=k * (minutes + 30))         # 30 minutes to travel between homes
+                    if not db.query("SELECT 1 AS x FROM pk_visit_slots WHERE admin_id = ? AND starts_at = ?", (owner["id"], t), one=True):
+                        db.execute("INSERT INTO pk_visit_slots (admin_id, starts_at, minutes, created_at) VALUES (?, ?, ?, ?)",
+                                   (owner["id"], t, minutes, db.now()))
+                        made += 1
+                flash(f"{made} visit time{'s' if made != 1 else ''} opened. Families can now book them.")
+        elif sid.isdigit():
+            slot = db.query("SELECT * FROM pk_visit_slots WHERE id = ? AND admin_id = ?", (int(sid), owner["id"]), one=True)
+            if not slot:
+                abort(404)
+            if action == "cancel":
+                db.execute("UPDATE pk_visit_slots SET status = 'cancelled' WHERE id = ?", (slot["id"],))
+                if slot["member_id"]:
+                    prof = members.profile(slot["member_id"])
+                    mailer.send(prof["email"], "Your home visit time was cancelled", "personal", sender="PKBS",
+                                message="Namaste! Your matchmaker had to cancel the home visit time you booked. "
+                                        "Please choose another time on PKBS (My page, Book home visit). Sorry for the trouble.")
+                    _log(slot["member_id"], "note", f"Home visit time {str(slot['starts_at'])[:16]} cancelled by the matchmaker.")
+                flash("Time cancelled.")
+            elif action == "done" and slot["member_id"]:
+                db.execute("UPDATE pk_visit_slots SET status = 'done' WHERE id = ?", (slot["id"],))
+                flash("Marked done. Now write what you saw and press 'Mark home visit done' on the profile.")
+                return redirect(url_for("profile.view", uid=slot["member_id"]) + "#log")
+        return redirect(url_for("family.visit_calendar", m=request.form.get("m", ""),
+                                **({"admin": owner["id"]} if owner["id"] != me["id"] else {})))
+    today = db.now().date()
+    try:
+        y, mth = (int(x) for x in (request.args.get("m") or today.strftime("%Y-%m")).split("-"))
+        first = date(y, mth, 1)
+    except ValueError:
+        first = today.replace(day=1)
+    nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+    prev = (first - timedelta(days=1)).replace(day=1)
+    slots = db.query("SELECT s.*, p.first_name AS member_name FROM pk_visit_slots s LEFT JOIN pk_profiles p ON p.user_id = s.member_id "
+                     "WHERE s.admin_id = ? AND s.starts_at >= ? AND s.starts_at < ? AND s.status <> 'cancelled' ORDER BY s.starts_at",
+                     (owner["id"], first, nxt))
+    by_day = {}
+    for s_ in slots:
+        s_["t"] = _slot_time(s_)
+        by_day.setdefault(s_["t"].date(), []).append(s_)
+    weeks = _cal.Calendar(firstweekday=6).monthdatescalendar(first.year, first.month)
+    team = db.query("SELECT u.id, p.first_name, p.state FROM pk_users u LEFT JOIN pk_profiles p ON p.user_id = u.id "
+                    "WHERE u.role = 2 ORDER BY p.state, p.first_name") if me["role"] >= db.ROLE_SUPER else []
+    owner_name = db.scalar("SELECT first_name FROM pk_profiles WHERE user_id = ?", (owner["id"],)) or owner["email"]
+    counts = {k: sum(1 for x in slots if x["status"] == k) for k in ("open", "booked", "done")}
+    return render_template("family/calendar.html", weeks=weeks, by_day=by_day, first=first, prev=prev, nxt=nxt,
+                           today=today, owner=owner, owner_name=owner_name, team=team, counts=counts)
+
+
+@bp.route("/book-visit", methods=["GET", "POST"])
+@login_required
+def book_visit():
+    """Members choose a home-visit time from their own matchmaker's open times (next 60 days)."""
+    me = current_user()
+    if me["role"] != db.ROLE_MEMBER:
+        abort(404)
+    mine = booked_visit(me["id"])
+    if request.method == "POST":
+        if request.form.get("action") == "cancel" and mine:
+            db.execute("UPDATE pk_visit_slots SET status = 'open', member_id = NULL, booked_at = NULL WHERE id = ?", (mine["id"],))
+            _log(me["id"], "note", f"Family cancelled the home visit time {str(mine['starts_at'])[:16]}.")
+            flash("Your visit time is cancelled. You can choose another.")
+        elif request.form.get("slot", "").isdigit() and not mine:
+            sid = int(request.form["slot"])
+            db.execute("UPDATE pk_visit_slots SET status = 'booked', member_id = ?, booked_at = ? "
+                       "WHERE id = ? AND admin_id = ? AND status = 'open'", (me["id"], db.now(), sid, me["admin_id"]))
+            got = db.query("SELECT * FROM pk_visit_slots WHERE id = ? AND member_id = ?", (sid, me["id"]), one=True)
+            if got:
+                when = _slot_time(got).strftime("%A %d %B %Y, %I:%M %p")
+                _log(me["id"], "note", f"Family booked the home visit for {when}.")
+                p = members.profile(me["id"])
+                mm = db.query("SELECT email FROM pk_users WHERE id = ?", (got["admin_id"],), one=True)
+                mailer.send(me["email"], "Your PKBS home visit is booked", "personal", sender="PKBS",
+                            message=f"Namaste! Your matchmaker will visit your family on {when} at the address on your "
+                                    "profile. Please have the parents at home. You can change the time on My page.")
+                if mm:
+                    mailer.send(mm["email"], f"Home visit booked: {p['first_name']} ({members.ref(me['id'])})", "personal",
+                                sender="PKBS", message=f"{p['first_name']} {p.get('last_name') or ''} booked a home visit "
+                                                       f"for {when}. {p.get('city') or ''}, {p.get('state') or ''}.")
+                flash("Booked! We sent you an email with the day and time.")
+            else:
+                flash("Sorry, that time was just taken. Please choose another.")
+        return redirect(url_for("family.book_visit"))
+    days = {}
+    if me["admin_id"]:
+        now = db.now()
+        for s_ in db.query("SELECT * FROM pk_visit_slots WHERE admin_id = ? AND status = 'open' AND starts_at > ? "
+                           "AND starts_at < ? ORDER BY starts_at", (me["admin_id"], now, now + timedelta(days=60))):
+            s_["t"] = _slot_time(s_)
+            days.setdefault(s_["t"].date(), []).append(s_)
+    mm_name = db.scalar("SELECT first_name FROM pk_profiles WHERE user_id = ?", (me["admin_id"],)) if me["admin_id"] else None
+    return render_template("family/book_visit.html", days=days, mine=mine, mm_name=mm_name)
+
+
+# ---------- Success stories (D22): both partners agree, a matchmaker approves, the public sees first names only ----------
+@bp.route("/stories/share", methods=["GET", "POST"])
+@login_required
+def share_story():
+    me = current_user()
+    if me["role"] != db.ROLE_MEMBER:
+        abort(404)
+    conns = connections_of(me["id"])
+    if request.method == "POST":
+        other = int(request.form.get("other") or 0)
+        story = (request.form.get("story") or "").strip()[:2000]
+        partner = next((c for c in conns if c["user_id"] == other), None)
+        if not partner or len(story) < 30:
+            flash("Please choose your partner and write a few lines (at least 30 letters).")
+            return redirect(url_for("family.share_story"))
+        mine = members.profile(me["id"])
+        wd = request.form.get("wedding_date") or None
+        try:
+            wd = date.fromisoformat(wd).isoformat() if wd else None
+        except ValueError:
+            wd = None
+        db.execute("INSERT INTO pk_stories (a_id, b_id, a_name, b_name, city, state, wedding_date, story, created_at) "
+                   "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                   (me["id"], other, mine["first_name"] or "Member", partner["first_name"] or "Member",
+                    (request.form.get("city") or mine.get("city") or "")[:80] or None, mine.get("state"), wd, story, db.now()))
+        pp = members.profile(other)
+        mailer.send(pp["email"], "Please agree to share your story", "personal", sender="PKBS",
+                    message=f"Namaste! {mine['first_name']} would like to share your story on PKBS (first names only). "
+                            "Please open My page on PKBS and press 'I agree' if you are happy with it.")
+        flash("Thank you! We asked your partner to agree. Then our team checks it and it goes on the Success stories page.")
+        return redirect(url_for("main.dashboard"))
+    return render_template("family/share_story.html", conns=conns)
+
+
+@bp.route("/stories/<int:sid>/agree", methods=["POST"])
+@login_required
+def agree_story(sid):
+    me = current_user()
+    st = db.query("SELECT * FROM pk_stories WHERE id = ? AND b_id = ? AND status = 'waiting_partner'", (sid, me["id"]), one=True)
+    if not st:
+        abort(404)
+    if request.form.get("answer") == "yes":
+        db.execute("UPDATE pk_stories SET b_agreed = 1, status = 'pending' WHERE id = ?", (sid,))
+        flash("Thank you! Our team will check the story and put it up.")
+    else:
+        db.execute("UPDATE pk_stories SET status = 'rejected' WHERE id = ?", (sid,))
+        flash("Okay, the story will not be shared.")
+    return redirect(url_for("main.dashboard"))
+
+
+def stories_waiting_for(uid: int) -> list:
+    return db.query("SELECT * FROM pk_stories WHERE b_id = ? AND status = 'waiting_partner'", (uid,))
+
+
+@bp.route("/stories/check", methods=["GET", "POST"])
+@role_required(db.ROLE_ADMIN)
+def check_stories():
+    if request.method == "POST":
+        sid = request.form.get("story", "")
+        decision = request.form.get("decision")
+        if sid.isdigit() and decision in ("approved", "rejected"):
+            db.execute("UPDATE pk_stories SET status = ?, approved_by = ?, approved_at = ? WHERE id = ? AND status = 'pending'",
+                       (decision, current_user()["id"], db.now(), int(sid)))
+            security.audit(f"story_{decision}", None, f"story {sid}")
+            flash("Story " + ("published." if decision == "approved" else "not published."))
+        return redirect(url_for("family.check_stories"))
+    rows = db.query("SELECT * FROM pk_stories WHERE status IN ('pending', 'waiting_partner') ORDER BY created_at")
+    return render_template("family/check_stories.html", rows=rows)
+
+
+@bp.route("/success-stories")
+def success_stories():
+    """Public page: approved stories, first names only."""
+    rows = db.query("SELECT a_name, b_name, city, state, wedding_date, story, approved_at FROM pk_stories "
+                    "WHERE status = 'approved' ORDER BY approved_at DESC LIMIT 60")
+    return render_template("family/success_stories.html", rows=rows)

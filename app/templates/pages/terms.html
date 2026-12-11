@@ -1,15 +1,132 @@
-{# Terms of use: starting text, to be reviewed by a lawyer before launch #}
+{# Terms of use and refund policy (requirement D57). Written after reading Shaadi.com's and the Matrimony.com group's
+   terms, made simpler and fairer, and fitted to PKBS (home visit, matchmakers, parents' login).
+   DRAFT: must be reviewed by a US lawyer before launch (governing state, arbitration, auto-renew rules). #}
 {% extends "base.html" %}{% block title %}Terms{% endblock %}
 {% block content %}
-<div class="card" style="max-width:780px">
+<div class="card terms" style="max-width:860px">
 <h1>Terms of use</h1>
-<p class="small muted">Draft for review by a lawyer before launch.</p>
-<ol>
-  <li>{{ site_name }} is for adults aged 18 or over who are looking for marriage, and for family members creating a profile with that person's agreement.</li>
-  <li>Profiles must be true and about a real person. We may refuse, edit or remove any profile or photo.</li>
-  <li>Do not ask anyone for money, harass anyone, or use the site for business or for anything unrelated to marriage.</li>
-  <li>Premium plans renew until cancelled. You can cancel at any time from Plans; access stays until the paid period ends.</li>
-  <li>We are a platform for introductions. We do not verify everything a member says; please read our safety tips.</li>
-</ol>
+<p class="small muted">Draft for review by our lawyer before launch · Last updated December 2026 · Questions: contact@pkbs.com</p>
+<p>These terms are the agreement between you and {{ site_name }}. By joining you agree to them. We wrote them in plain words;
+  the short version: be honest, be kind, use {{ site_name }} only to find a life partner, and talk to us if anything goes wrong.</p>
+
+<h2>1. Who can join</h2>
+<ul>
+  <li>You must be at least 18 years old, legally free to marry, and looking for marriage.</li>
+  <li>A parent, brother, sister, relative or friend may create a profile for someone else only with that person's agreement.
+      The person the profile is about is responsible for it.</li>
+  <li>One profile per person. Businesses, agencies and bots may not join.</li>
+</ul>
+
+<h2>2. Your account</h2>
+<ul>
+  <li>Keep your password private. You are responsible for what happens in your account.</li>
+  <li><b>Parents' login:</b> if you turn it on, your parents may look at profiles and shortlist for you. They cannot send
+      messages or interests or change your profile. You can turn it off at any time.</li>
+  <li>Tell us at once at contact@pkbs.com if you think someone else is using your account.</li>
+</ul>
+
+<h2>3. Honest profiles</h2>
+<ul>
+  <li>Everything in your profile must be true and up to date: age, marital status, children, education, job, community,
+      health conditions that matter to a marriage, and family details.</li>
+  <li>Photos must be recent, of you, and not made or changed by AI.</li>
+  <li>Do not put phone numbers, emails, addresses, links or social media names in your profile text. Contact details are
+      shared safely by {{ site_name }} after both sides accept.</li>
+  <li>We may check, edit, hide or remove any profile or photo.</li>
+</ul>
+
+<h2>4. The home visit and verification</h2>
+<ul>
+  <li>Before Premium opens, a {{ site_name }} matchmaker (పెళ్ళి పెద్ద) visits your family at the address on your profile,
+      at a time you book. They meet you and your parents, take the profile photos and check the details in person.</li>
+  <li>We look at identity documents but <b>never copy or keep them</b>. The matchmaker only notes that a document was seen
+      and that the name and age matched.</li>
+  <li>Matchmakers keep private notes about visits, calls and emails so that the next matchmaker knows your story.
+      These notes are not shown to other members.</li>
+  <li>A "Visited at home" seal or "references confirmed" means we met the family and checked what we could. It is
+      <b>not a guarantee</b> about anyone's character or future behaviour. We do not run criminal background checks.
+      Please read our <a href="{{ url_for('main.safety') }}">safety tips</a> and take your time.</li>
+</ul>
+
+<h2>5. Premium, payments and renewal</h2>
+<ul>
+  <li>Joining, building a profile, seeing matches and sending a few interests are free.</li>
+  <li>Premium is sold for 3, 6 or 12 months. The price, what it includes and the renewal terms are shown before you pay.
+      The home visit is included; there is no separate visit fee.</li>
+  <li>Your card is charged only after your home visit confirms your details.</li>
+  <li>Premium renews automatically at the end of each period at the price shown then, <b>unless you cancel</b>.
+      We email you before each renewal. You can cancel renewal at any time from Plans in one click; Premium then
+      stays on until the paid period ends.</li>
+  <li>Payments are handled by our payment company (Stripe). We never see or keep your full card number.</li>
+  <li>Never send money to another member, and never pay anyone who says they are from {{ site_name }} outside our site.</li>
+</ul>
+
+<h2>6. Refunds</h2>
+<ul>
+  <li><b>Before Premium starts</b> (for example, you cancel your home visit, or the visit finds details that are not true):
+      you are not charged.</li>
+  <li><b>First 7 days:</b> if you change your mind within 7 days of Premium starting and have not yet opened anyone's
+      contact details or started a chat, we refund the full amount.</li>
+  <li><b>After that:</b> payments for the current period are not refunded, but you can stop renewal at any time.</li>
+  <li><b>You get married or engaged through {{ site_name }}:</b> tell us and we stop renewal straight away. (And please share
+      your story, if you both agree!)</li>
+  <li><b>If {{ site_name }} closes:</b> we refund the unused full months of your current period.</li>
+  <li><b>If we deactivate you</b> for breaking these terms (for example a false profile or asking for money), there is no refund.</li>
+  <li>Billing mistakes are always corrected. Write to contact@pkbs.com within 60 days of the charge.</li>
+</ul>
+
+<h2>7. How to behave</h2>
+<ul>
+  <li>Be respectful. No harassment, threats, hate, abusive language, or pressure on anyone.</li>
+  <li>Never ask a member for money, gifts, bank details, visas or immigration help.</li>
+  <li>Use {{ site_name }} only to look for marriage: no selling, advertising, recruiting or collecting members' details.</li>
+  <li>No bots, scraping, or testing our security.</li>
+  <li>Report anything worrying with the Report button. Our matchmakers look at every report.</li>
+</ul>
+
+<h2>8. Calls, emails and messages</h2>
+<ul>
+  <li>Matchmakers may call you by voice or video from the site (no phone numbers are shown) and email you from contact@pkbs.com.
+      Calls are not recorded.</li>
+  <li>Chats between members are private between the two of you, but we may look at them if one of you reports a problem.</li>
+</ul>
+
+<h2>9. Your content</h2>
+<ul>
+  <li>You own your photos and words. You allow {{ site_name }} to show them on the site to the people your privacy
+      settings allow, and to make small copies (thumbnails, blurred previews) for that purpose. We do not sell them
+      or use them in advertising without asking you.</li>
+  <li>Success stories are published only when both partners agree, with first names only.</li>
+</ul>
+
+<h2>10. Ending your membership</h2>
+<ul>
+  <li>You can hide your profile or delete your account at any time from Settings.</li>
+  <li>When you delete it, your profile, photos and messages are removed. We keep a short private history line
+      (dates, reason, state, community, no name or photos; your email only as a one-way code) to help keep {{ site_name }} safe.
+      See the <a href="{{ url_for('main.privacy') }}">privacy page</a>.</li>
+  <li>We may deactivate an account that breaks these terms, puts others at risk, or is false. Someone we deactivated
+      may not join again.</li>
+</ul>
+
+<h2>11. Limits of our responsibility</h2>
+<ul>
+  <li>{{ site_name }} introduces families. We are not a party to any relationship, meeting or marriage, and we cannot
+      promise that you will find a match.</li>
+  <li>Members are responsible for what they say and do. We are not responsible for the conduct of members on or off the site.</li>
+  <li>To the extent the law allows, our total responsibility to you is limited to the amount you paid us in the
+      12 months before the problem, and we are not responsible for indirect or consequential losses.</li>
+</ul>
+
+<h2>12. If we disagree</h2>
+<ul>
+  <li>Please write to contact@pkbs.com first. We will try to solve it within 30 days.</li>
+  <li>[For our lawyer to decide: governing state law (for example South Carolina), small-claims option,
+      and whether disputes go to individual arbitration.]</li>
+</ul>
+
+<h2>13. Changes</h2>
+<p>We may update these terms. If a change matters, we will email you and show a notice on the site at least 14 days
+  before it applies. Using {{ site_name }} after that means you accept the new terms.</p>
 </div>
 {% endblock %}

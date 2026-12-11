@@ -2,7 +2,7 @@
 {% extends "base.html" %}{% block title %}Matches{% endblock %}
 {% block content %}
 <h1>Your matches</h1>
-<p class="muted">People who fit your <a href="{{ url_for('profile.edit', step='partner') }}">partner preferences</a>, and whose preferences you fit too.</p>
+<p class="muted">People who fit your <a href="{{ url_for('profile.edit', step='partner') }}">partner preferences</a>, and whose preferences you fit too. Best match first: the % shows how well you fit, with the reasons.</p>
 {% if cards %}<div class="grid">{% for c in cards %}{% include "partials/card.html" %}{% endfor %}</div>
 {% else %}<div class="card">No matches yet. Widen your preferences, or try <a href="{{ url_for('match.search') }}">Search</a>.</div>{% endif %}
 {% endblock %}

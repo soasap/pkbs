@@ -36,6 +36,8 @@ PLAIN = {  # one line per table, in words
     "pk_vendors": "Wedding services directory: priests, caterers, halls and more, by state.",
     "pk_events": "Family meetups by state, planned by matchmakers.",
     "pk_event_rsvps": "Which family is coming to which meetup, and how many people.",
+    "pk_visit_slots": "Home-visit calendar: times each matchmaker opens, and which family booked each one.",
+    "pk_stories": "Success stories: written by one partner, agreed by the other, published by a matchmaker.",
     "pk_site_switch": "The one ON/OFF row: live = FALSE shows Coming Soon, TRUE opens the site.",
 }
 TYPES = {"{ID}": "BIGINT AUTO_INCREMENT", "{REF}": "BIGINT", "{BLOB}": "MEDIUMBLOB"}

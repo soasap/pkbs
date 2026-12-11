@@ -1,0 +1,13 @@
+{# Public: couples who met on PKBS. Both agreed, a matchmaker checked. First names and city only. #}
+{% extends "base.html" %}{% block title %}Success stories{% endblock %}
+{% block content %}
+<h1>Sambaralu · Success stories</h1>
+<p class="muted">Families who found each other on PKBS. Shared with both partners' permission; first names only.</p>
+<div class="stories">
+  {% for s in rows %}<article class="card story">
+    <div class="story-head"><span class="rings">💍</span><div><h3>{{ s.a_name }} &amp; {{ s.b_name }}</h3>
+      <p class="small muted">{{ s.city or '' }}{{ ', ' if s.city and s.state }}{{ s.state or '' }}{{ ' · married ' ~ (s.wedding_date|string)[:7] if s.wedding_date }}</p></div></div>
+    <p style="white-space:pre-line">{{ s.story }}</p>
+  </article>{% else %}<div class="card"><p>Our first stories are on their way. Could the next one be yours?</p></div>{% endfor %}
+</div>
+{% endblock %}

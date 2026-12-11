@@ -45,8 +45,9 @@ def dashboard():
         "unread": n("SELECT COUNT(*) AS n FROM pk_messages WHERE to_id = ? AND read_at IS NULL", me["id"]),
         "visitors": n("SELECT COUNT(*) AS n FROM pk_views WHERE viewed_id = ?", me["id"]),
     }
-    from app.blueprints.family import meetings_of
-    return render_template("pages/dashboard.html", p=p, meetings=meetings_of(me["id"], upcoming_only=True), ref=members.ref(me["id"]), counts=counts,
+    from app.blueprints.family import booked_visit, meetings_of, stories_waiting_for
+    return render_template("pages/dashboard.html", p=p, meetings=meetings_of(me["id"], upcoming_only=True),
+                           visit=booked_visit(me["id"]), stories_waiting=stories_waiting_for(me["id"]), ref=members.ref(me["id"]), counts=counts,
                            score=members.completeness(p, bool(pics)), missing=members.missing_required(p),
                            has_photo=bool(pics), order=forms.ORDER, steps=forms.STEPS,
                            suggestions=[members.card(r) | {"photo": members.main_photo_id(r["user_id"])

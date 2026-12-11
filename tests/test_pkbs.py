@@ -776,3 +776,69 @@ def test_services_and_meetups(client):
     page = client.get("/family/meetups").get_data(as_text=True)
     assert "Sankranti get-together" in page and "4 people coming" in page and "You are coming" in page
     assert w
+
+
+def test_home_visit_calendar_booking(client):
+    """The matchmaker opens visit times on the calendar; their member books one; both get an email; the slot is taken."""
+    join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
+    mm = db.scalar("SELECT id FROM pk_users WHERE email = 'mm@example.com'")
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    db.execute("UPDATE pk_users SET admin_id = ? WHERE id = ?", (mm, w))
+    login(client, "mm@example.com")
+    day = (date.today() + timedelta(days=5)).isoformat()
+    post(client, "/family/calendar", {"action": "add", "day": day, "start": "10:00", "count": "3", "minutes": "90"})
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_visit_slots WHERE admin_id = ? AND status = 'open'", (mm,)) == 3
+    assert "open" in client.get(f"/family/calendar?m={day[:7]}").get_data(as_text=True)
+    logout(client)
+    login(client, "w@example.com")
+    assert "Book your home visit" in client.get("/dashboard").get_data(as_text=True)
+    sid = db.scalar("SELECT MIN(id) AS n FROM pk_visit_slots")
+    mailer.SENT.clear()
+    post(client, "/family/book-visit", {"slot": str(sid)})
+    assert db.scalar("SELECT member_id FROM pk_visit_slots WHERE id = ?", (sid,)) == w
+    assert sorted(e["to"] for e in mailer.SENT) == ["mm@example.com", "w@example.com"]
+    assert "Home visit booked" in client.get("/dashboard").get_data(as_text=True)
+    post(client, "/family/book-visit", {"slot": str(sid + 1)})                  # only one booking at a time
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_visit_slots WHERE member_id = ?", (w,)) == 1
+
+
+def test_success_story_needs_partner_and_matchmaker(client):
+    """D22: one partner writes, the other agrees, a matchmaker publishes; the public page shows first names only."""
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    m = make_live_member(client, "m@example.com", "Man", "Kiran")
+    _connect(w, m)
+    login(client, "w@example.com")
+    post(client, "/family/stories/share", {"other": str(m), "story": "We met on PKBS at a Sankranti meetup and our families clicked."})
+    logout(client)
+    assert "Sankranti meetup" not in client.get("/family/success-stories").get_data(as_text=True)
+    login(client, "m@example.com")
+    sid = db.scalar("SELECT id FROM pk_stories")
+    assert "wants to share your story" in client.get("/dashboard").get_data(as_text=True)
+    post(client, f"/family/stories/{sid}/agree", {"answer": "yes"})
+    logout(client)
+    join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
+    login(client, "mm@example.com")
+    post(client, "/family/stories/check", {"story": str(sid), "decision": "approved"})
+    logout(client)
+    page = client.get("/family/success-stories").get_data(as_text=True)
+    assert "Wren &amp; Kiran" in page and "Sankranti meetup" in page and "Rao" not in page
+
+
+def test_smart_match_score_orders_best_first(client):
+    """D56: suggested matches come with a 0-100 score and reasons; the better fit comes first."""
+    me = make_live_member(client, "me@example.com", "Woman", "Wren", mother_tongue="Telugu", state="Texas", city="Plano",
+                          diet="Vegetarian")
+    good = make_live_member(client, "good@example.com", "Man", "Kiran", mother_tongue="Telugu", state="Texas", city="Plano",
+                            diet="Vegetarian")
+    make_live_member(client, "far@example.com", "Man", "Arun", mother_tongue="Hindi", state="Ohio", city="Dayton",
+                     diet="Non-vegetarian")
+    db.execute("UPDATE pk_profiles SET visited_at = ? WHERE user_id = ?", (db.now(), good))
+    from app.services import scoring
+    rows = members.suggested({"id": me, "role": 1}, limit=10)
+    assert rows[0]["user_id"] == good and rows[0]["score"] > rows[-1]["score"]
+    assert "Both speak Telugu" in rows[0]["reasons"] or "Visited at home by a matchmaker" in rows[0]["reasons"]
+    login(client, "me@example.com")
+    page = client.get("/matches").get_data(as_text=True)
+    assert "% match" in page
+    assert "% match" in client.get(f"/profile/{good}").get_data(as_text=True)
+    assert 0 <= scoring.score(members.profile(me), members.profile(good))[0] <= 100

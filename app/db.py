@@ -443,6 +443,40 @@ CREATE TABLE IF NOT EXISTS pk_event_rsvps (
   FOREIGN KEY (event_id) REFERENCES pk_events(id) ON DELETE CASCADE,
   FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS pk_visit_slots (
+  id {ID},
+  admin_id {REF} NOT NULL,
+  starts_at DATETIME NOT NULL,
+  minutes SMALLINT NOT NULL DEFAULT 90 CHECK (minutes BETWEEN 15 AND 480),
+  status VARCHAR(10) NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'booked', 'done', 'cancelled')),
+  member_id {REF} NULL,
+  booked_at DATETIME NULL,
+  note VARCHAR(300) NULL,
+  created_at DATETIME NOT NULL,
+  UNIQUE (admin_id, starts_at),
+  FOREIGN KEY (admin_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (member_id) REFERENCES pk_users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS pk_stories (
+  id {ID},
+  a_id {REF} NULL,
+  b_id {REF} NULL,
+  a_name VARCHAR(50) NOT NULL,
+  b_name VARCHAR(50) NOT NULL,
+  city VARCHAR(80) NULL,
+  state VARCHAR(30) NULL,
+  wedding_date DATE NULL,
+  story VARCHAR(2000) NOT NULL,
+  b_agreed SMALLINT NOT NULL DEFAULT 0 CHECK (b_agreed IN (0, 1)),
+  status VARCHAR(16) NOT NULL DEFAULT 'waiting_partner'
+    CHECK (status IN ('waiting_partner', 'pending', 'approved', 'rejected')),
+  approved_by {REF} NULL,
+  approved_at DATETIME NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (a_id) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (b_id) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (approved_by) REFERENCES pk_users(id) ON DELETE SET NULL
+);
 CREATE TABLE IF NOT EXISTS pk_site_switch (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
   live BOOLEAN NOT NULL DEFAULT FALSE CHECK (live IN (0, 1))
@@ -512,6 +546,8 @@ INDEXES = [
     "CREATE INDEX pk_idx_member_log ON pk_member_log (member_id, created_at)",
     "CREATE INDEX pk_idx_member_log_open ON pk_member_log (kind, resolved_at)",
     "CREATE INDEX pk_idx_refs_member ON pk_references (member_id)",
+    "CREATE INDEX pk_idx_slots_member ON pk_visit_slots (member_id, status)",
+    "CREATE INDEX pk_idx_stories_status ON pk_stories (status, approved_at)",
     "CREATE INDEX pk_idx_meet_a ON pk_meetings (a_id, meet_at)",
     "CREATE INDEX pk_idx_meet_b ON pk_meetings (b_id, meet_at)",
     "CREATE INDEX pk_idx_vendors_place ON pk_vendors (state, kind)",

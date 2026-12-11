@@ -170,14 +170,21 @@ def view(uid):
         from app.blueprints.admin import LOG_KINDS, member_log
         log = {"rows": member_log(uid), "kinds": LOG_KINDS}
         staff = {"connections": family.connections_of(uid), "meetings": family.meetings_of(uid),
+                 "visit": family.booked_visit(uid),
                  "refs": db.query("SELECT * FROM pk_references WHERE member_id = ? ORDER BY id", (uid,))}
     blurred = None
     if not show_photos and p["photo_visibility"] == "accepted":
         blurred = members.main_photo_id(uid)
     visited_by = db.scalar("SELECT first_name FROM pk_profiles WHERE user_id = ?", (p["visited_by"],)) \
         if p.get("visited_by") else None
+    match = None
+    if me["id"] != uid and me["role"] == db.ROLE_MEMBER:
+        from app.services import scoring
+        mine = members.profile(me["id"])
+        if mine and mine.get("gender") != p.get("gender"):
+            match = scoring.score(mine, p, scoring._taste(me["id"]))
     refs_ok = db.scalar("SELECT COUNT(*) AS n FROM pk_references WHERE member_id = ? AND status = 'confirmed'", (uid,)) or 0
     return render_template("profile/view.html", p=p, pics=pics, show_photos=show_photos, interest=interest,
                            contact=contact, shortlisted=shortlisted, age=members.age(p), name=name,
                            ref=members.ref(uid), mine=(me["id"] == uid), log=log, staff=staff,
-                           blurred=blurred, visited_by=visited_by, refs_ok=refs_ok)
+                           blurred=blurred, visited_by=visited_by, refs_ok=refs_ok, match=match)

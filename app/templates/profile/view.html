@@ -24,7 +24,7 @@
     {% if staff %}
     <form class="card stack" method="post" action="{{ url_for('family.mark_visit', uid=p.user_id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <b>🏠 Home visit</b>{% if p.visited_at %}<span class="small ok">Done on {{ (p.visited_at|string)[:10] }}{{ ' by ' ~ visited_by if visited_by }}</span>{% endif %}
+      <b>🏠 Home visit</b>{% if staff.visit %}<span class="small warn">Booked for {{ (staff.visit.starts_at|string)[:16]|replace('T', ' ') }}{{ ' with ' ~ staff.visit.mm_name if staff.visit.mm_name }}</span>{% endif %}{% if p.visited_at %}<span class="small ok">Done on {{ (p.visited_at|string)[:10] }}{{ ' by ' ~ visited_by if visited_by }}</span>{% endif %}
       <textarea name="note" maxlength="3000" style="min-height:60px" placeholder="Who you met, what you checked (ID seen, job, community...)"></textarea>
       <button class="btn small gold">{{ 'Save another visit' if p.visited_at else 'Mark home visit done' }}</button>
     </form>
@@ -93,6 +93,8 @@
       <span class="seal-ico">🏠</span><span><b>Visited at home</b><br><small>by {{ PEDDA }}{{ ' ' ~ visited_by if visited_by }} · {{ (p.visited_at|string)[:10] }}</small></span></div>{% endif %}
     {% if refs_ok %}<span class="pill ok">✓ {{ refs_ok }} reference{{ 's' if refs_ok > 1 }} confirmed</span>{% endif %}
     {% if p.visited_at or refs_ok %}</div>{% endif %}
+    {% if match %}<div class="match-box"><span class="score big">{{ match[0] }}% match</span>
+      {% if match[1] %}<span class="small">{% for r in match[1] %}✓ {{ r }}{{ ' · ' if not loop.last }}{% endfor %}</span>{% endif %}</div>{% endif %}
     <p class="muted">{{ ref }}{% if me.role >= ROLE_ADMIN and not mine %} · Account: {% if not p.is_active %}<span class="pill bad">Deactivated</span>{% else %}<span class="pill ok">Active</span>{% endif %}{% if p.hidden %} <span class="pill">Hidden</span>{% endif %}{% endif %}{% if p.id_verified %} · <span class="pill ok">ID verified</span>{% endif %}{% if p.email_verified %} · <span class="pill ok">Email verified</span>{% endif %}</p>
     <div class="facts">
       <div><b>Age</b>{{ age }}</div><div><b>Height</b>{{ C.height_label(p.height_cm) }}</div>

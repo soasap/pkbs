@@ -12,6 +12,7 @@ requirements. Update both when a strength is added.)
 - **Every detail is checked face to face:** community and caste, job and employer, education, family, address.
 - **Always in person.** No video visits. This in-person touch is our strength.
 - **The visit is included in Premium.** No extra fee.
+- **Families book the visit themselves** from their matchmaker's calendar of open times; both sides get an email.
 - **ID documents are looked at, never copied or stored.** The matchmaker writes "license seen, name and age match"
   without the number, so no stolen data can ever hurt a family.
 
@@ -57,16 +58,21 @@ requirements. Update both when a strength is added.)
   family status, brothers and sisters married, and more. We leave out what hurts (no skin colour).
 - Telugu culture in the look and the words, open to every Indian language, religion and community.
 
-## 8. Fair prices
+## 8. Smart matches with reasons
+- Every match shows a **% match** and why: same language, same place, same diet, shared hobbies, visited at home.
+- The best matches come first, and the list learns from the families each member likes.
+
+## 9. Fair prices
 - Free to join, build a profile, see matches and send interests.
 - Premium for 3, 6 or 12 months at about half the price of the big sites (proposal: $49, $79, $129),
   **with the home visit included**.
 
-## 9. Only at PKBS (built)
+## 10. Only at PKBS (built)
 1. **"Visited at home" seal:** a gold seal on the profile saying which పెళ్ళి పెద్ద visited the family and when; a badge on every card.
 2. **Parents' login:** with the member's permission, mother and father sign in with their own password to look and shortlist.
 3. **Pellichupulu arranged by us:** the matchmaker fixes the first meeting (day, time, place) and emails both families.
 4. **References:** two elders who know the family; the matchmaker calls them and confirms. Others see "references confirmed".
 5. **Gentle photo privacy:** photos stay softly blurred until an interest is accepted, a comfort for girls' families.
 6. **After the wedding:** a directory of priests, caterers, halls and more across the US.
-7. **Meetups by state:** family gatherings at festival times, planned by our matchmakers; families say how many are coming.
+7. **Success stories, with both partners' permission:** first names only, checked by a matchmaker before they go up.
+8. **Meetups by state:** family gatherings at festival times, planned by our matchmakers; families say how many are coming.

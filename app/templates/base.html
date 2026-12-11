@@ -41,6 +41,7 @@
         </form>
       {% else %}
         {{ nav(url_for('main.how'), 'How it works') }}
+      {{ nav(url_for('family.success_stories'), 'Success stories') }}
       {% if me %}{{ nav(url_for('family.meetups'), 'Meetups') }}{{ nav(url_for('family.services'), 'Wedding services') }}{% endif %}
         {{ nav(url_for('main.safety'), 'Safety') }}
         {{ nav(url_for('billing.plans'), 'Plans') }}
@@ -68,6 +69,7 @@
     <p class="tagline" lang="te">మనసులు కలిసే వేళ…</p>
     <nav class="foot-nav" aria-label="More">
       {{ nav(url_for('main.how'), 'How it works') }}
+      {{ nav(url_for('family.success_stories'), 'Success stories') }}
       {% if me %}{{ nav(url_for('family.meetups'), 'Meetups') }}{{ nav(url_for('family.services'), 'Wedding services') }}{% endif %}
       {{ nav(url_for('main.safety'), 'Safety tips') }}
       {{ nav(url_for('billing.plans'), 'Plans') }}

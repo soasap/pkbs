@@ -1,6 +1,6 @@
 {# One profile card in a grid. c = members.card(...) plus c.photo #}
 <a class="pcard" href="{{ url_for('profile.view', uid=c.id) }}">
-  <div class="ph">
+  <div class="ph">{% if c.score %}<span class="score" title="{{ c.reasons|join(' · ') }}">{{ c.score }}% match</span>{% endif %}
     {% if c.photo %}<img src="{{ url_for('profile.photo', photo_id=c.photo) }}" alt="Photo of {{ c.name }}" loading="lazy">
     {% else %}<span class="ini">{{ c.name[:1] }}</span>{% endif %}
   </div>
@@ -9,5 +9,6 @@
     <div class="nm">{{ c.name }}</div>
     <div class="small">{{ c.line1 }}</div>
     <div class="small muted">{{ c.line2 }}</div>
+    {% if c.reasons %}<div class="why">{% for r in c.reasons[:2] %}<span>✓ {{ r }}</span>{% endfor %}</div>{% endif %}
   </div>
 </a>

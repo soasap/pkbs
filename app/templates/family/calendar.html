@@ -1,0 +1,50 @@
+{# Home-visit calendar: a matchmaker opens visit times on a month grid; families book them from My page.
+   Green = open, gold = booked (family name), grey = done. The Super Admin can open any matchmaker's calendar. #}
+{% extends "base.html" %}{% block title %}Visit calendar{% endblock %}
+{% block content %}
+<h1>Home-visit calendar</h1>{% include "admin/_nav.html" %}
+{% set aq = {'admin': owner.id} if owner.id != me.id else {} %}
+<div class="card work-head">
+  <div><h2>{{ owner_name }} <span class="pill">{{ PEDDA }}</span></h2>
+    <p class="small muted">{{ counts.open }} open · {{ counts.booked }} booked · {{ counts.done }} done this month</p></div>
+  {% if team %}<form method="get" class="row"><label class="small">Matchmaker
+    <select name="admin" onchange="this.form.submit()"><option value="">me</option>{% for t in team %}<option value="{{ t.id }}" {{ 'selected' if t.id == owner.id }}>{{ t.first_name or 'Matchmaker' }}{{ ' · ' ~ t.state if t.state }}</option>{% endfor %}</select></label>
+    <input type="hidden" name="m" value="{{ first.strftime('%Y-%m') }}"></form>{% endif %}
+</div>
+
+<div class="cal-bar">
+  <a class="btn small line" href="{{ url_for('family.visit_calendar', m=prev.strftime('%Y-%m'), **aq) }}">‹ {{ prev.strftime('%B') }}</a>
+  <h2>{{ first.strftime('%B %Y') }}</h2>
+  <a class="btn small line" href="{{ url_for('family.visit_calendar', m=nxt.strftime('%Y-%m'), **aq) }}">{{ nxt.strftime('%B') }} ›</a>
+</div>
+<div class="cal">
+  {% for d in ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] %}<div class="cal-h">{{ d }}</div>{% endfor %}
+  {% for week in weeks %}{% for d in week %}
+  <div class="cal-d {{ 'other' if d.month != first.month }} {{ 'today' if d == today }}">
+    <span class="n">{{ d.day }}</span>
+    {% for s in by_day.get(d, []) %}
+      <div class="slot {{ s.status }}" title="{{ s.minutes }} minutes">
+        <b>{{ s.t.strftime('%I:%M %p').lstrip('0') }}</b>
+        {% if s.member_id %}<a href="{{ url_for('profile.view', uid=s.member_id) }}">{{ s.member_name or 'Family' }}</a>{% else %}<span>open</span>{% endif %}
+        {% if s.status != 'done' %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="slot" value="{{ s.id }}"><input type="hidden" name="m" value="{{ first.strftime('%Y-%m') }}">{% if owner.id != me.id %}<input type="hidden" name="admin" value="{{ owner.id }}">{% endif %}
+          {% if s.status == 'booked' %}<button class="tiny-link" name="action" value="done">done</button>{% endif %}<button class="tiny-link" name="action" value="cancel" onclick="return confirm('Cancel this time?')">✕</button></form>{% endif %}
+      </div>
+    {% endfor %}
+  </div>
+  {% endfor %}{% endfor %}
+</div>
+
+<form class="card stack" method="post" style="margin-top:16px;max-width:720px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add"><input type="hidden" name="m" value="{{ first.strftime('%Y-%m') }}">
+  {% if owner.id != me.id %}<input type="hidden" name="admin" value="{{ owner.id }}">{% endif %}
+  <h2>Open visit times</h2>
+  <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end">
+    <label class="small">Day<input type="date" name="day" required></label>
+    <label class="small">First visit at<input type="time" name="start" value="10:00"></label>
+    <label class="small">How many visits<select name="count">{% for n in range(1, 9) %}<option {{ 'selected' if n == 3 }}>{{ n }}</option>{% endfor %}</select></label>
+    <label class="small">Each visit<select name="minutes"><option value="60">1 hour</option><option value="90" selected>1½ hours</option><option value="120">2 hours</option></select></label>
+    <button class="btn small gold">Open these times</button>
+  </div>
+  <span class="small muted">30 minutes are left between visits for travel. Families of your area see these times on their My page and book one.</span>
+</form>
+{% endblock %}
