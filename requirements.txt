@@ -6,4 +6,5 @@ cryptography>=44        # needed by PyMySQL for Aiven's MySQL 8 login
 python-dotenv>=1.0
 Pillow>=11.0            # photo checks and resizing
 stripe>=11.0            # Premium plans
+geoip2>=4.8             # where people log in from (needs the free GeoLite2-City.mmdb file)
 pytest>=8.0             # tests

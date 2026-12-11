@@ -61,7 +61,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(billing_bp, url_prefix="/plans")
 
-    from app.services import choices
+    from app.services import choices, forms
 
     from flask import url_for
 
@@ -76,7 +76,8 @@ def create_app(test_config: dict | None = None) -> Flask:
     def _globals():
         return {"C": choices, "site_name": app.config["SITE_NAME"], "art": art,
                 "ROLE_NAME": {1: "Member", 2: "Matchmaker", 3: "Super Admin"},
-                "PEDDA": "పెళ్ళి పెద్ద", "PEDDALU": "పెళ్ళి పెద్దలు", "ringing": _ringing()}
+                "PEDDA": "పెళ్ళి పెద్ద", "PEDDALU": "పెళ్ళి పెద్దలు", "ringing": _ringing(),
+                "STEP_ICONS": forms.STEP_ICONS}
 
     def _ringing():
         """An open call for the signed-in person (shows the "Join call" bar on every page)."""

@@ -11,10 +11,10 @@
     <td>{{ r.ref }}</td><td><a href="{{ url_for('profile.view', uid=r.id) }}">{{ r.first_name or '' }} {{ r.last_name or '' }}</a></td>
     <td class="small">{{ r.email }}</td><td>{{ ROLE_NAME[r.role] }}</td>
     <td class="small">{{ r.city or '' }}{{ ', ' if r.city and r.state }}{{ r.state or '' }}</td><td class="small">{{ r.admin_email or ('—' if r.role == 1 else '') }}</td>
-    <td>{{ r.status or '' }}{% if not r.is_active %} <span class="pill bad">Suspended</span>{% endif %}</td><td>{{ r.plan }}</td>
+    <td>{{ r.status or '' }}{% if not r.is_active %} <span class="pill bad">Deactivated</span>{% endif %}</td><td>{{ r.plan }}</td>
     <td class="row">
       {% if r.role < me.role and r.id != me.id %}
-        <form method="post" action="{{ url_for('admin.member_action', uid=r.id, action='reactivate' if not r.is_active else 'suspend') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">{{ 'Reactivate' if not r.is_active else 'Suspend' }}</button></form>
+        <form method="post" action="{{ url_for('admin.member_action', uid=r.id, action='reactivate' if not r.is_active else 'suspend') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">{{ 'Reactivate' if not r.is_active else 'Deactivate' }}</button></form>
         {% if me.role >= ROLE_SUPER %}<form method="post" action="{{ url_for('admin.member_action', uid=r.id, action='remove_admin' if r.role == 2 else 'make_admin') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">{{ 'Remove as matchmaker' if r.role == 2 else 'Make matchmaker' }}</button></form>{% endif %}
       {% endif %}
     </td>

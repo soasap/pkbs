@@ -11,7 +11,7 @@
   <span class="muted small">{{ rows|length }} found · with the ticked matchmakers:</span>
   <button class="btn small gold" name="action" value="geo_on">Allow location search</button>
   <button class="btn small line" name="action" value="geo_off">Remove location search</button>
-  <button class="btn small line" name="action" value="suspend">Suspend</button>
+  <button class="btn small line" name="action" value="suspend">Deactivate</button>
   <button class="btn small line" name="action" value="reactivate">Reactivate</button>
   <button class="btn small danger" name="action" value="remove_admin">Remove as {{ PEDDA }}</button>
 </div>
@@ -21,10 +21,10 @@
       <th>Name</th><th>Email</th><th>Role</th><th>City, state</th><th>Members</th><th>Location search</th><th>Last login from</th><th>Call</th></tr>
   {% for r in rows %}<tr>
     <td>{% if r.role < ROLE_SUPER %}<input class="pick" type="checkbox" name="ids" value="{{ r.id }}" aria-label="Tick {{ r.first_name }}">{% endif %}</td>
-    <td>{{ r.first_name or '' }} {{ r.last_name or '' }}{% if not r.is_active %} <span class="pill bad">Suspended</span>{% endif %}</td>
+    <td>{{ r.first_name or '' }} {{ r.last_name or '' }}{% if not r.is_active %} <span class="pill bad">Deactivated</span>{% endif %}</td>
     <td class="small">{{ r.email }}</td><td>{{ ROLE_NAME[r.role] }}</td>
     <td class="small">{{ r.city or '' }}{{ ', ' if r.city and r.state }}{{ r.state or '' }}</td>
-    <td><a href="{{ url_for('admin.member_list', admin=r.id) }}">{{ r.n_members }} members</a></td>
+    <td><a href="{{ url_for('admin.member_list', admin=r.id) }}">{{ r.n_members }} members</a> · <a href="{{ url_for('admin.my_work', admin=r.id) }}">Work</a></td>
     <td>{% if r.role >= ROLE_SUPER or r.can_geo %}<span class="pill ok">Yes</span>{% else %}<span class="pill">No</span>{% endif %}</td>
     <td class="small">{{ r.last_place or '—' }}</td>
     {% if r.id != me.id %}<td class="nowrap">{% if r.is_active %}<button class="btn tiny line" formaction="{{ url_for('admin.call', uid=r.id) }}" formtarget="_blank" name="kind" value="voice" title="Voice call">📞</button><button class="btn tiny line" formaction="{{ url_for('admin.call', uid=r.id) }}" formtarget="_blank" name="kind" value="video" title="Video call">🎥</button>{% endif %}</td>{% else %}<td></td>{% endif %}</tr>

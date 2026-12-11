@@ -1,4 +1,5 @@
-{# The member's home: profile status, what to do next, counts and suggestions #}
+{# The member's home: profile status, what to do next, counts and suggestions.
+   Left: the "Edit my profile" menu (icon per step in the theme colours, green tick when a step is done). #}
 {% extends "base.html" %}{% block title %}My page{% endblock %}
 {% block content %}
 <div class="two">
@@ -24,16 +25,27 @@
         {% if missing %}<p class="small muted">Still needed: {{ missing|join(', ')|replace('_', ' ') }}.</p>{% endif %}
       {% endif %}
     </div>
-    <div class="card small">
-      <b>Edit my profile</b>
-      <ul style="padding-left:18px;margin:6px 0 0">
-        {% for s in order %}<li><a href="{{ url_for('profile.edit', step=s) }}">{{ steps[s][0] if s in steps else 'Photos' }}</a></li>{% endfor %}
-        <li><a href="{{ url_for('profile.view', uid=me.id) }}">See my profile as others see it</a></li>
-      </ul>
-    </div>
+    <nav class="card side-menu" aria-label="Edit my profile">
+      <b class="side-title">Edit my profile</b>
+      {% set colours = ['var(--brand)', 'var(--green)', 'var(--teal)', 'var(--orange)'] %}
+      {% for s in order %}
+        {% if s == 'photos' %}{% set done = has_photo %}{% else %}
+          {% set req = steps[s][1] | selectattr(4) | map(attribute=0) | list %}
+          {% set ns = namespace(ok=true) %}{% for col in req %}{% if not p[col] %}{% set ns.ok = false %}{% endif %}{% endfor %}
+          {% set done = ns.ok and req %}{% endif %}
+        <a href="{{ url_for('profile.edit', step=s) }}" style="--c: {{ colours[loop.index0 % 4] }}">
+          <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true">{{ STEP_ICONS[s] | safe }}</svg></span>
+          <span class="lbl">{{ steps[s][0] if s in steps else 'Photos' }}</span>
+          {% if done %}<i class="ok" aria-label="done">&#10003;</i>{% else %}<i class="todo" aria-label="to do"></i>{% endif %}
+        </a>
+      {% endfor %}
+      <a class="see" href="{{ url_for('profile.view', uid=me.id) }}" style="--c: var(--gold, #c9a15a)">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
+        <span class="lbl">See my profile as others see it</span></a>
+    </nav>
   </aside>
   <section class="stack">
-    <div class="grid">
+    <div class="grid counts">
       <a class="card" href="{{ url_for('match.interests') }}"><h3>{{ counts.new_interests }}</h3><p class="small muted">New interests</p></a>
       <a class="card" href="{{ url_for('match.interests', box='accepted') }}"><h3>{{ counts.accepted }}</h3><p class="small muted">Connected</p></a>
       <a class="card" href="{{ url_for('match.inbox') }}"><h3>{{ counts.unread }}</h3><p class="small muted">Unread messages</p></a>

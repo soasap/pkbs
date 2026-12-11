@@ -9,7 +9,8 @@
     Appendix B  Workflow diagrams, taken from docs/FLOW.md. If the Mermaid tool (mmdc) is installed,
                 the pictures are redrawn from FLOW.md first.
 
-Edit REQUIREMENTS.md / FLOW.md (or the tables in app/db.py), then run this again.
+Edit REQUIREMENTS.md / FLOW.md / STRENGTHS.md (or the tables in app/db.py), then run this again.
+It also writes docs/PKBS_Strengths.pdf from docs/STRENGTHS.md.
 """
 import re
 import shutil
@@ -118,6 +119,27 @@ def main():
     finally:
         page_file.unlink(missing_ok=True)
     print("Wrote", DOCS / "PKBS_Requirements.pdf")
+    strengths_pdf()
+
+
+def strengths_pdf():
+    """docs/STRENGTHS.md -> docs/PKBS_Strengths.pdf: the one-page story of what makes PKBS special."""
+    body = markdown.markdown((DOCS / "STRENGTHS.md").read_text(encoding="utf-8"), extensions=["tables"])
+    extra = "h2 { margin-top: 14px; } li { margin-bottom: 3px; } body { font-size: 10pt; }"
+    page_file = DOCS / "_strengths.html"
+    page_file.write_text(f"<!doctype html><html><head><meta charset='utf-8'><style>{CSS}{extra}</style></head>"
+                         f"<body>{body}</body></html>", encoding="utf-8")
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.goto(page_file.as_uri())
+            page.pdf(path=str(DOCS / "PKBS_Strengths.pdf"), format="Letter", print_background=True,
+                     margin={"top": "14mm", "bottom": "14mm", "left": "14mm", "right": "14mm"})
+            browser.close()
+    finally:
+        page_file.unlink(missing_ok=True)
+    print("Wrote", DOCS / "PKBS_Strengths.pdf")
 
 
 if __name__ == "__main__":

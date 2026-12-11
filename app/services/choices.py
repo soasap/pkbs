@@ -37,6 +37,32 @@ PHOTO_VISIBILITY = {"members": "All logged-in members", "accepted": "Only people
                     "hidden": "Nobody (hidden)"}
 REPORT_REASONS = ["Fake profile", "Asking for money", "Rude or abusive", "Already married", "Inappropriate photos",
                   "Underage", "Other"]
+# ---- fields added from Shaadi.com and BharatMatrimony profiles ----
+PHYSICAL_STATUS = ["Normal", "Physically challenged"]
+WEIGHTS = ["Under 45 kg (99 lb)", "45-50 kg (99-110 lb)", "50-55 kg (110-121 lb)", "55-60 kg (121-132 lb)",
+           "60-65 kg (132-143 lb)", "65-70 kg (143-154 lb)", "70-75 kg (154-165 lb)", "75-80 kg (165-176 lb)",
+           "80-90 kg (176-198 lb)", "90-100 kg (198-220 lb)", "Over 100 kg (220 lb)"]
+BODY_TYPE = ["Slim", "Average", "Athletic", "Heavy"]
+BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Don't know"]
+COUNTRIES = ["United States", "India", "Canada", "United Kingdom", "Australia", "Other"]
+INDIA_STATES = ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Delhi", "Goa", "Gujarat",
+                "Haryana", "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand", "Karnataka", "Kerala",
+                "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha",
+                "Puducherry", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
+                "Uttar Pradesh", "Uttarakhand", "West Bengal", "Not from India"]
+EMPLOYED_IN = ["Private company", "Government / public sector", "Business / self-employed", "Defence",
+               "Not working", "Student"]
+FAMILY_STATUS = ["Middle class", "Upper middle class", "Rich / affluent"]
+COUNTS = ["0", "1", "2", "3", "4", "5+"]
+HOBBIES = ["Music", "Singing", "Dancing", "Movies", "Reading", "Writing", "Cooking", "Travel", "Photography",
+           "Painting / art", "Gardening", "Yoga", "Fitness / gym", "Running", "Hiking", "Cricket", "Tennis",
+           "Badminton", "Chess", "Volunteering", "Temple / spiritual activities", "Classical arts", "Technology",
+           "Video games", "Pets"]
+HOROSCOPE_MATCH = ["Must", "Not necessary"]
+CONTACT_RELATION = ["Self", "Father", "Mother", "Brother", "Sister", "Relative", "Friend"]
+CALL_TIME = ["Morning", "Afternoon", "Evening", "Weekends only", "Any time"]
+DOESNT_MATTER = "Doesn't matter"
+
 HEIGHTS = list(range(137, 214))       # centimetres, 4'6" to 7'0"
 
 

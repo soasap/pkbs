@@ -1,0 +1,87 @@
+{# My work: everything about a matchmaker's work at one glance. A matchmaker sees their own; the Super Admin sees
+   all matchmakers together and can pick one. Month range on top. Every slice, number and bar opens its list. #}
+{% extends "base.html" %}{% block title %}My work{% endblock %}
+{% block content %}
+<h1>{{ 'My work' if who and who.id == me.id else ('Work of ' ~ name if who else 'Matchmakers at work') }}</h1>{% include "admin/_nav.html" %}
+
+<form class="work-head card" method="get">
+  <div>
+    <h2>{{ name }} {% if who %}<span class="pill">{{ PEDDA }} · Matchmaker</span>{% endif %}</h2>
+    <p class="muted small">{% if place.city or place.state %}{{ place.city or '' }}{{ ', ' if place.city and place.state }}{{ place.state or '' }} · {% endif %}{{ total }} customers looked after{% if removed %} · {{ removed }} have left{% endif %}</p>
+  </div>
+  <div class="row work-filters">
+    {% if team %}<label class="small">Matchmaker
+      <select name="admin"><option value="">All matchmakers</option>
+        {% for t in team %}<option value="{{ t.id }}" {{ 'selected' if who and t.id == who.id }}>{{ t.first_name or 'Matchmaker' }}{{ ' · ' ~ t.state if t.state }}</option>{% endfor %}
+      </select></label>{% endif %}
+    <label class="small">From<input type="month" name="from" value="{{ f_from }}"></label>
+    <label class="small">To<input type="month" name="to" value="{{ f_to }}"></label>
+    <button class="btn small">Show</button>
+  </div>
+</form>
+
+{% set who_q = {'admin': who.id} if who else {} %}
+<div class="work-todo">
+  <a class="card todo-card t1" href="{{ url_for('admin.customers', status='pending', **who_q) }}"><b>{{ todo.check }}</b><span>Waiting for check</span></a>
+  <a class="card todo-card t2" href="{{ url_for('admin.customers', status='draft', **who_q) }}"><b>{{ todo.not_started }}</b><span>Not started yet</span></a>
+  {% if me.role >= ROLE_SUPER %}<a class="card todo-card t3" href="{{ url_for('admin.escalations') }}">{% else %}<div class="card todo-card t3">{% endif %}<b>{{ todo.waiting_super }}</b><span>Waiting for Super Admin to validate</span>{% if me.role >= ROLE_SUPER %}</a>{% else %}</div>{% endif %}
+  <a class="card todo-card t4" href="{{ url_for('admin.reports') }}"><b>{{ todo.reports }}</b><span>Open reports about these customers</span></a>
+</div>
+
+<section class="card month-chart">
+  <div class="mc-head"><h2>Month by month</h2>
+    <ul class="mc-legend">{% for label, colour, _sql in series %}<li><i style="background: {{ colour }}"></i>{{ label }}</li>{% endfor %}</ul></div>
+  <div class="mc-cols" style="--cols: {{ months|length }}">
+    {% for m in months %}
+    <div class="mc-col" title="{{ m.label }}: {% for v in m.vals %}{{ series[loop.index0][0] }} {{ v }}{{ ', ' if not loop.last }}{% endfor %}">
+      <b>{{ m.sum }}</b>
+      <div class="mc-stack" style="height: {{ (100 * m.sum / mtop)|round|int }}%">
+        {% for v in m.vals %}{% if v %}<span style="flex: {{ v }}; background: {{ series[loop.index0][1] }}"></span>{% endif %}{% endfor %}
+      </div>
+      <i>{{ m.label }}</i>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="work-grid">
+  <section class="card">
+    <h2>Customers by stage <span class="muted small">(today)</span></h2>
+    {% if total %}
+    <div class="donut-wrap">
+      <svg class="donut" viewBox="-110 -110 220 220" role="img" aria-label="Customers by stage">
+        {% for s in stages if s.d %}<a href="{{ s.url }}"><path d="{{ s.d }}" fill="{{ s.colour }}"><title>{{ s.label }}: {{ s.n }} ({{ s.pct }}%)</title></path></a>{% endfor %}
+        <text x="0" y="-4" text-anchor="middle" class="donut-n">{{ total }}</text>
+        <text x="0" y="18" text-anchor="middle" class="donut-l">customers</text>
+      </svg>
+      <ul class="legend">
+        {% for s in stages %}<li><a href="{{ s.url }}"><i style="background: {{ s.colour }}"></i><span>{{ s.label }}</span><b>{{ s.n }}</b><em>{{ s.pct }}%</em></a></li>{% endfor %}
+      </ul>
+    </div>
+    {% else %}<p class="muted">No customers yet. New members in the city (or state) are given to their matchmaker automatically.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Work done <span class="muted small">({{ start.strftime('%b %Y') }} to {{ last.strftime('%b %Y') }})</span></h2>
+    <ul class="bars">
+      {% for label, value, colour, link in work %}
+      <li>{% if link %}<a href="{{ link }}">{% endif %}<span class="bl">{{ label }}</span>
+        <span class="bt"><span class="bf" style="width: {{ (100 * value / top)|round|int }}%; background: {{ colour }}"></span></span>
+        <b>{{ value }}</b>{% if link %}</a>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+{% if leaders %}
+<section class="card" style="margin-top:16px">
+  <h2>Most active matchmakers <span class="muted small">(in this range)</span></h2>
+  <table class="table">
+    <tr><th>Matchmaker</th><th>State</th><th>Customers</th><th>Approved</th><th>Home visits</th><th></th></tr>
+    {% for l in leaders %}<tr><td>{{ l.first_name or '—' }}</td><td class="small">{{ l.state or '' }}</td>
+      <td><a href="{{ url_for('admin.customers', admin=l.id) }}">{{ l.customers }}</a></td><td>{{ l.approved }}</td><td>{{ l.visits }}</td>
+      <td><a class="btn tiny line" href="{{ url_for('admin.my_work', admin=l.id, **{'from': f_from, 'to': f_to}) }}">Open their page</a></td></tr>{% endfor %}
+  </table>
+</section>
+{% endif %}
+{% endblock %}

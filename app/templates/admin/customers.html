@@ -1,33 +1,51 @@
-{# Customer management: search brides and grooms; tick rows and apply an action to all of them at once;
+{# Customer management: search brides and grooms; Account shows Active / Deactivated / Hidden, and the
+   Account filter "Removed" lists people who removed their profile (from the private history, no names); tick rows and apply an action to all of them at once;
    📞 / 🎥 start a voice or video call with that person (opens in a new tab). #}
 {% extends "base.html" %}{% block title %}Customers{% endblock %}
 {% block content %}
 <h1>Customer management</h1>{% include "admin/_nav.html" %}
 {% set kind = 'customers' %}{% include "admin/_search_form.html" %}
-{% if searched %}
+{% if removed is not none %}
+<p class="muted small">{{ removed|length }} removed profiles. Names are not kept after someone leaves (privacy);
+  search by PK number, state, city, community, gender or age.</p>
+<div class="card" style="overflow-x:auto">
+<table class="table">
+  <tr><th>No.</th><th>Account</th><th>Gender</th><th>Born</th><th>City, state</th><th>Community</th><th>Joined</th><th>Left</th><th>Why</th><th>{{ PEDDA }}</th></tr>
+  {% for d in removed %}<tr>
+    <td>{{ d.former_ref or '—' }}</td>
+    <td><span class="pill bad">Removed</span> <span class="small muted">{{ 'by themselves' if d.how == 'self' else 'by us' }}</span>{% if d.was_suspended %} <span class="pill bad">was deactivated</span>{% endif %}</td>
+    <td class="small">{{ {'Woman': 'F', 'Man': 'M'}.get(d.gender, '') }}</td><td>{{ d.birth_year or '' }}</td>
+    <td class="small">{{ d.city or '' }}{{ ', ' if d.city and d.state }}{{ d.state or '' }}</td><td class="small">{{ d.community or '' }}</td>
+    <td class="small">{{ (d.joined_at|string)[:10] if d.joined_at else '' }}</td><td class="small">{{ (d.left_at|string)[:10] }}</td>
+    <td class="small">{{ d.reason or '' }}</td><td class="small">{{ d.admin_email or '—' }}</td></tr>
+  {% else %}<tr><td colspan="10">No removed profiles match.</td></tr>{% endfor %}
+</table>
+</div>
+{% elif searched %}
 <form method="post" action="{{ url_for('admin.bulk') }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <div class="bulk-bar row">
   <span class="muted small">{{ rows|length }}{{ '+' if rows|length == 200 }} found · with the ticked people:</span>
-  <button class="btn small line" name="action" value="suspend">Suspend</button>
+  <button class="btn small line" name="action" value="suspend">Deactivate</button>
   <button class="btn small line" name="action" value="reactivate">Reactivate</button>
   {% if me.role >= ROLE_SUPER %}<button class="btn small gold" name="action" value="make_admin">Make {{ PEDDA }} (Matchmaker)</button>{% endif %}
 </div>
 <div class="card" style="overflow-x:auto">
 <table class="table">
   <tr><th><input type="checkbox" aria-label="Tick all" onclick="document.querySelectorAll('.pick').forEach(c => c.checked = this.checked)"></th>
-      <th>No.</th><th>Name</th><th></th><th>Age</th><th>City, state</th><th>Community</th><th>Profile</th><th>Plan</th><th>{{ PEDDA }}</th>{% if geo %}<th>Last login from</th>{% endif %}<th>Call</th></tr>
+      <th>No.</th><th>Name</th><th>Account</th><th></th><th>Age</th><th>City, state</th><th>Community</th><th>Profile</th><th>Plan</th><th>{{ PEDDA }}</th>{% if geo %}<th>Last login from</th>{% endif %}<th>Call</th></tr>
   {% for r in rows %}<tr>
     <td><input class="pick" type="checkbox" name="ids" value="{{ r.id }}" aria-label="Tick {{ r.first_name }}"></td>
     <td><a href="{{ url_for('profile.view', uid=r.id) }}">{{ r.ref }}</a></td>
-    <td><a href="{{ url_for('profile.view', uid=r.id) }}">{{ r.first_name or '' }} {{ r.last_name or '' }}</a>{% if not r.is_active %} <span class="pill bad">Suspended</span>{% endif %}{% if r.returned_from %} <span class="pill warn" title="Left on {{ (r.left_before|string)[:10] }}{{ ': ' ~ r.left_reason if r.left_reason }}">Returning</span>{% endif %}</td>
+    <td><a href="{{ url_for('profile.view', uid=r.id) }}">{{ r.first_name or '' }} {{ r.last_name or '' }}</a>{% if r.returned_from %} <span class="pill warn" title="Left on {{ (r.left_before|string)[:10] }}{{ ': ' ~ r.left_reason if r.left_reason }}">Returning</span>{% endif %}</td>
+    <td>{% if not r.is_active %}<span class="pill bad">Deactivated</span>{% else %}<span class="pill ok">Active</span>{% endif %}{% if r.hidden %} <span class="pill" title="Hidden from other members by their own choice; matchmakers still see it">Hidden</span>{% endif %}</td>
     <td class="small">{{ 'F' if r.gender == 'Woman' else 'M' }}</td><td>{{ r.age or '' }}</td>
     <td class="small">{{ r.city or '' }}{{ ', ' if r.city and r.state }}{{ r.state or '' }}</td><td class="small">{{ r.community or '' }}</td>
     <td>{{ r.status or '' }}</td><td>{{ r.plan }}</td>
     <td class="small">{% if r.admin_id %}<a href="{{ url_for('admin.member_list', admin=r.admin_id) }}">{{ r.admin_email }}</a>{% else %}—{% endif %}</td>
     {% if geo %}<td class="small">{{ r.last_place or '—' }}</td>{% endif %}
     <td class="nowrap">{% if r.is_active %}<button class="btn tiny line" formaction="{{ url_for('admin.call', uid=r.id) }}" formtarget="_blank" name="kind" value="voice" title="Voice call">📞</button><button class="btn tiny line" formaction="{{ url_for('admin.call', uid=r.id) }}" formtarget="_blank" name="kind" value="video" title="Video call">🎥</button>{% endif %}</td></tr>
-  {% else %}<tr><td colspan="12">No one matches. Try fewer boxes.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="13">No one matches. Try fewer boxes.</td></tr>{% endfor %}
 </table>
 </div>
 </form>

@@ -43,7 +43,7 @@
   </aside>
   <section class="card">
     <h1>{{ name }}</h1>
-    <p class="muted">{{ ref }}{% if p.id_verified %} · <span class="pill ok">ID verified</span>{% endif %}{% if p.email_verified %} · <span class="pill ok">Email verified</span>{% endif %}</p>
+    <p class="muted">{{ ref }}{% if me.role >= ROLE_ADMIN and not mine %} · Account: {% if not p.is_active %}<span class="pill bad">Deactivated</span>{% else %}<span class="pill ok">Active</span>{% endif %}{% if p.hidden %} <span class="pill">Hidden</span>{% endif %}{% endif %}{% if p.id_verified %} · <span class="pill ok">ID verified</span>{% endif %}{% if p.email_verified %} · <span class="pill ok">Email verified</span>{% endif %}</p>
     <div class="facts">
       <div><b>Age</b>{{ age }}</div><div><b>Height</b>{{ C.height_label(p.height_cm) }}</div>
       <div><b>Marital status</b>{{ p.marital_status or '' }}</div><div><b>Lives in</b>{{ p.city or '' }}{% if p.state %}, {{ p.state }}{% endif %}</div>
@@ -52,11 +52,26 @@
       <div><b>Education</b>{{ p.education or '' }}{% if p.education_field %}, {{ p.education_field }}{% endif %}</div><div><b>Profession</b>{{ p.profession or '' }}</div>
       <div><b>Income</b>{{ p.income or '' }}</div><div><b>Diet</b>{{ p.diet or '' }}</div>
       <div><b>Family</b>{{ p.family_type or '' }}{% if p.family_values %}, {{ p.family_values }}{% endif %}</div><div><b>Grew up in</b>{{ p.grew_up_in or '' }}</div>
+      {% set more = [('Sub-caste', p.sub_caste), ('Gothram', p.gothram), ('Physical status', p.physical_status),
+                     ('Weight', p.weight), ('Body type', p.body_type), ('Blood group', p.blood_group),
+                     ('Citizenship', p.citizenship), ('Native place', (p.native_place or '') ~ (', ' if p.native_place and p.native_state else '') ~ (p.native_state or '')),
+                     ('College', p.college), ('Employed in', p.employed_in), ('Works in', p.work_city),
+                     ('Family status', p.family_status), ('Family lives in', p.family_location),
+                     ('Brothers', (p.brothers ~ (' (' ~ p.brothers_married ~ ' married)' if p.brothers_married else '')) if p.brothers else ''),
+                     ('Sisters', (p.sisters ~ (' (' ~ p.sisters_married ~ ' married)' if p.sisters_married else '')) if p.sisters else ''),
+                     ('Smokes', p.smoke), ('Drinks', p.drink), ('Languages', (p.languages_known or '').replace('|', ', ')),
+                     ('Horoscope match', p.horoscope_match)] %}
+      {% for label, v in more if v %}<div><b>{{ label }}</b>{{ v }}</div>{% endfor %}
     </div>
+    {% if p.hobbies %}<h2 style="margin-top:18px">Hobbies and interests</h2><p class="row">{% for h in p.hobbies.split('|') %}<span class="pill">{{ h }}</span>{% endfor %}</p>{% endif %}
+    {% if p.about_family %}<h2 style="margin-top:18px">About our family</h2><p style="white-space:pre-line">{{ p.about_family }}</p>{% endif %}
+    {% if p.pref_about %}<h2 style="margin-top:18px">What we are looking for</h2><p style="white-space:pre-line">{{ p.pref_about }}</p>{% endif %}
     {% if p.about %}<h2 class="with-art" style="margin-top:18px"><img src="{{ art('about') }}" alt="">About</h2><p style="white-space:pre-line">{{ p.about }}</p>{% endif %}
     {% if p.star or p.rasi or p.manglik %}<h2 class="with-art"><img src="{{ art('horoscope') }}" alt="">Horoscope</h2><div class="facts"><div><b>Star</b>{{ p.star or '' }}</div><div><b>Rasi</b>{{ p.rasi or '' }}</div><div><b>Manglik</b>{{ p.manglik or '' }}</div><div><b>Born</b>{{ p.birth_time or '' }} {{ p.birth_place or '' }}</div></div>{% endif %}
     <h2 style="margin-top:18px">Contact</h2>
-    {% if contact %}<p>Email: {{ p.email }}{% if p.phone %}<br>Phone: {{ p.phone }}{% endif %}</p>
+    {% if contact %}<p>Email: {{ p.email }}{% if p.phone %}<br>Phone: {{ p.phone }}{% endif %}
+      {% if p.contact_person %}<br>Contact person: {{ p.contact_person }}{% if p.contact_relation %} ({{ p.contact_relation }}){% endif %}{% endif %}
+      {% if p.alt_phone %}<br>Other phone: {{ p.alt_phone }}{% endif %}{% if p.call_time %}<br>Best time to call: {{ p.call_time }}{% endif %}</p>
     {% else %}<p class="muted small">Contact details open once you are connected and one of you has Premium.</p>{% endif %}
   </section>
 </div>

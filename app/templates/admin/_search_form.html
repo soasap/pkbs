@@ -12,6 +12,7 @@
     <label>Age from<input type="number" name="age_min" min="18" max="90" value="{{ f.age_min }}" placeholder="18"></label>
     <label>Age to<input type="number" name="age_max" min="18" max="90" value="{{ f.age_max }}" placeholder="90"></label>
     <label>Caste / community<input type="text" name="community" value="{{ f.community }}" placeholder="Reddy, Iyer*, *Jain"></label>
+    <label>Account<select name="account"><option value="">Any</option>{% for k, v in states.items() %}<option value="{{ k }}" {{ 'selected' if f.account == k }}>{{ v }}</option>{% endfor %}</select></label>
     <label>Profile<select name="status"><option value="">Any</option>{% for s in ['approved','pending','draft','rejected'] %}<option value="{{ s }}" {{ 'selected' if f.status == s }}>{{ s|capitalize }}</option>{% endfor %}</select></label>
     {% endif %}
     {% if geo %}<label>Logged in from<input type="text" name="from" value="{{ f.from }}" placeholder="city, state or country"></label>{% endif %}

@@ -29,6 +29,65 @@ The name comes from the four parts of the theme picture:
 | Bandhutvalu | Relationships | Deep teal `#173f3f` | Interests, connections, chat |
 | Sambaralu | Celebrations | Orange-red `#b8441f` | The happy ending: families meet |
 
+### 1.1 Our strengths (what makes PKBS special)
+The big matrimonial sites check people online. PKBS meets them. These are our strengths, the things we
+tell families, and the promises the site is built to keep. (Kept in `docs/STRENGTHS.md`; also section 1.1 of the
+requirements. Update both when a strength is added.)
+
+#### 1. Met in person, at home
+- **A matchmaker (పెళ్ళి పెద్ద) visits every family before Premium opens.** They go to the address on the profile,
+  meet the person **and the parents**, and take the profile photos right there.
+- **Every detail is checked face to face:** community and caste, job and employer, education, family, address.
+- **Always in person.** No video visits. This in-person touch is our strength.
+- **The visit is included in Premium.** No extra fee.
+- **ID documents are looked at, never copied or stored.** The matchmaker writes "license seen, name and age match"
+  without the number, so no stolen data can ever hurt a family.
+
+#### 2. One matchmaker for every family, from their own area
+- Each member has **one పెళ్ళి పెద్ద** from the same city (else the same state), who knows the community.
+- If a matchmaker leaves, their families move to another matchmaker in the area automatically.
+- Admin, పెళ్ళి పెద్ద and Matchmaker are three names for the same caring person.
+
+#### 3. Everything written down, nothing hidden from us
+- **Private customer log:** every visit, call, note and concern is written on the family's record, and every matchmaker
+  who opens the family later reads the whole story. The family never sees it.
+- **Entries cannot be edited**, so the record stays honest.
+- **Second check by the Super Admin:** a matchmaker who is unsure asks "please validate", and it goes straight to the
+  Super Admin's queue.
+- **Audit log:** every admin action is recorded.
+
+#### 4. Matchmakers who are accountable
+- **Each matchmaker has their own page (My work):** customers by stage in a colour chart (not started, waiting,
+  live, hidden, deactivated), what they did month by month (approvals, photos, home visits, calls), and what is
+  waiting. Every number opens the list behind it.
+- **The Super Admin sees all matchmakers together**, by date range, with the most active matchmakers listed,
+  and can open any one matchmaker's page.
+
+#### 5. Safe talking, no numbers given away
+- **Matchmakers call families from the site** (voice or video) without anyone's phone number being shown.
+- Phone, email and full name open **only after both sides accept** and one has Premium.
+- Phone numbers, emails and links are blocked in every text box on the profile.
+- Block and report in one click; reports go to the matchmakers.
+
+#### 6. Privacy that families can trust
+- A member can hide their profile at any time; matchmakers still look after them.
+- A member who leaves is fully removed. Only an anonymous history line is kept (no name, photos or messages;
+  email only as a one-way code).
+- Someone we deactivated cannot join again with the same email; someone who comes back is welcomed and recognised.
+- Where people log in from is shown on a map to the Super Admin for safety (only city and state; the address of the
+  computer is kept only as a code).
+
+#### 7. Made for Indian families in the US
+- Parents, brothers and sisters can create and run a profile for a son, daughter or sibling.
+- Every field families expect from the big sites: gothram, sub-caste, star, rasi, manglik, native place,
+  family status, brothers and sisters married, and more. We leave out what hurts (no skin colour).
+- Telugu culture in the look and the words, open to every Indian language, religion and community.
+
+#### 8. Fair prices
+- Free to join, build a profile, see matches and send interests.
+- Premium for 3, 6 or 12 months at about half the price of the big sites (proposal: $49, $79, $129),
+  **with the home visit included**.
+
 ## 2. Decisions so far
 
 | # | Decision | Status |
@@ -69,6 +128,12 @@ The name comes from the four parts of the theme picture:
 | D35 | Plans follow the big sites' format: free to join, build a profile, search and send a few interests; **Premium** (3, 6 or 12 months) to see contacts and talk; later a **Pelli Pedda Assisted** plan where a matchmaker searches for you. Prices: section 4.6 (proposal) | Decided; prices open (O4) |
 | D36 | **What makes PKBS different:** before Premium opens, the matchmaker visits the family at the address they gave, meets the parents, takes the photos and checks every detail in person (community, job, education, family). Always in person: no video visits. The visit is part of Premium (no extra fee). Everything is transparent and written in a visit log | Decided; to build (4.12) |
 | D37 | Admin = పెళ్ళి పెద్ద = Matchmaker: three names for the same role (role 2) | Decided |
+| D40 | Profile has every field from Shaadi.com and BharatMatrimony, each once; remove later any that feel wrong (4.2) | Done |
+| D41 | Email: contact@ the PKBS domain on Zoho Mail (like Natle); sending from the site stays on Resend | Waiting for the domain (O2) |
+| D42 | **Account status** for matchmakers and the Super Admin: every customer shows **Active**, **Deactivated** (we switched them off) or **Hidden** (they hid themselves; matchmakers still see them). The Account filter also lists **Removed** profiles (they deleted their account, or we removed it) from the private history: no names kept, found by PK number, place, community, gender, age. "Suspend" is now called "Deactivate" on screen | Done |
+| D43 | ID documents (driver's license, green card, passport) are **looked at in person, never copied or stored**. The matchmaker writes in the customer log which document was seen and that name and age matched, without the number | Decided |
+| D44 | **My work page** for every matchmaker: customers by stage (colour donut), month-by-month stacked bars (new customers, approvals, photos, home visits, calls) for a chosen date range, work-done bars, to-do cards; every number opens its list. Matchmakers land there after login. The Super Admin sees all matchmakers together, the most active ones, and any one matchmaker's page | Done |
+| D45 | Our strengths are kept in one document (`docs/STRENGTHS.md`, section 1.1, and `PKBS_Strengths.pdf`) and updated whenever we add a strength | Done |
 | D38 | **Private customer log:** on every customer's profile, matchmakers write as many entries as they like (home visit, call, note, concern). Every matchmaker and the Super Admin read the whole history; the customer never sees it. Entries cannot be edited | Done |
 | D39 | **Ask Super Admin to validate:** a matchmaker can post a log entry that goes to the Super Admin's "To validate" queue; the Super Admin checks, writes what they found and marks it checked | Done |
 | D19 | Personal pictures saved as files (one folder per member), only the path kept in the database | Decided; live storage choice open (O10) |
@@ -95,15 +160,27 @@ A profile can be made **for**: myself, my son, my daughter, my brother, my siste
 - Changing the password logs out every other device.
 
 ### 4.2 Profile (8 steps + photos)
-1. **About the person**: for whom, names, height, marital status, children, mother tongue, religion, community
-2. **Where they live**: city, state, residency (citizen, green card, visa), grew up in
-3. **Education and career**: education, field, profession, employer, income
-4. **Family**: family type, values, parents' work, siblings
-5. **Lifestyle**: diet, smoking, drinking
-6. **Horoscope** (optional): star, rasi, manglik, birth time and place
-7. **In their own words**: about; phone numbers, emails and links are blocked here
-8. **Partner preferences**: age, height, marital status, religions, languages, states, education, diet
+Every field Shaadi.com and BharatMatrimony ask for is here, each once (D40). New ones are marked **(new)**.
+Only the starred basics are required; the rest are optional. Fields shown in two columns.
+
+1. **About the person**: for whom, names, height, marital status, children, mother tongue, religion, community,
+   community no bar; **(new)** sub-caste, gothram, physical status, weight, body type, blood group
+2. **Where they live**: city, state, residency (citizen, green card, visa), grew up in; **(new)** citizenship,
+   ZIP code (never shown to members), native state in India, native place / hometown
+3. **Education and career**: education, field, profession, employer, income; **(new)** college / university,
+   employed in (private, government, business, defence, not working, student), work location
+4. **Family**: family type, values, parents' work, siblings; **(new)** family status, where the family lives,
+   brothers / married, sisters / married, "About our family"
+5. **Lifestyle**: diet, smoking, drinking; **(new)** hobbies and interests (25 choices), languages spoken
+6. **Horoscope** (optional): star, rasi, manglik, birth time and place; **(new)** horoscope match (must / not necessary)
+7. **In their own words**: about, phone; **(new)** contact person and relation, other phone, best time to call
+   (all contact details shared only after both accept). Phone numbers, emails and links are blocked in every text box.
+8. **Partner preferences**: age, height, marital status, religions, languages, states, education, diet; **(new)**
+   community, residency, profession, minimum income, smoking, drinking, manglik, physical status, "What we are looking for"
 9. **Photos**: up to 6; location data is removed; visible to all members, only to accepted members, or hidden
+
+Left out on purpose: **complexion / skin tone** (Shaadi.com removed it in 2020 after complaints; we do not ask it).
+An older database gets the new columns automatically the next time the site starts (no rebuild needed).
 
 Status path: **draft → pending → approved** (or **rejected** with a reason, then fix and resend).
 
@@ -465,7 +542,7 @@ showing their own phone number**. Prices checked on 10 December 2026.
 
 | Version | Date | What changed |
 |---|---|---|
-| 2.3 | 10 Dec 2026 | Private customer log for matchmakers (D38, table pk_member_log) and "Ask Super Admin to validate" queue (D39). Home visit gates Premium, always in person, visit log, included in Premium (D36, 4.12); Admin = Pelli Pedda = Matchmaker (D37). Matchmaker voice/video calls with Jitsi (9.1, table pk_calls). Home visit by a matchmaker before sign-in is what makes PKBS different (D36, 4.12, shown on How it works). Plans follow the big sites' format (D35, 4.6 with their prices and our proposal). Test-data scripts: `load_test_data.py` adds, `remove_test_data.py` removes. New diagrams: behind the scenes (B1) and every member path (B2). Appendix A: full database design (tables, columns, sizes, keys, links) made from the code; Appendix B: all workflows at the bottom; life-cycle and matchmaker diagrams updated |
+| 2.3 | 10 Dec 2026 | My work pages with charts (D44); strengths document (D45). Account status Active / Deactivated / Hidden / Removed (D42); ID documents seen, not stored (D43); hidden profiles always visible to matchmakers; footer and My page menu restyled. Profile fields from Shaadi.com and BharatMatrimony added, two-column form (D40). Zoho email planned (D41). Private customer log for matchmakers (D38, table pk_member_log) and "Ask Super Admin to validate" queue (D39). Home visit gates Premium, always in person, visit log, included in Premium (D36, 4.12); Admin = Pelli Pedda = Matchmaker (D37). Matchmaker voice/video calls with Jitsi (9.1, table pk_calls). Home visit by a matchmaker before sign-in is what makes PKBS different (D36, 4.12, shown on How it works). Plans follow the big sites' format (D35, 4.6 with their prices and our proposal). Test-data scripts: `load_test_data.py` adds, `remove_test_data.py` removes. New diagrams: behind the scenes (B1) and every member path (B2). Appendix A: full database design (tables, columns, sizes, keys, links) made from the code; Appendix B: all workflows at the bottom; life-cycle and matchmaker diagrams updated |
 | 2.2 | 10 Dec 2026 | Returning members recognised; matchmaker pins on the login map |
 | 2.1 | 10 Dec 2026 | Private history of members who leave, reason for leaving, richer look |
 | 2.0 | 10 Dec 2026 | Matchmakers (Pelli Peddalu), customer and matchmaker management, login map, highlighted tabs |

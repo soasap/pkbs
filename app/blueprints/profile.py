@@ -24,7 +24,7 @@ def edit(step):
             for msg in problems:
                 flash(msg)
             p.update(values)
-            return render_template("profile/edit.html", step=step, p=p, steps=forms.STEPS, order=forms.ORDER), 400
+            return render_template("profile/edit.html", step=step, p=p, steps=forms.STEPS, order=forms.ORDER, limits=forms.TEXT_LIMITS), 400
         sets = ", ".join(f"{k} = ?" for k in values)
         # Changing an approved profile sends it back for a quick check.
         status = "pending" if p["status"] in ("approved", "rejected") else p["status"]
@@ -39,7 +39,7 @@ def edit(step):
         nxt = forms.ORDER[forms.ORDER.index(step) + 1]
         return redirect(url_for("profile.edit", step=nxt) if request.form.get("go") == "next"
                         else url_for("profile.edit", step=step))
-    return render_template("profile/edit.html", step=step, p=p, steps=forms.STEPS, order=forms.ORDER)
+    return render_template("profile/edit.html", step=step, p=p, steps=forms.STEPS, order=forms.ORDER, limits=forms.TEXT_LIMITS)
 
 
 @bp.route("/submit", methods=["POST"])

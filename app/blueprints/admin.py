@@ -9,7 +9,7 @@ Every admin action is written to pk_audit.
 from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
 
 from app import db
-from app.services import calls, mailer, members, security
+from app.services import calls, charts, mailer, members, security
 from app.services.security import current_user, role_required
 
 bp = Blueprint("admin", __name__)
@@ -18,6 +18,8 @@ bp = Blueprint("admin", __name__)
 @bp.route("/")
 @role_required(db.ROLE_ADMIN)
 def dashboard():
+    if current_user()["role"] < db.ROLE_SUPER and not request.args.get("all"):
+        return redirect(url_for("admin.my_work"))          # matchmakers land on their own page
     n = lambda q, *p: db.scalar(q, p) or 0  # noqa: E731
     stats = {
         "members": n("SELECT COUNT(*) AS n FROM pk_users WHERE role = 1"),
@@ -198,8 +200,16 @@ def _people(kind: str, f: dict, me) -> list:
             where.append("p.status = ?"); params.append(f["status"])
         if f.get("mine"):
             where.append("u.admin_id = ?"); params.append(me["id"])
+        if f.get("admin", "").isdigit():
+            where.append("u.admin_id = ?"); params.append(int(f["admin"]))
         if f.get("returning"):
             where.append("u.returned_from IS NOT NULL")
+        if f.get("account") == "active":
+            where.append("u.is_active = 1 AND COALESCE(p.hidden, 0) = 0")
+        elif f.get("account") == "deactivated":
+            where.append("u.is_active = 0")
+        elif f.get("account") == "hidden":
+            where.append("p.hidden = 1")
         oldest, youngest = members._age_bounds_to_dates(f.get("age_min") or None, f.get("age_max") or None)
         if oldest:
             where.append("p.birth_date > ?"); params.append(oldest.isoformat())
@@ -215,7 +225,7 @@ def _people(kind: str, f: dict, me) -> list:
         "SELECT u.id, u.email, u.role, u.is_active, u.plan, u.can_geo, u.returned_from, "
         "(SELECT d.left_at FROM pk_departed d WHERE d.id = u.returned_from) AS left_before, "
         "(SELECT d.reason FROM pk_departed d WHERE d.id = u.returned_from) AS left_reason, p.first_name, p.last_name, p.gender, "
-        "p.birth_date, p.city, p.state, p.community, p.status, a.email AS admin_email, a.id AS admin_id, "
+        "p.birth_date, p.city, p.state, p.community, p.status, p.hidden, a.email AS admin_email, a.id AS admin_id, "
         "(SELECT COUNT(*) FROM pk_users m WHERE m.admin_id = u.id) AS n_members, "
         f"{last_place} AS last_place "
         "FROM pk_users u LEFT JOIN pk_profiles p ON p.user_id = u.id LEFT JOIN pk_users a ON a.id = u.admin_id "
@@ -227,7 +237,8 @@ def _people(kind: str, f: dict, me) -> list:
 
 
 SEARCH_KEYS = ("first", "last", "city", "state", "community", "q", "gender", "status", "mine", "age_min", "age_max",
-               "from", "returning")
+               "from", "returning", "account", "admin")
+ACCOUNT_STATES = {"active": "Active", "deactivated": "Deactivated", "hidden": "Hidden", "removed": "Removed"}
 
 
 def _filters():
@@ -237,13 +248,39 @@ def _filters():
     return f
 
 
+def _removed(f: dict) -> list:
+    """Customers who removed their profile (or were removed): from the private history, which keeps no names.
+    Found by PK number, state, city, community, gender and age."""
+    where, params = ["1 = 1"], []
+    if f.get("q"):
+        where.append("UPPER(d.former_ref) = ?"); params.append(f["q"].upper())
+    if f.get("state"):
+        where.append("d.state = ?"); params.append(f["state"])
+    for key, col in (("city", "d.city"), ("community", "d.community")):
+        if f.get(key):
+            where.append(f"LOWER({col}) LIKE ?"); params.append(_like(f[key]))
+    if f.get("gender") in ("Woman", "Man"):
+        where.append("d.gender = ?"); params.append(f["gender"])
+    year = db.now().year
+    if f.get("age_min"):
+        where.append("d.birth_year <= ?"); params.append(year - int(f["age_min"]))
+    if f.get("age_max"):
+        where.append("d.birth_year >= ?"); params.append(year - int(f["age_max"]) - 1)
+    return db.query("SELECT d.*, a.email AS admin_email FROM pk_departed d LEFT JOIN pk_users a ON a.id = d.former_admin_id "
+                    "WHERE " + " AND ".join(where) + " ORDER BY d.left_at DESC LIMIT 200", params)
+
+
 @bp.route("/customers")
 @role_required(db.ROLE_ADMIN)
 def customers():
     me, f = current_user(), _filters()
     searched = any(f.values())
+    if f.get("account") == "removed":
+        return render_template("admin/customers.html", f=f, rows=[], removed=_removed(f), searched=searched,
+                               geo=can_geo(me), states=ACCOUNT_STATES)
     rows = _people("customers", f, me) if searched else []
-    return render_template("admin/customers.html", f=f, rows=rows, searched=searched, geo=can_geo(me))
+    return render_template("admin/customers.html", f=f, rows=rows, removed=None, searched=searched, geo=can_geo(me),
+                           states=ACCOUNT_STATES)
 
 
 @bp.route("/find")
@@ -497,3 +534,126 @@ def resolve_log(lid):
     security.audit("validated", row["member_id"])
     flash("Marked as checked. Add a log entry with what you found.")
     return redirect(request.referrer or url_for("admin.escalations"))
+
+
+# ---------- My work: each matchmaker's own page with charts (the Super Admin can open anyone's) ----------
+STAGES = [  # (key, label, colour, SQL condition on u / p, customer-search link filters)
+    ("draft", "Not started yet", "#c9a15a", "u.is_active = 1 AND p.status = 'draft'", {"status": "draft"}),
+    ("pending", "Waiting for check", "#b8441f", "u.is_active = 1 AND p.status = 'pending'", {"status": "pending"}),
+    ("rejected", "Sent back to fix", "#d4793f", "u.is_active = 1 AND p.status = 'rejected'", {"status": "rejected"}),
+    ("live", "Live and verified", "#2f5a2a", "u.is_active = 1 AND p.status = 'approved' AND p.hidden = 0",
+     {"status": "approved", "account": "active"}),
+    ("hidden", "Hidden by themselves", "#173f3f", "u.is_active = 1 AND p.hidden = 1", {"account": "hidden"}),
+    ("off", "Deactivated", "#7d1f2c", "u.is_active = 0", {"account": "deactivated"}),
+]
+
+
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+SERIES = [  # what is counted each month in the stacked bars: (label, colour, SQL with {who} and the date column)
+    ("New customers", "#c9a15a", "SELECT COUNT(*) AS n FROM pk_users WHERE role = 1 AND admin_id {who} AND created_at >= ? AND created_at < ?"),
+    ("Profiles approved", "#2f5a2a", "SELECT COUNT(*) AS n FROM pk_audit WHERE action = 'profile_approve' AND actor_id {who} AND created_at >= ? AND created_at < ?"),
+    ("Photos checked", "#173f3f", "SELECT COUNT(*) AS n FROM pk_audit WHERE action LIKE 'photo_%' AND actor_id {who} AND created_at >= ? AND created_at < ?"),
+    ("Home visits", "#7d1f2c", "SELECT COUNT(*) AS n FROM pk_member_log WHERE kind = 'visit' AND author_id {who} AND created_at >= ? AND created_at < ?"),
+    ("Calls", "#b8441f", "SELECT COUNT(*) AS n FROM pk_calls WHERE caller_id {who} AND created_at >= ? AND created_at < ?"),
+]
+
+
+def _month_start(text: str, fallback):
+    try:
+        y, m = (int(x) for x in text.split("-")[:2])
+        return fallback.replace(year=y, month=m, day=1) if 1 <= m <= 12 and 2000 <= y <= 2100 else fallback
+    except ValueError:
+        return fallback
+
+
+def _add_months(d, k):
+    m = d.month - 1 + k
+    return d.replace(year=d.year + m // 12, month=m % 12 + 1, day=1)
+
+
+@bp.route("/my-work")
+@role_required(db.ROLE_ADMIN)
+def my_work():
+    """One matchmaker's page, or for the Super Admin all matchmakers together (pick one to see theirs).
+    Date range by month (default: the last 6 months). Every slice and number opens the matching list."""
+    me = current_user()
+    who = me if me["role"] < db.ROLE_SUPER else None             # None = all matchmakers together
+    if me["role"] >= db.ROLE_SUPER and request.args.get("admin", "").isdigit():
+        who = db.query("SELECT * FROM pk_users WHERE id = ? AND role >= 2", (int(request.args["admin"]),), one=True)
+    if who:
+        w_sql, w_par = "= ?", [who["id"]]
+    else:
+        w_sql, w_par = "IN (SELECT id FROM pk_users WHERE role >= 2)", []
+    n = lambda q, *a: db.scalar(q, a) or 0  # noqa: E731
+
+    this_month = db.now().date().replace(day=1)
+    start = _month_start(request.args.get("from", ""), _add_months(this_month, -5))
+    last = _month_start(request.args.get("to", ""), this_month)
+    if last < start:
+        start, last = last, start
+    if (last.year - start.year) * 12 + last.month - start.month > 23:              # at most 24 months on one chart
+        start = _add_months(last, -23)
+    end = _add_months(last, 1)
+
+    # customers by stage (now, not limited by dates)
+    base = f"FROM pk_users u JOIN pk_profiles p ON p.user_id = u.id WHERE u.role = 1 AND u.admin_id {w_sql}"
+    link_who = {"admin": who["id"]} if who else {}
+    parts = [{"key": key, "label": label, "colour": colour, "n": n(f"SELECT COUNT(*) AS n {base} AND {cond}", *w_par),
+              "url": url_for("admin.customers", **link_who, **link)} for key, label, colour, cond, link in STAGES]
+    stages = charts.pie(parts)
+    total = sum(x["n"] for x in stages)
+    removed = n(f"SELECT COUNT(*) AS n FROM pk_departed WHERE former_admin_id {w_sql}", *w_par)
+
+    # work done in the date range
+    rng = [start.isoformat(), end.isoformat()]
+    def cnt(sql):
+        return n(sql.format(who=w_sql), *w_par, *rng)
+    work = [
+        ("Profiles approved", cnt("SELECT COUNT(*) AS n FROM pk_audit WHERE action = 'profile_approve' AND actor_id {who} AND created_at >= ? AND created_at < ?"), "#2f5a2a", url_for("admin.profiles")),
+        ("Profiles sent back", cnt("SELECT COUNT(*) AS n FROM pk_audit WHERE action = 'profile_reject' AND actor_id {who} AND created_at >= ? AND created_at < ?"), "#d4793f", url_for("admin.customers", status="rejected", **link_who)),
+        ("Photos checked", cnt("SELECT COUNT(*) AS n FROM pk_audit WHERE action LIKE 'photo_%' AND actor_id {who} AND created_at >= ? AND created_at < ?"), "#173f3f", url_for("admin.photos")),
+        ("Home visits written", cnt("SELECT COUNT(*) AS n FROM pk_member_log WHERE kind = 'visit' AND author_id {who} AND created_at >= ? AND created_at < ?"), "#7d1f2c", None),
+        ("Calls made", cnt("SELECT COUNT(*) AS n FROM pk_calls WHERE caller_id {who} AND created_at >= ? AND created_at < ?"), "#b8441f", url_for("admin.call_list")),
+        ("Notes and concerns", cnt("SELECT COUNT(*) AS n FROM pk_member_log WHERE kind IN ('note','concern','call') AND author_id {who} AND created_at >= ? AND created_at < ?"), "#c9a15a", None),
+        ("Asked Super Admin to validate", cnt("SELECT COUNT(*) AS n FROM pk_member_log WHERE kind = 'escalate' AND author_id {who} AND created_at >= ? AND created_at < ?"), "#5a1420", url_for("admin.escalations") if me["role"] >= db.ROLE_SUPER else None),
+    ]
+    top = max([w[1] for w in work] + [1])
+
+    todo = {
+        "check": next(x["n"] for x in stages if x["key"] == "pending"),
+        "not_started": next(x["n"] for x in stages if x["key"] == "draft"),
+        "waiting_super": n(f"SELECT COUNT(*) AS n FROM pk_member_log WHERE kind = 'escalate' AND resolved_at IS NULL "
+                           f"AND author_id {w_sql}", *w_par),
+        "reports": n(f"SELECT COUNT(*) AS n FROM pk_reports r JOIN pk_users u ON u.id = r.target_id "
+                     f"WHERE r.status = 'open' AND u.admin_id {w_sql}", *w_par),
+    }
+
+    # month by month, stacked
+    months, m = [], start
+    while m < end:
+        nxt = _add_months(m, 1)
+        vals = [n(sql.format(who=w_sql), *w_par, m.isoformat(), nxt.isoformat()) for _l, _c, sql in SERIES]
+        months.append({"label": f"{MONTHS[m.month - 1]} {str(m.year)[2:]}", "vals": vals, "sum": sum(vals)})
+        m = nxt
+    mtop = max([x["sum"] for x in months] + [1])
+
+    if who:
+        name = db.scalar("SELECT first_name FROM pk_profiles WHERE user_id = ?", (who["id"],)) or who["email"]
+        place = db.query("SELECT city, state FROM pk_profiles WHERE user_id = ?", (who["id"],), one=True) or {}
+    else:
+        name, place = "All matchmakers", {}
+    team = db.query("SELECT u.id, p.first_name, p.state FROM pk_users u LEFT JOIN pk_profiles p ON p.user_id = u.id "
+                    "WHERE u.role = 2 ORDER BY p.state, p.first_name") if me["role"] >= db.ROLE_SUPER else []
+    leaders = []
+    if me["role"] >= db.ROLE_SUPER and not who:                # Super Admin: who did the most in this range
+        leaders = db.query(
+            "SELECT u.id, p.first_name, p.state, "
+            "(SELECT COUNT(*) FROM pk_audit a WHERE a.actor_id = u.id AND a.action = 'profile_approve' AND a.created_at >= ? AND a.created_at < ?) AS approved, "
+            "(SELECT COUNT(*) FROM pk_member_log l WHERE l.author_id = u.id AND l.kind = 'visit' AND l.created_at >= ? AND l.created_at < ?) AS visits, "
+            "(SELECT COUNT(*) FROM pk_users c WHERE c.admin_id = u.id AND c.role = 1) AS customers "
+            "FROM pk_users u LEFT JOIN pk_profiles p ON p.user_id = u.id WHERE u.role = 2 "
+            "ORDER BY approved DESC, visits DESC, customers DESC LIMIT 10", rng + rng)
+    return render_template("admin/my_work.html", who=who, name=name, place=place, stages=stages, total=total,
+                           removed=removed, work=work, top=top, todo=todo, months=months, mtop=mtop, team=team,
+                           series=SERIES, leaders=leaders, start=start, last=last,
+                           f_from=start.strftime("%Y-%m"), f_to=last.strftime("%Y-%m"))

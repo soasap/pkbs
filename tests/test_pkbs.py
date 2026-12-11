@@ -563,3 +563,93 @@ def test_customer_log_private_and_escalation_reaches_super_admin(client):
     lid = db.scalar("SELECT id FROM pk_member_log WHERE kind = 'escalate'")
     post(client, f"/admin/log/{lid}/resolve")
     assert db.scalar("SELECT resolved_by FROM pk_member_log WHERE id = ?", (lid,)) is not None
+
+
+def test_new_profile_fields_save_and_show(client):
+    """Fields added from Shaadi.com / BharatMatrimony save through the steps and show on the profile."""
+    make_live_member(client, "bride@example.com")
+    login(client, "bride@example.com")
+    post(client, "/profile/edit/family", {"family_type": "Joint", "family_status": "Upper middle class",
+                                          "brothers": "2", "brothers_married": "1", "about_family": "Kind, close family."})
+    post(client, "/profile/edit/lifestyle", {"diet": "Vegetarian", "hobbies": ["Music", "Hiking"],
+                                             "languages_known": ["Telugu", "English"]})
+    p = members.profile(db.scalar("SELECT id FROM pk_users WHERE email = 'bride@example.com'"))
+    assert p["family_status"] == "Upper middle class" and p["hobbies"] == "Music|Hiking" and p["brothers"] == "2"
+    page = client.get(f"/profile/{p['user_id']}").get_data(as_text=True)
+    assert "Upper middle class" in page and "Hiking" in page and "2 (1 married)" in page
+    r = post(client, "/profile/edit/family", {"about_family": "Call us at 704 555 1234"})
+    assert b"remove phone numbers" in r.data
+
+
+def test_old_database_gets_new_columns(app):
+    """An older database without the new profile columns is brought up to date by create_schema()."""
+    db.execute("ALTER TABLE pk_profiles DROP COLUMN gothram")       # pretend this is an older database
+    assert "gothram" not in [r["name"] for r in db.query("PRAGMA table_info(pk_profiles)")]
+    db.create_schema()
+    db.create_schema()                                               # running again is harmless
+    assert "gothram" in [r["name"] for r in db.query("PRAGMA table_info(pk_profiles)")]
+
+
+def test_hidden_profile_still_found_by_matchmakers_and_super_admin(client):
+    """A member who hides their profile disappears for other members, but matchmakers and the Super Admin
+    always keep full access: Customers search and the profile page still work."""
+    m = make_live_member(client, "bride@example.com", first="Lakshmi")
+    db.execute("UPDATE pk_profiles SET hidden = 1 WHERE user_id = ?", (m,))
+    make_live_member(client, "groom@example.com", gender="Man", first="Ravi")
+    login(client, "groom@example.com")
+    assert client.get(f"/profile/{m}").status_code == 404                       # other members: gone
+    assert b"Lakshmi" not in client.get("/match/search").data
+    logout(client)
+    for e, role in (("mm@example.com", db.ROLE_ADMIN), ("boss@example.com", db.ROLE_SUPER)):
+        join(client, e); logout(client); make_role(e, role)
+        login(client, e)
+        page = client.get("/admin/customers?first=Lakshmi").get_data(as_text=True)
+        assert "Lakshmi" in page and ">Hidden<" in page
+        assert client.get(f"/profile/{m}").status_code == 200
+        logout(client)
+
+
+def test_account_status_active_deactivated_hidden_removed(client):
+    """Matchmakers and the Super Admin see each customer's account: Active, Deactivated, Hidden, or Removed."""
+    from app.blueprints.auth import delete_member
+    a = make_live_member(client, "a@example.com", first="Anu")
+    b = make_live_member(client, "b@example.com", first="Bhavya")
+    c = make_live_member(client, "c@example.com", first="Chitra")
+    d = make_live_member(client, "d@example.com", first="Divya")
+    db.execute("UPDATE pk_users SET is_active = 0 WHERE id = ?", (b,))
+    db.execute("UPDATE pk_profiles SET hidden = 1 WHERE user_id = ?", (c,))
+    delete_member(d, "self", "Found a match elsewhere")
+    join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
+    login(client, "mm@example.com")
+    active = client.get("/admin/customers?account=active").get_data(as_text=True)
+    assert "Anu" in active and "Bhavya" not in active and "Chitra" not in active
+    assert "Bhavya" in client.get("/admin/customers?account=deactivated").get_data(as_text=True)
+    assert "Chitra" in client.get("/admin/customers?account=hidden").get_data(as_text=True)
+    removed = client.get("/admin/customers?account=removed").get_data(as_text=True)
+    assert f"PK{10000 + d}" in removed and "Found a match elsewhere" in removed and ">Removed<" in removed
+    assert ">Deactivated<" in client.get(f"/profile/{b}").get_data(as_text=True)
+    assert a
+
+
+def test_matchmaker_my_work_page(client):
+    """Each matchmaker lands on their own My work page: customers by stage (clickable), work done, to-do."""
+    join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
+    mm = db.scalar("SELECT id FROM pk_users WHERE email = 'mm@example.com'")
+    a = make_live_member(client, "a@example.com", first="Anu")
+    make_live_member(client, "b@example.com", first="Bhavya")
+    db.execute("UPDATE pk_users SET admin_id = ? WHERE role = 1", (mm,))
+    db.execute("UPDATE pk_profiles SET status = 'pending' WHERE user_id = ?", (a,))
+    login(client, "mm@example.com")
+    r = client.get("/admin/")
+    assert r.status_code == 302 and "/admin/my-work" in r.headers["Location"]
+    page = client.get("/admin/my-work").get_data(as_text=True)
+    assert "Customers by stage" in page and "Waiting for check" in page and "Live and verified" in page
+    assert f"admin={mm}" in page and "<path d=" in page
+    lst = client.get(f"/admin/customers?admin={mm}&status=pending").get_data(as_text=True)
+    assert "Anu" in lst and "Bhavya" not in lst
+    logout(client)
+    join(client, "boss@example.com"); logout(client); make_role("boss@example.com", db.ROLE_SUPER)
+    login(client, "boss@example.com")
+    assert "Work of" in client.get(f"/admin/my-work?admin={mm}").get_data(as_text=True)
+    allp = client.get("/admin/my-work?from=2026-01&to=2026-12").get_data(as_text=True)
+    assert "Matchmakers at work" in allp and "Month by month" in allp and "Most active matchmakers" in allp

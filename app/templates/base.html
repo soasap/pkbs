@@ -62,13 +62,16 @@
 </main>
 
 <footer class="foot">
-  <div class="wrap">
+  <div class="wrap foot-in">
     <p class="tagline" lang="te">మనసులు కలిసే వేళ…</p>
-    {{ nav(url_for('main.safety'), 'Safety tips') }}
-    {{ nav(url_for('billing.plans'), 'Plans') }}
-    {{ nav(url_for('main.terms'), 'Terms') }}
-    {{ nav(url_for('main.privacy'), 'Privacy') }}
-    <p class="small" style="margin-top:10px">© {{ site_name }}. For adults 18 and over. Every profile is checked by our team.</p>
+    <nav class="foot-nav" aria-label="More">
+      {{ nav(url_for('main.how'), 'How it works') }}
+      {{ nav(url_for('main.safety'), 'Safety tips') }}
+      {{ nav(url_for('billing.plans'), 'Plans') }}
+      {{ nav(url_for('main.terms'), 'Terms') }}
+      {{ nav(url_for('main.privacy'), 'Privacy') }}
+    </nav>
+    <p class="small copy">© {{ site_name }}. For adults 18 and over. Every family is met by a matchmaker.</p>
   </div>
 </footer>
 </body>

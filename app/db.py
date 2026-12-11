@@ -196,6 +196,42 @@ CREATE TABLE IF NOT EXISTS pk_profiles (
   pref_states VARCHAR(600) NULL,
   pref_education VARCHAR(40) NULL,
   pref_diet VARCHAR(20) NULL,
+  sub_caste VARCHAR(80) NULL,
+  gothram VARCHAR(60) NULL,
+  physical_status VARCHAR(30) NULL,
+  weight VARCHAR(20) NULL,
+  body_type VARCHAR(20) NULL,
+  blood_group VARCHAR(5) NULL,
+  citizenship VARCHAR(40) NULL,
+  native_state VARCHAR(40) NULL,
+  native_place VARCHAR(80) NULL,
+  zip_code VARCHAR(10) NULL,
+  college VARCHAR(120) NULL,
+  employed_in VARCHAR(40) NULL,
+  work_city VARCHAR(80) NULL,
+  family_status VARCHAR(30) NULL,
+  family_location VARCHAR(80) NULL,
+  brothers VARCHAR(3) NULL,
+  brothers_married VARCHAR(3) NULL,
+  sisters VARCHAR(3) NULL,
+  sisters_married VARCHAR(3) NULL,
+  about_family VARCHAR(1000) NULL,
+  hobbies VARCHAR(600) NULL,
+  languages_known VARCHAR(300) NULL,
+  horoscope_match VARCHAR(20) NULL,
+  contact_person VARCHAR(60) NULL,
+  contact_relation VARCHAR(20) NULL,
+  alt_phone VARCHAR(30) NULL,
+  call_time VARCHAR(40) NULL,
+  pref_community VARCHAR(200) NULL,
+  pref_residency VARCHAR(200) NULL,
+  pref_profession VARCHAR(200) NULL,
+  pref_income VARCHAR(30) NULL,
+  pref_smoke VARCHAR(20) NULL,
+  pref_drink VARCHAR(20) NULL,
+  pref_manglik VARCHAR(20) NULL,
+  pref_physical VARCHAR(20) NULL,
+  pref_about VARCHAR(1000) NULL,
   updated_at DATETIME NULL,
   approved_at DATETIME NULL,
   FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
@@ -346,6 +382,47 @@ CREATE TABLE IF NOT EXISTS pk_site_switch (
   live BOOLEAN NOT NULL DEFAULT FALSE CHECK (live IN (0, 1))
 );
 """
+# Columns added after the first release. create_schema() adds any that an older database is missing,
+# so a laptop or live database never has to be rebuilt by hand.
+ADDED_COLUMNS = [("pk_profiles", c, t + " NULL") for c, t in [
+    ("sub_caste", "VARCHAR(80)"),
+    ("gothram", "VARCHAR(60)"),
+    ("physical_status", "VARCHAR(30)"),
+    ("weight", "VARCHAR(20)"),
+    ("body_type", "VARCHAR(20)"),
+    ("blood_group", "VARCHAR(5)"),
+    ("citizenship", "VARCHAR(40)"),
+    ("native_state", "VARCHAR(40)"),
+    ("native_place", "VARCHAR(80)"),
+    ("zip_code", "VARCHAR(10)"),
+    ("college", "VARCHAR(120)"),
+    ("employed_in", "VARCHAR(40)"),
+    ("work_city", "VARCHAR(80)"),
+    ("family_status", "VARCHAR(30)"),
+    ("family_location", "VARCHAR(80)"),
+    ("brothers", "VARCHAR(3)"),
+    ("brothers_married", "VARCHAR(3)"),
+    ("sisters", "VARCHAR(3)"),
+    ("sisters_married", "VARCHAR(3)"),
+    ("about_family", "VARCHAR(1000)"),
+    ("hobbies", "VARCHAR(600)"),
+    ("languages_known", "VARCHAR(300)"),
+    ("horoscope_match", "VARCHAR(20)"),
+    ("contact_person", "VARCHAR(60)"),
+    ("contact_relation", "VARCHAR(20)"),
+    ("alt_phone", "VARCHAR(30)"),
+    ("call_time", "VARCHAR(40)"),
+    ("pref_community", "VARCHAR(200)"),
+    ("pref_residency", "VARCHAR(200)"),
+    ("pref_profession", "VARCHAR(200)"),
+    ("pref_income", "VARCHAR(30)"),
+    ("pref_smoke", "VARCHAR(20)"),
+    ("pref_drink", "VARCHAR(20)"),
+    ("pref_manglik", "VARCHAR(20)"),
+    ("pref_physical", "VARCHAR(20)"),
+    ("pref_about", "VARCHAR(1000)"),
+]]
+
 # Indexes for the searches and lists the site runs most often.
 INDEXES = [
     "CREATE INDEX pk_idx_users_admin ON pk_users (admin_id, role)",
@@ -381,6 +458,13 @@ def create_schema():
         if mysql:
             stmt += " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
         cur.execute(stmt)
+    for table, col, sqltype in ADDED_COLUMNS:          # bring an older database up to date
+        try:
+            cur.execute(f"SELECT {col} FROM {table} WHERE 1 = 0")
+        except Exception:
+            if mysql:
+                c.rollback()
+            cur.execute(f"ALTER TABLE {table} ADD COLUMN {col} {sqltype}")
     for stmt in INDEXES:
         try:
             cur.execute(stmt)

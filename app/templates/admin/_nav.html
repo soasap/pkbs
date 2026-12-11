@@ -1,7 +1,8 @@
 {# Admin menu. Calls: voice/video calls started from Customers or a profile. Matchmakers (Pelli Peddalu) see Customer management; the Super Admin also sees Matchmaker
    management and the audit log. The map shows for the Super Admin and for matchmakers allowed to use it. #}
 <nav class="tabs">
-  <a href="{{ url_for('admin.dashboard') }}" class="{{ 'on' if request.endpoint == 'admin.dashboard' }}">Overview</a>
+  <a href="{{ url_for('admin.my_work') }}" class="{{ 'on' if request.endpoint == 'admin.my_work' }}">My work</a>
+  {% if me.role >= ROLE_SUPER %}<a href="{{ url_for('admin.dashboard') }}" class="{{ 'on' if request.endpoint == 'admin.dashboard' }}">Overview</a>{% endif %}
   <a href="{{ url_for('admin.customers') }}" class="{{ 'on' if request.endpoint == 'admin.customers' }}">Customers</a>
   {% if me.role >= ROLE_SUPER %}<a href="{{ url_for('admin.admins') }}" class="{{ 'on' if request.endpoint == 'admin.admins' }}">{{ PEDDALU }} · Matchmakers</a>{% endif %}
   {% if me.role >= ROLE_SUPER or me.can_geo %}<a href="{{ url_for('admin.where') }}" class="{{ 'on' if request.endpoint == 'admin.where' }}">Login map</a>{% endif %}
