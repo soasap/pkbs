@@ -33,11 +33,16 @@ PLAIN = {  # one line per table, in words
     "pk_member_log": "Private customer log: what matchmakers saw on visits and calls, concerns, and requests for the Super Admin to validate. Never shown to the customer.",
     "pk_references": "Two elders who know the family; the matchmaker calls them and confirms (phones seen only by matchmakers).",
     "pk_meetings": "Pellichupulu (first meetings) the matchmaker arranged between two connected families.",
-    "pk_vendors": "Wedding services directory: priests, caterers, halls and more, by state.",
+    "pk_vendors": "Wedding services marketplace: businesses by state; pending until approved, verified seal, featured until a date.",
+    "pk_vendor_reviews": "Members' star ratings and reviews of wedding businesses (one per member per business).",
     "pk_events": "Family meetups by state, planned by matchmakers.",
     "pk_event_rsvps": "Which family is coming to which meetup, and how many people.",
     "pk_visit_slots": "Home-visit calendar: times each matchmaker opens, and which family booked each one.",
     "pk_stories": "Success stories: written by one partner, agreed by the other, published by a matchmaker.",
+    "pk_videos": "Video profile: one short video per member, checked by a matchmaker before it shows.",
+    "pk_selfies": "Selfie photo check: a live selfie waiting for the matchmaker; deleted right after the check.",
+    "pk_notifications": "The bell: new interests, acceptances, messages and today's matches for each member.",
+    "pk_daily_picks": "Today's 5: the matches picked for each member each day (no repeats within 14 days).",
     "pk_site_switch": "The one ON/OFF row: live = FALSE shows Coming Soon, TRUE opens the site.",
 }
 TYPES = {"{ID}": "BIGINT AUTO_INCREMENT", "{REF}": "BIGINT", "{BLOB}": "MEDIUMBLOB"}

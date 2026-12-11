@@ -1,24 +1,37 @@
-{# D53: wedding services in the US (priests, caterers, halls ...). Members look; matchmakers and the Super Admin add. #}
+{# D53/D58: wedding services marketplace. Featured first, then verified (gold seal), then best rated.
+   Members review; matchmakers add; businesses can ask to join (public page). #}
 {% extends "base.html" %}{% block title %}Wedding services{% endblock %}
 {% block content %}
 <h1>Wedding services</h1>
-<p class="muted">After the families say yes: priests, caterers, halls and more, gathered by our {{ PEDDALU }} across the US.</p>
+<p class="muted">After the families say yes: priests, caterers, halls and more across the US. <b>✓ Verified</b> means a PKBS
+  matchmaker visited the business. <a href="{{ url_for('family.vendor_join') }}">Run a wedding business? List it here.</a></p>
 <form class="card row" method="get" style="gap:12px;align-items:flex-end">
   <label class="small">State<select name="state"><option value="">All states</option>{% for s in C.US_STATES %}<option {{ 'selected' if s == state }}>{{ s }}</option>{% endfor %}</select></label>
   <label class="small">Kind<select name="kind"><option value="">All</option>{% for k in kinds %}<option {{ 'selected' if k == kind }}>{{ k }}</option>{% endfor %}</select></label>
   <button class="btn small">Show</button>
 </form>
 <div class="fam-grid" style="margin-top:14px">
-  {% for v in rows %}<div class="card fam-card">
-    <span class="k">{{ v.kind }}</span><h3>{{ v.name }}</h3>
-    <p class="small muted">{{ v.city or '' }}{{ ', ' if v.city and v.state }}{{ v.state or '' }}</p>
-    {% if v.phone %}<p class="small">📞 {{ v.phone }}</p>{% endif %}
+  {% for v in rows %}<div class="card fam-card vendor {{ 'featured' if v.featured }}" id="v{{ v.id }}">
+    <span class="k">{{ v.kind }}{% if v.featured %} · ★ Featured{% endif %}</span>
+    <h3>{{ v.name }}</h3>
+    {% if v.verified_at %}<span class="vseal">✓ Verified by PKBS</span>{% endif %}
+    <p class="small muted">{{ v.city or '' }}{{ ', ' if v.city and v.state }}{{ v.state or '' }}{{ ' · ' ~ v.price_range if v.price_range }}</p>
+    {% if v.rating %}<p class="stars" title="{{ '%.1f'|format(v.rating) }} out of 5">{% for i in range(1, 6) %}{{ '★' if i <= v.rating|round else '☆' }}{% endfor %} <span class="small muted">({{ v.reviews }})</span></p>{% endif %}
+    {% if v.about %}<p class="small">{{ v.about }}</p>{% elif v.note %}<p class="small">{{ v.note }}</p>{% endif %}
+    {% if v.phone %}<p class="small">📞 {{ v.phone }}{{ ' · ' ~ v.contact_name if v.contact_name }}</p>{% endif %}
     {% if v.website %}<p class="small"><a href="{{ v.website if v.website.startswith('http') else 'https://' ~ v.website }}" target="_blank" rel="noopener nofollow">Website</a></p>{% endif %}
-    {% if v.note %}<p class="small">{{ v.note }}</p>{% endif %}
+    {% for r in reviews.get(v.id, [])[:2] %}<p class="small review">“{{ r.review or ('★' * r.rating) }}” <span class="muted">· {{ r.first_name or 'Member' }}</span></p>{% endfor %}
+    {% if me.role == 1 and not session.get('family') %}
+    <details class="email-box"><summary class="btn tiny line">{{ 'Change my review' if v.id in mine else 'Write a review' }}</summary>
+      <form method="post" action="{{ url_for('family.review_vendor', vid=v.id) }}" class="stack" style="margin-top:6px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="state" value="{{ state }}">
+        <select name="rating" aria-label="Stars">{% for n in [5,4,3,2,1] %}<option value="{{ n }}" {{ 'selected' if mine.get(v.id) and mine[v.id].rating == n }}>{{ '★' * n }}</option>{% endfor %}</select>
+        <textarea name="review" maxlength="1000" style="min-height:60px" placeholder="How was it?">{{ mine[v.id].review if mine.get(v.id) and mine[v.id].review }}</textarea>
+        <button class="btn tiny">Save review</button></form></details>{% endif %}
     {% if me.role >= ROLE_ADMIN %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny line" name="delete" value="{{ v.id }}">Remove</button></form>{% endif %}
   </div>{% else %}<p class="muted">Nothing listed here yet.</p>{% endfor %}
 </div>
 {% if me.role >= ROLE_ADMIN %}
+<p style="margin-top:16px"><a class="btn small gold" href="{{ url_for('family.check_vendors') }}">Businesses waiting for approval</a></p>
 <form class="card stack" method="post" style="margin-top:16px;max-width:620px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <h2>Add a service</h2>
   <label>Kind<select name="kind">{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
@@ -27,7 +40,8 @@
   <label>State<select name="state"><option value="">Choose</option>{% for s in C.US_STATES %}<option>{{ s }}</option>{% endfor %}</select></label>
   <label>Phone<input type="text" name="phone" maxlength="30"></label>
   <label>Website<input type="text" name="website" maxlength="200"></label>
-  <label>Note<input type="text" name="note" maxlength="300" placeholder="e.g. Telugu weddings, vegetarian menus"></label>
+  <label>Price range<select name="price_range"><option value="">Choose</option>{% for p in prices %}<option>{{ p }}</option>{% endfor %}</select></label>
+  <label>About<input type="text" name="about" maxlength="1000" placeholder="e.g. Telugu weddings, vegetarian menus"></label>
   <button class="btn small">Add</button>
 </form>
 {% endif %}

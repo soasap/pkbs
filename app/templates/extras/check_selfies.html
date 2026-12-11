@@ -1,0 +1,20 @@
+{# D60: compare the live selfie with the main photo. Either answer deletes the selfie. #}
+{% extends "base.html" %}{% block title %}Selfies to check{% endblock %}
+{% block content %}
+<h1>Selfies to check</h1>{% include "admin/_nav.html" %}
+<p class="muted">Is the selfie the same person as the profile photo? "Same person" gives the Photo verified tick. The selfie is deleted either way.</p>
+{% if not rows %}<div class="card muted">All checked.</div>{% endif %}
+{% for r in rows %}
+  <div class="card selfie-row">
+    <figure><img src="{{ url_for('extras.selfie_image', uid=r.user_id) }}" alt="Selfie"><figcaption>Selfie (today)</figcaption></figure>
+    <figure>{% if r.photo %}<img src="{{ url_for('profile.photo', photo_id=r.photo) }}" alt="Profile photo">{% else %}<div class="nophoto">No photo</div>{% endif %}<figcaption>Profile photo</figcaption></figure>
+    <div>
+      <p><a href="{{ url_for('profile.view', uid=r.user_id) }}"><b>{{ r.first_name }}</b></a> ({{ r.gender }})</p>
+      <div class="row">
+        <form method="post" action="{{ url_for('extras.decide_selfie', uid=r.user_id, decision='match') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small">Same person ✔</button></form>
+        <form method="post" action="{{ url_for('extras.decide_selfie', uid=r.user_id, decision='nomatch') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">Not the same</button></form>
+      </div>
+    </div>
+  </div>
+{% endfor %}
+{% endblock %}

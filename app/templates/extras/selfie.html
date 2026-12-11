@@ -1,0 +1,59 @@
+{# D60: selfie check. A live picture from the camera; the matchmaker compares it with the photos, then it is deleted. #}
+{% extends "base.html" %}{% block title %}Photo verification{% endblock %}
+{% block content %}
+<h1>Verify my photos</h1>
+{% if p and p.photo_verified_at %}
+  <div class="card ok-card"><b>✔ Your photos are verified.</b> A "Photo verified" tick shows on your profile.
+    You can send a new selfie if you change your photos.</div>
+{% elif waiting %}
+  <div class="card"><b>Thank you.</b> Your selfie is with your {{ PEDDA }}. They will compare it with your photos soon.</div>
+{% endif %}
+<div class="grid two">
+  <div class="card">
+    <h2>Take a selfie now</h2>
+    <p class="small muted">Look at the camera with a small smile. Only your matchmaker sees it, and it is deleted right after the check.</p>
+    <video id="cam" class="vid" autoplay playsinline muted hidden></video>
+    <canvas id="snap" class="vid" hidden></canvas>
+    <form method="post" id="shotform"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="shot" id="shot">
+      <div class="row">
+        <button type="button" class="btn" id="start">Open camera</button>
+        <button type="button" class="btn gold" id="take" hidden>Take picture</button>
+        <button type="submit" class="btn" id="send" hidden>Send for checking</button>
+        <button type="button" class="btn line" id="again" hidden>Take again</button>
+      </div>
+    </form>
+    <p class="small muted" id="camerr" hidden>The camera did not open. Please use the button on the right instead.</p>
+  </div>
+  <div class="card">
+    <h2>Or use the phone camera</h2>
+    <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Selfie <input type="file" name="selfie" accept="image/*" capture="user" required></label>
+      <button class="btn">Send for checking</button>
+    </form>
+    <h3>Why?</h3>
+    <p class="small">The tick tells families the photos are really you and recent. Together with the home visit, this is how PKBS keeps fake profiles out.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var cam = document.getElementById("cam"), snap = document.getElementById("snap"), shot = document.getElementById("shot");
+  var b = function (id) { return document.getElementById(id); };
+  b("start").onclick = function () {
+    if (!navigator.mediaDevices) { b("camerr").hidden = false; return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false }).then(function (s) {
+      cam.srcObject = s; cam.hidden = false; b("start").hidden = true; b("take").hidden = false;
+    }).catch(function () { b("camerr").hidden = false; });
+  };
+  b("take").onclick = function () {
+    snap.width = cam.videoWidth; snap.height = cam.videoHeight;
+    snap.getContext("2d").drawImage(cam, 0, 0);
+    shot.value = snap.toDataURL("image/jpeg", 0.85);
+    cam.hidden = true; snap.hidden = false; b("take").hidden = true; b("send").hidden = false; b("again").hidden = false;
+  };
+  b("again").onclick = function () {
+    shot.value = ""; snap.hidden = true; cam.hidden = false; b("take").hidden = false; b("send").hidden = true; b("again").hidden = true;
+  };
+})();
+</script>
+{% endblock %}

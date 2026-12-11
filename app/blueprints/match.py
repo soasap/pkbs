@@ -4,7 +4,7 @@ from datetime import timedelta
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 
 from app import db
-from app.services import choices, mailer, members, security
+from app.services import choices, mailer, members, notify, security
 from app.services.security import current_user, is_premium, login_required
 
 bp = Blueprint("match", __name__)
@@ -84,6 +84,7 @@ def send_interest(uid):
                (me["id"], uid, note or None, db.now()))
     mailer.send(target["email"], "Someone is interested in your profile", "interest",
                 link=url_for("match.interests", _external=True))
+    notify.add(uid, f"{members.display_name(members.profile(me['id']))} sent you an interest.", url_for("match.interests"))
     flash("Interest sent. We'll let you know when they answer.")
     return redirect(url_for("profile.view", uid=uid))
 
@@ -130,6 +131,8 @@ def answer_interest(iid, answer):
         sender = members.profile(i["from_id"])
         mailer.send(sender["email"], "Good news: your interest was accepted", "accepted",
                     link=url_for("profile.view", uid=me["id"], _external=True))
+        notify.add(i["from_id"], f"{members.display_name(members.profile(me['id']))} accepted your interest.",
+                   url_for("profile.view", uid=me["id"]))
         flash("Accepted! You are now connected. Contact details and chat open when one of you has Premium.")
     else:
         flash("Declined. They will not be told the reason.")
@@ -225,6 +228,10 @@ def thread(uid):
         elif body:
             db.execute("INSERT INTO pk_messages (from_id, to_id, body, created_at) VALUES (?, ?, ?, ?)",
                        (me["id"], uid, body, db.now()))
+            if not db.scalar("SELECT COUNT(*) AS n FROM pk_notifications WHERE user_id = ? AND read_at IS NULL "
+                             "AND link = ?", (uid, url_for("match.thread", uid=me["id"]))):   # one bell per chat
+                notify.add(uid, f"New message from {members.display_name(members.profile(me['id']))}.",
+                           url_for("match.thread", uid=me["id"]))
         return redirect(url_for("match.thread", uid=uid))
     db.execute("UPDATE pk_messages SET read_at = ? WHERE from_id = ? AND to_id = ? AND read_at IS NULL",
                (db.now(), uid, me["id"]))

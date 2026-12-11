@@ -73,6 +73,29 @@ requirements. Update both when a strength is added.)
 3. **Pellichupulu arranged by us:** the matchmaker fixes the first meeting (day, time, place) and emails both families.
 4. **References:** two elders who know the family; the matchmaker calls them and confirms. Others see "references confirmed".
 5. **Gentle photo privacy:** photos stay softly blurred until an interest is accepted, a comfort for girls' families.
-6. **After the wedding:** a directory of priests, caterers, halls and more across the US.
+6. **After the wedding:** a marketplace of priests, caterers, halls, decorators and more across the US; businesses our
+   matchmakers visited carry a gold **✓ Verified by PKBS** seal, and families leave star reviews.
 7. **Success stories, with both partners' permission:** first names only, checked by a matchmaker before they go up.
 8. **Meetups by state:** family gatherings at festival times, planned by our matchmakers; families say how many are coming.
+
+## 11. The best of the world's sites, done our way (built)
+The five features the top matrimonial sites in the world are known for, now in PKBS, each with a family touch:
+1. **Video profile:** a 30-second hello in your own words. A matchmaker checks it before anyone sees it, and it
+   follows the same privacy choice as the photos.
+2. **Selfie photo check:** a live selfie from the phone camera; the matchmaker compares it with the photos and gives a
+   green **✔ Photo verified** tick. The selfie is deleted right after the check. With the home visit, this keeps
+   fake profiles out twice over.
+3. **Kundli match (36 gunas):** from the two stars and rasis, all 8 kootas (Varna, Vashya, Tara, Yoni, Graha Maitri,
+   Gana, Bhakoot, Nadi) on the profile, with plain words for each. Shown as a guide: we still ask families to see
+   their own priest.
+4. **PKBS on the phone + the bell:** install PKBS on the home screen like an app (iPhone and Android, no app store);
+   a 🔔 bell on every page for new interests, acceptances, messages and today's matches, plus emails.
+5. **Today's 5:** five fresh, hand-picked matches every morning on My page and by email, best match first, nobody
+   repeated within two weeks. Members can stop the email any time.
+
+## 12. Everything in one place for the Super Admin
+- One grouped menu reaches every feature: People, Checks (profiles, photos, videos, selfies, reports, stories,
+  businesses), Family (visit calendar, meetups, wedding services, success stories), Talk (calls, bell, login map),
+  Super Admin (to validate, left members, audit log) and the member side (today's 5, video, selfie, phone app, plans,
+  terms, privacy). Later we decide which of these each matchmaker gets.
+

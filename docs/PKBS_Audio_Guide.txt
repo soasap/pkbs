@@ -1,0 +1,85 @@
+Welcome to P K B S. Pellichupulu, Kutumbalu, Bandhutvalu, Sambaralu. A safe matrimonial site for Indian families in the United States.
+
+This guide has three trainings. Part one, for a new customer: how a family uses the site from the first day to the wedding. Part two, for a new trainee matchmaker, our Pelli Pedda: how to do the job, day by day. Part three, for the Super Admin: how to run and look after the whole site. At the end, questions you can ask, and how to ask them.
+
+First, what makes P K B S different. Big sites check people online. P K B S meets them. Before Premium opens, a matchmaker visits every family at home, meets the person and the parents, sees the I D, checks the job, education and community, and takes the photos right there. The I D is seen, never stored. The visit is included in Premium, and payment is taken only after the visit.
+
+Part one. Training for a new customer.
+
+Step one. Open the home page. Read How it works, Success stories and Safety tips. Nobody sees any profile before logging in.
+
+Step two. Press Join free. Join for yourself, or for a son, a daughter, a brother or a sister. Open the email we send and press the confirm link.
+
+Step three. Fill in the profile in eight short steps: about the person, where they live, education and career, family, lifestyle, horoscope, in your own words, and partner wishes. A green tick shows when a step is done. Add up to six photos and choose who can see them.
+
+Step four. Add a thirty second video in your own words, if you like. Then take a live selfie, so your matchmaker can give your photos the green Photo verified tick. The selfie is deleted right after the check.
+
+Step five. Press Send my profile for checking. Your matchmaker, chosen by your city or state, approves it, or tells you what to fix.
+
+Step six. Every morning, Today's five shows five new matches on My page, and by email. Each one fits your wishes, and you fit theirs. Each shows a percent match and the reasons. When both have a star and rasi, the profile shows a kundli match out of thirty six gunas. Use it as a guide, and still ask your own priest.
+
+Step seven. Send an interest with a short note. Free members can send five a day. The bell at the top of every page tells you about new interests, acceptances and messages. When both accept, you are connected.
+
+Step eight. To chat and see full contact details, one of you needs Premium. Choose a plan, then book a home visit time from your matchmaker's calendar. After the visit, Premium starts and the gold Visited at home seal shows on your profile.
+
+Step nine. Your matchmaker arranges pellichupulu, the first meeting of the two families, and emails both of you the day, the time and the place.
+
+Step ten. After the wedding, share your success story. Your partner must agree, and a matchmaker checks it first. Use Wedding services to find priests, caterers, halls and decorators in your state, and come to Meetups at festival times.
+
+A few more things. Parents can get their own login from Settings, to look and shortlist only. In Settings you can also change your password, hide your profile, stop the daily email, or delete your account. To put P K B S on your phone like an app, press Get the app at the bottom of any page. If anyone asks for money or behaves badly, press Report or Block on their profile.
+
+Part two. Training for a new trainee matchmaker.
+
+Day one. The Super Admin makes your account a matchmaker. Log in. You land on My work. It shows your customers by stage, with a donut chart and monthly bars. Click any number to see those people. The menu is in groups: People, Checks, Family and Talk.
+
+Every morning, start with Checks. Profiles: read each new profile and approve it, or reject it with a kind reason, so the family knows what to fix. Photos: approve clear, recent photos; remove anything with contact details or other people. Videos: approve only if the face is clear and there are no phone numbers. Selfies: compare the selfie with the profile photo. Press Same person to give the Photo verified tick, or Not the same. The selfie is deleted either way. Reports: read each one, then dismiss it or deactivate the member.
+
+Next, Customers. Search by name, age, state, community, account status or stage. Tick boxes to email many families at once, or to deactivate and reactivate. Open a profile to work with one family.
+
+On a customer's profile you can do everything. Call them by voice or video, inside P K B S, without sharing phone numbers. They see a Join call bar. Send an email, which goes from contact at p k b s dot com. Write the private customer log after every visit, call or concern. The customer never sees the log. If something needs a second look, choose Ask Super Admin to validate.
+
+Home visits. Open Visit calendar and add the times you are free, with thirty minutes for travel. Families book a time from My page, and you both get an email. At the visit, meet the person and the parents, see the I D but never keep a copy, check job, education, community and address, and take the photos. Then press Mark home visit done on the profile and write what you checked.
+
+References. Call the two elders the family added, and mark them Confirmed or Not reached.
+
+Pellichupulu. When two families are connected, choose the other family, the date, time and place, and press Arrange. Both families are emailed. Afterwards mark it done or cancelled.
+
+Family work. Approve success stories. Approve wedding businesses that ask to join, and after you visit them, mark them Verified by P K B S. Plan meetups in your state at festival times.
+
+How you are paid. Each month you get a commission on the Premium paid by the families you look after. When a marriage happens through your work, you get a success bonus. The exact percentages will be fixed by the Super Admin.
+
+Golden rules. Be kind. Never share a member's phone, email or address. Never store I D documents. Write everything in the log. When in doubt, ask the Super Admin.
+
+Part three. Training for the Super Admin.
+
+You see everything. Your menu has two more groups: Super Admin, and Member side.
+
+Daily. Open Overview for the whole site, and My work to see every matchmaker together, with a leaders table. Answer the To validate queue: check what the matchmaker asked, write what you found, and mark it checked. Watch Reports and the Login map for anything unusual.
+
+Matchmakers. In Matchmakers, make a member a matchmaker, or take the role away. When you remove one, move their families to another matchmaker. Allow the login map to the matchmakers who need it. Each new matchmaker gets the training in part two.
+
+Weekly. Read the Audit log. Every admin action is there: approvals, calls, emails, deactivations. Look at Left members, to see why people left. Use the Member side links to open Today's five, the video and selfie pages, the phone app page, Plans, Terms and Privacy, and check that everything works.
+
+Money. Premium is three, six or twelve months, taken after the home visit. Matchmakers get a monthly commission on their families' Premium, and a bonus when a marriage happens. Wedding businesses pay a monthly listing fee, and a featured fee to be shown first. A commission on bookings comes later, once bookings and payments go through P K B S. Feature a business for one to twelve months from Businesses.
+
+Running the site. The site switch turns the whole site on or off. Off shows a Coming Soon page. Every morning a scheduled job sends Today's five. Keys and passwords live only in the secret settings, never in the code, never in chat. Before launch, a lawyer reviews the Terms and Privacy.
+
+Part four. Questions you can ask, and how to ask them.
+
+Ask Kasi, in Telugu or English, by voice or by typing. Name the page or the role, and say what you want to happen. For example:
+How does a family book a home visit?
+Who can see my photos and my video?
+What happens when someone reports a profile?
+How is the match percentage worked out?
+How is the kundli score worked out, and what is Nadi?
+What can a parents' login do?
+How do refunds work?
+How do I make a new matchmaker, and move families to another one?
+How are matchmakers paid?
+Where is the data kept, and what is never stored?
+How do I load or remove the test data on the laptop?
+What is left before we go live?
+
+The written answers are in the requirements P D F, in the docs folder. Section one point one is our strengths. Section two is every decision. Appendix A is every table in the database. Appendix B is every workflow as a picture.
+
+Thank you for listening. Manasulu kalise vela. When hearts meet.

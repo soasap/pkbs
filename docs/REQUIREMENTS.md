@@ -101,9 +101,31 @@ requirements. Update both when a strength is added.)
 3. **Pellichupulu arranged by us:** the matchmaker fixes the first meeting (day, time, place) and emails both families.
 4. **References:** two elders who know the family; the matchmaker calls them and confirms. Others see "references confirmed".
 5. **Gentle photo privacy:** photos stay softly blurred until an interest is accepted, a comfort for girls' families.
-6. **After the wedding:** a directory of priests, caterers, halls and more across the US.
+6. **After the wedding:** a marketplace of priests, caterers, halls, decorators and more across the US; businesses our
+   matchmakers visited carry a gold **✓ Verified by PKBS** seal, and families leave star reviews.
 7. **Success stories, with both partners' permission:** first names only, checked by a matchmaker before they go up.
 8. **Meetups by state:** family gatherings at festival times, planned by our matchmakers; families say how many are coming.
+
+#### 11. The best of the world's sites, done our way (built)
+The five features the top matrimonial sites in the world are known for, now in PKBS, each with a family touch:
+1. **Video profile:** a 30-second hello in your own words. A matchmaker checks it before anyone sees it, and it
+   follows the same privacy choice as the photos.
+2. **Selfie photo check:** a live selfie from the phone camera; the matchmaker compares it with the photos and gives a
+   green **✔ Photo verified** tick. The selfie is deleted right after the check. With the home visit, this keeps
+   fake profiles out twice over.
+3. **Kundli match (36 gunas):** from the two stars and rasis, all 8 kootas (Varna, Vashya, Tara, Yoni, Graha Maitri,
+   Gana, Bhakoot, Nadi) on the profile, with plain words for each. Shown as a guide: we still ask families to see
+   their own priest.
+4. **PKBS on the phone + the bell:** install PKBS on the home screen like an app (iPhone and Android, no app store);
+   a 🔔 bell on every page for new interests, acceptances, messages and today's matches, plus emails.
+5. **Today's 5:** five fresh, hand-picked matches every morning on My page and by email, best match first, nobody
+   repeated within two weeks. Members can stop the email any time.
+
+#### 12. Everything in one place for the Super Admin
+- One grouped menu reaches every feature: People, Checks (profiles, photos, videos, selfies, reports, stories,
+  businesses), Family (visit calendar, meetups, wedding services, success stories), Talk (calls, bell, login map),
+  Super Admin (to validate, left members, audit log) and the member side (today's 5, video, selfie, phone app, plans,
+  terms, privacy). Later we decide which of these each matchmaker gets.
 
 ## 2. Decisions so far
 
@@ -158,11 +180,20 @@ requirements. Update both when a strength is added.)
 | D50 | Pellichupulu: on a profile the matchmaker picks a connected family, date, time and place; both families get an email, it goes into both logs, and it shows on both My pages; mark done or cancelled | Done |
 | D51 | References: the member adds up to two elders (name, relation, phone, city); the matchmaker calls and marks Confirmed or Not reached (written in the log). Phones are seen only by matchmakers | Done |
 | D52 | Photos set to "only people I accept" now show softly blurred (instead of nothing) until the interest is accepted | Done |
-| D53 | Wedding services page: priests, caterers, halls, decorators, photographers, mehendi, music; by state and kind. Matchmakers add, members look (footer link) | Done |
+| D53 | Wedding services directory (grew into the marketplace, D58) | Done |
 | D54 | Meetups page: matchmakers plan family meetups by state (festival times); members see their state first and say how many are coming | Done |
 | D55 | **Home-visit calendar:** each matchmaker opens visit times on a month calendar (day, first time, how many, 1 to 2 hours; 30 minutes kept for travel). Their families see the open times on My page ("Book your home visit") and book one; both get an email and it is in the log. Booked times show the family's name; the matchmaker marks done (then writes the visit) or cancels (the family is emailed). The Super Admin can open any matchmaker's calendar | Done |
 | D56 | **Smart match score (AI matching, step 1):** every suggested match gets a 0 to 100 score with the reasons ("Both speak Telugu", "Both in Texas", "Visited at home"...), from age, language, community, place, education, diet, family values, habits, hobbies, trust (home visit, verified) and recent activity, plus what the member's own interests and shortlist have in common. Matches are shown best first; the score shows on cards and profiles. Step 2 (learn from accepted interests site-wide) and step 3 (compare "About me" texts with AI) come when there are thousands of members | Step 1 done |
 | D57 | **Terms and refund policy** (written after reading Shaadi.com's and the Matrimony.com group's terms, kept simpler and fairer): 18+ and free to marry; one profile; family-made profiles need the person's agreement; honest profiles, no AI photos; home visit and verification explained (ID seen, never stored; seal is not a guarantee); Premium 3/6/12 months, charged only after the home visit, auto-renews until cancelled with a reminder email; **refunds:** not charged before Premium starts, full refund within 7 days if no contacts opened, no refund after that but renewal can be stopped any time, renewal stopped when you marry, unused full months refunded if PKBS closes, no refund if deactivated for breaking the terms; conduct rules; liability limited to 12 months' payments; disputes first by email for 30 days. Privacy page updated (home visits, notes, references, calls, login places, parents' login, history kept after leaving). **Both are drafts for a US lawyer to review** (governing state, arbitration, auto-renew laws) | Draft done; lawyer review before launch |
+| D58 | **Wedding services marketplace:** businesses (priests, caterers, halls, decorators, photographers, mehendi, music) ask to join on a public page ("For wedding businesses" in the footer); a matchmaker approves them, and after visiting marks them **✓ Verified by PKBS**; the Super Admin can **feature** a business for 1 to 12 months (shown first); members give 1 to 5 stars and a review; matchmakers can email a family the best services in their state from the profile. Order: featured, verified, best rated. Fees for listing or featuring to be decided (O13) | Done |
+| D59 | **Video profile:** one video per member, up to 30 seconds (MP4, MOV or WebM, under 7 MB; the length is checked when ffprobe is on the server). It waits for a matchmaker (Checks → Videos), then plays on the profile for people who may see the photos. Table `pk_videos` | Done |
+| D60 | **Selfie photo check:** the member takes a live selfie (phone or computer camera, or the phone's own camera); the matchmaker compares it with the main photo (Checks → Selfies) and marks Same person (green ✔ Photo verified on profile and cards) or Not the same. The selfie is deleted either way (like ID documents, D43). The camera is allowed on this page only. Table `pk_selfies`, profile columns `photo_verified_at`, `photo_verified_by`. Automatic face matching with AI can come later | Done |
+| D61 | **Kundli match (Ashta Koota, 36 gunas)** from star and rasi, shown on the profile when both have them: 8 kootas with points and plain words, verdict (28+ very good, 24+ good, 18+ acceptable). Marked as a guide; a priest checks birth time, Manglik dosha and remedies | Done |
+| D62 | **App on the phone + notification bell:** PKBS installs to the home screen (PWA: manifest, icons, a service worker that keeps only the look, never private pages; "Get the app" page with iPhone and Android steps). A 🔔 bell in the header with the unread count: new interest, interest accepted, new message (one per chat until read), video approved or not, photos verified, today's matches. Table `pk_notifications`. Real phone push messages (when the site is closed) come later with web-push keys | Done (push later) |
+| D63 | **Today's 5:** up to five new mutual matches each day, best score first, nobody repeated within 14 days, same list all day (table `pk_daily_picks`); shown on My page and the Today page. `scripts/send_daily_matches.py` runs each morning (Render Cron Job): makes the picks, rings the bell, emails them. Members can stop the email (`pk_users.daily_email`) | Done; cron job at go-live |
+| D64 | **Super Admin menu has every feature**, in groups (People, Checks, Family, Talk, Super Admin, Member side). Matchmakers see People, Checks, Family and Talk; which extra ones each matchmaker gets is decided later | Done |
+| D65 | **How matchmakers are paid:** a monthly commission on the Premium paid by the families each matchmaker looks after, plus a success bonus (a percentage) when a marriage happens through their work. Exact percentages to be set (proposal: about 20% of Premium; bonus amount open). Contractor and tax rules with the lawyer | Decided; numbers open (O12) |
+| D66 | **Wedding-business fees:** start with a monthly listing fee and a featured fee (to be shown first). Commission on bookings comes later, once bookings and payments go through PKBS (when families pay the business directly, a commission cannot be checked). Keep fees low at the start so businesses join | Decided; amounts open (O13) |
 | D38 | **Private customer log:** on every customer's profile, matchmakers write as many entries as they like (home visit, call, note, concern). Every matchmaker and the Super Admin read the whole history; the customer never sees it. Entries cannot be edited | Done |
 | D39 | **Ask Super Admin to validate:** a matchmaker can post a log entry that goes to the Super Admin's "To validate" queue; the Super Admin checks, writes what they found and marks it checked | Done |
 | D19 | Personal pictures saved as files (one folder per member), only the path kept in the database | Decided; live storage choice open (O10) |
@@ -334,6 +365,10 @@ values: an unknown status, an interest to yourself, a second switch row, a heigh
 | `pk_audit` | every admin action | kept; the user link is cleared if an account is deleted |
 | `pk_login_events` | where each join / login came from (city, state, country, map point; address kept only as a hash) | user, deleted with the user |
 | `pk_departed` | private history of members who left (no name, photos or messages; email only as a hash) | former matchmaker, cleared if deleted |
+| `pk_videos` | one short video per member, waiting or approved | user, deleted with the user |
+| `pk_selfies` | a live selfie waiting for the photo check (deleted after) | user, deleted with the user |
+| `pk_notifications` | the bell: what is new for each member | user, deleted with the user |
+| `pk_daily_picks` | today's 5 for each member (composite key: member, day, person) | both users |
 | `pk_site_switch` | the one ON/OFF row | none |
 
 The full design (every column, its type and size, primary and composite keys, links and indexes) is in
@@ -549,8 +584,9 @@ showing their own phone number**. Prices checked on 10 December 2026.
 4. Point the PKBS domain at Render; certificate issued.
 5. Join on the live site, run `scripts/create_super_admin.py <email> --live`.
 6. Add Resend and Stripe keys on Render.
-7. Live site shows Coming Soon; admins test it signed in.
-8. Launch day: `UPDATE pk_site_switch SET live = TRUE;`
+7. Add a Render **Cron Job** for Today's 5: `python scripts/send_daily_matches.py` every day at 7 AM Eastern (D63).
+8. Live site shows Coming Soon; admins test it signed in.
+9. Launch day: `UPDATE pk_site_switch SET live = TRUE;`
 
 ## 12. Open items
 
@@ -565,6 +601,8 @@ showing their own phone number**. Prices checked on 10 December 2026.
 | O7 | Cream background: keep or change | Suresh |
 | O8 | Other countries after the US | Later |
 | O9 | "My PKBS pictures" (7.2): go ahead? free set or Premium perk? | Suresh |
+| O12 | Matchmaker pay amounts: the commission % on Premium and the marriage bonus (way decided in D65); contractor and tax rules with the lawyer | Suresh |
+| O13 | Wedding-business fee amounts: monthly listing and featured fees (way decided in D66); booking commission later | Suresh |
 | O11 | Lawyer to review Terms and Privacy (governing state, arbitration, auto-renew rules) before launch | Suresh |
 | O10 | Where member picture files live on the live site: Render disk or cloud storage | Suresh + Kasi |
 
@@ -572,7 +610,8 @@ showing their own phone number**. Prices checked on 10 December 2026.
 
 | Version | Date | What changed |
 |---|---|---|
-| 2.3 | 10 Dec 2026 | Terms, refund policy and privacy page drafted (D57). Smart match score (D56). Home-visit calendar (D55) and success stories (D22) built. Seven new family features built (D48 to D54): home-visit seal, parents' login, pellichupulu, references, blurred photos, wedding services, meetups; 5 new tables. Send email from profile and to ticked people (D46); contact@pkbs.com live on Zoho (D47); seven planned ideas (D48 to D54, strengths section 9). My work pages with charts (D44); strengths document (D45). Account status Active / Deactivated / Hidden / Removed (D42); ID documents seen, not stored (D43); hidden profiles always visible to matchmakers; footer and My page menu restyled. Profile fields from Shaadi.com and BharatMatrimony added, two-column form (D40). Zoho email planned (D41). Private customer log for matchmakers (D38, table pk_member_log) and "Ask Super Admin to validate" queue (D39). Home visit gates Premium, always in person, visit log, included in Premium (D36, 4.12); Admin = Pelli Pedda = Matchmaker (D37). Matchmaker voice/video calls with Jitsi (9.1, table pk_calls). Home visit by a matchmaker before sign-in is what makes PKBS different (D36, 4.12, shown on How it works). Plans follow the big sites' format (D35, 4.6 with their prices and our proposal). Test-data scripts: `load_test_data.py` adds, `remove_test_data.py` removes. New diagrams: behind the scenes (B1) and every member path (B2). Appendix A: full database design (tables, columns, sizes, keys, links) made from the code; Appendix B: all workflows at the bottom; life-cycle and matchmaker diagrams updated |
+| 2.4 | 11 Dec 2026 | Five world-class features built: video profile (D59), selfie photo check with ✔ Photo verified (D60), kundli 36-guna match (D61), phone app + notification bell (D62), Today's 5 daily matches with morning email (D63). Super Admin menu in groups reaching every feature (D64). Matchmaker pay: monthly commission + marriage bonus (D65); business fees: monthly listing + featured, booking commission later (D66). 4 new tables. Strengths sections 11 and 12. Audio training guide (new customer, trainee matchmaker, Super Admin, questions to ask) (`docs/PKBS_Audio_Guide.txt`; `scripts/make_audio_guide.ps1` makes `docs/PKBS_Audio_Guide.wav` with the Windows voice, kept out of git) |
+| 2.3 | 10 Dec 2026 | Wedding services marketplace (D58). Terms, refund policy and privacy page drafted (D57). Smart match score (D56). Home-visit calendar (D55) and success stories (D22) built. Seven new family features built (D48 to D54): home-visit seal, parents' login, pellichupulu, references, blurred photos, wedding services, meetups; 5 new tables. Send email from profile and to ticked people (D46); contact@pkbs.com live on Zoho (D47); seven planned ideas (D48 to D54, strengths section 9). My work pages with charts (D44); strengths document (D45). Account status Active / Deactivated / Hidden / Removed (D42); ID documents seen, not stored (D43); hidden profiles always visible to matchmakers; footer and My page menu restyled. Profile fields from Shaadi.com and BharatMatrimony added, two-column form (D40). Zoho email planned (D41). Private customer log for matchmakers (D38, table pk_member_log) and "Ask Super Admin to validate" queue (D39). Home visit gates Premium, always in person, visit log, included in Premium (D36, 4.12); Admin = Pelli Pedda = Matchmaker (D37). Matchmaker voice/video calls with Jitsi (9.1, table pk_calls). Home visit by a matchmaker before sign-in is what makes PKBS different (D36, 4.12, shown on How it works). Plans follow the big sites' format (D35, 4.6 with their prices and our proposal). Test-data scripts: `load_test_data.py` adds, `remove_test_data.py` removes. New diagrams: behind the scenes (B1) and every member path (B2). Appendix A: full database design (tables, columns, sizes, keys, links) made from the code; Appendix B: all workflows at the bottom; life-cycle and matchmaker diagrams updated |
 | 2.2 | 10 Dec 2026 | Returning members recognised; matchmaker pins on the login map |
 | 2.1 | 10 Dec 2026 | Private history of members who leave, reason for leaving, richer look |
 | 2.0 | 10 Dec 2026 | Matchmakers (Pelli Peddalu), customer and matchmaker management, login map, highlighted tabs |

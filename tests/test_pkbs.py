@@ -842,3 +842,133 @@ def test_smart_match_score_orders_best_first(client):
     assert "% match" in page
     assert "% match" in client.get(f"/profile/{good}").get_data(as_text=True)
     assert 0 <= scoring.score(members.profile(me), members.profile(good))[0] <= 100
+
+
+def test_wedding_business_joins_is_approved_verified_reviewed(client):
+    """D58: a business asks to join; it shows only after a matchmaker approves; verify gives the seal;
+    members review; the Super Admin features; matchmakers email the list to a family."""
+    post(client, "/family/vendors/join", {"kind": "Caterer", "name": "Annapurna Caterers", "email": "food@example.com",
+                                          "phone": "9195550100", "state": "North Carolina", "city": "Cary"})
+    vid = db.scalar("SELECT id FROM pk_vendors WHERE name = 'Annapurna Caterers'")
+    assert db.scalar("SELECT status FROM pk_vendors WHERE id = ?", (vid,)) == "pending"
+    post(client, "/family/vendors/join", {"kind": "Hall", "name": "Bot Hall", "email": "b@example.com", "phone": "1",
+                                          "state": "Texas", "website_url": "http://spam"})          # trap field
+    assert not db.scalar("SELECT COUNT(*) AS n FROM pk_vendors WHERE name = 'Bot Hall'")
+    w = make_live_member(client, "w@example.com", "Woman", "Wren", state="North Carolina")
+    login(client, "w@example.com")
+    assert "Annapurna" not in client.get("/family/services").get_data(as_text=True)              # not approved yet
+    logout(client)
+    join(client, "boss@example.com"); logout(client); make_role("boss@example.com", db.ROLE_SUPER)
+    login(client, "boss@example.com")
+    for action in ("approve", "verify"):
+        post(client, "/family/vendors/check", {"vendor": str(vid), "action": action})
+    post(client, "/family/vendors/check", {"vendor": str(vid), "action": "feature", "months": "3"})
+    mailer.SENT.clear()
+    post(client, f"/family/vendors/suggest/{w}")
+    assert mailer.SENT and "Annapurna Caterers" in mailer.SENT[-1]["html"]
+    logout(client)
+    login(client, "w@example.com")
+    post(client, f"/family/services/{vid}/review", {"rating": "5", "review": "Delicious pulihora!"})
+    page = client.get("/family/services?state=North+Carolina").get_data(as_text=True)
+    assert "Annapurna Caterers" in page and "Verified by PKBS" in page and "Featured" in page and "Delicious pulihora" in page
+
+
+# ---------- D59 to D64: the five world-class features ----------
+def _mm(client, email="mm@example.com", role=db.ROLE_ADMIN):
+    join(client, email); logout(client); make_role(email, role)
+    login(client, email)
+
+
+def test_video_profile_checked_then_shown(client):
+    """D59: a member adds a short video; only after the matchmaker approves can others play it."""
+    from io import BytesIO
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    make_live_member(client, "m@example.com", "Man", "Kiran")
+    login(client, "w@example.com")
+    post(client, "/my-video", {"video": (BytesIO(b"not a video"), "x.mp4")}, content_type="multipart/form-data")
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_videos") == 0                      # not a real video file
+    fake_mp4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 2000
+    post(client, "/my-video", {"video": (BytesIO(fake_mp4), "me.mp4")}, content_type="multipart/form-data")
+    assert db.scalar("SELECT status FROM pk_videos WHERE user_id = ?", (w,)) == "pending"
+    logout(client)
+    login(client, "m@example.com")
+    assert client.get(f"/video/{w}").status_code == 404                               # not checked yet
+    logout(client)
+    _mm(client)
+    assert "Kiran" not in client.get("/admin/videos").get_data(as_text=True)
+    post(client, f"/admin/videos/{w}/approve")
+    logout(client)
+    login(client, "m@example.com")
+    r = client.get(f"/video/{w}")
+    assert r.status_code == 200 and r.mimetype == "video/mp4"
+    assert f"/video/{w}" in client.get(f"/profile/{w}").get_data(as_text=True)
+
+
+def test_selfie_verification_gives_tick_and_is_deleted(client):
+    """D60: live selfie -> matchmaker says 'same person' -> Photo verified tick; the selfie is not kept."""
+    import base64
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    login(client, "w@example.com")
+    assert client.get("/selfie").headers["Permissions-Policy"].startswith("camera=(self)")
+    post(client, "/selfie", {"shot": "data:image/jpeg;base64," + base64.b64encode(jpeg_bytes()).decode()})
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_selfies WHERE user_id = ?", (w,)) == 1
+    assert client.get(f"/admin/selfie/{w}.jpg").status_code in (302, 403, 404)       # members cannot open it
+    logout(client)
+    _mm(client)
+    assert client.get(f"/admin/selfie/{w}.jpg").status_code == 200
+    post(client, f"/admin/selfie/{w}/match")
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_selfies") == 0
+    assert db.scalar("SELECT photo_verified_at FROM pk_profiles WHERE user_id = ?", (w,))
+    assert "Photo verified" in client.get(f"/profile/{w}").get_data(as_text=True)
+
+
+def test_kundli_guna_milan(client):
+    """D61: 36-point guna milan from star and rasi, shown on the profile to the other side."""
+    from app.services import kundli
+    same = kundli.match({"star": "Ashwini", "rasi": "Mesha (Aries)"}, {"star": "Ashwini", "rasi": "Mesha (Aries)"})
+    assert same["total"] == 28 and dict((r[0], r[1]) for r in same["rows"])["Nadi"] == 0     # same nadi: 0 of 8
+    r = kundli.match({"star": "Rohini", "rasi": "Vrishabha (Taurus)"}, {"star": "Hasta", "rasi": "Kanya (Virgo)"})
+    assert dict((x[0], x[1]) for x in r["rows"])["Bhakoot"] == 0 and 0 <= r["total"] <= 36   # 5/9 rasis
+    assert kundli.match({"star": None, "rasi": "Mesha (Aries)"}, {"star": "Ashwini", "rasi": "Mesha (Aries)"}) is None
+    w = make_live_member(client, "w@example.com", "Woman", "Wren", star="Hasta", rasi="Kanya (Virgo)")
+    make_live_member(client, "m@example.com", "Man", "Kiran", star="Rohini", rasi="Vrishabha (Taurus)")
+    login(client, "m@example.com")
+    page = client.get(f"/profile/{w}").get_data(as_text=True)
+    assert "/ 36 gunas" in page and "Bhakoot" in page
+
+
+def test_bell_app_and_todays_five(client):
+    """D62 bell + phone app files, D63 today's 5 picks (same all day, email can be turned off)."""
+    assert client.get("/manifest.webmanifest").json["short_name"] == "PKBS"
+    assert b"serviceWorker" not in client.get("/sw.js").data and client.get("/sw.js").status_code == 200
+    assert client.get("/app").status_code == 200
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    m = make_live_member(client, "m@example.com", "Man", "Kiran")
+    login(client, "m@example.com")
+    post(client, f"/interest/{w}")
+    logout(client)
+    login(client, "w@example.com")
+    assert 'class="bell-count">1<' in client.get("/dashboard").get_data(as_text=True)
+    assert "Kiran" in client.get("/notifications").get_data(as_text=True)
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_notifications WHERE user_id = ? AND read_at IS NULL", (w,)) == 0
+    db.execute("DELETE FROM pk_interests")
+    page = client.get("/today").get_data(as_text=True)
+    assert "Kiran" in page
+    first = db.query("SELECT target_id FROM pk_daily_picks WHERE user_id = ?", (w,))
+    client.get("/today")
+    assert db.query("SELECT target_id FROM pk_daily_picks WHERE user_id = ?", (w,)) == first == [{"target_id": m}]
+    post(client, "/daily-email", {"on": "0"})
+    assert db.scalar("SELECT daily_email FROM pk_users WHERE id = ?", (w,)) == 0
+
+
+def test_super_admin_menu_has_every_feature(client):
+    """D64: the Super Admin's menu reaches every feature; matchmakers do not get the Super Admin groups."""
+    _mm(client, "boss@example.com", db.ROLE_SUPER)
+    page = client.get("/admin/customers").get_data(as_text=True)
+    for label in ("Videos", "Selfies", "Visit calendar", "Meetups", "Wedding services", "Success stories", "Calls",
+                  "To validate", "Audit log", "Today&#39;s 5", "Phone app", "Business sign-up"):
+        assert label in page, label
+    logout(client)
+    _mm(client)
+    page = client.get("/admin/customers").get_data(as_text=True)
+    assert "Videos" in page and "Audit log" not in page and "Phone app" not in page

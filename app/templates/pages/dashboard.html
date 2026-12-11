@@ -45,6 +45,18 @@
       <a href="{{ url_for('family.share_story') }}" style="--c: var(--orange)">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14" r="5"/><circle cx="15" cy="14" r="5"/></svg></span>
         <span class="lbl">Share our success story</span></a>
+      <a href="{{ url_for('extras.my_video') }}" style="--c: var(--brand)">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/></svg></span>
+        <span class="lbl">{{ 'My video' if has_video else 'Add a 30-second video' }}</span></a>
+      <a href="{{ url_for('extras.selfie') }}" style="--c: var(--green)">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/><path d="M16 4l2 2 4-4"/></svg></span>
+        <span class="lbl">{{ 'Photos verified ✔' if p.photo_verified_at else 'Verify my photos (selfie)' }}</span></a>
+      <a href="{{ url_for('extras.today') }}" style="--c: var(--orange)">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg></span>
+        <span class="lbl">Today's 5 matches</span></a>
+      <a href="{{ url_for('extras.install_app') }}" style="--c: var(--teal)">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
+        <span class="lbl">Get the app on my phone</span></a>
       <a class="see" href="{{ url_for('profile.view', uid=me.id) }}" style="--c: var(--gold, #c9a15a)">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
         <span class="lbl">See my profile as others see it</span></a>
@@ -69,9 +81,9 @@
       {% for m in meetings %}<div>{{ (m.meet_at|string)[:16] }} · with <a href="{{ url_for('profile.view', uid=m.other_id) }}">{{ m.other }}</a>'s family · {{ m.place }}</div>{% endfor %}</div>{% endif %}
     {% if not has_photo %}<div class="card"><b>Add a photo.</b> Profiles with a photo get many more interests. <a href="{{ url_for('profile.my_photos') }}">Add one now</a>.</div>{% endif %}
     <div>
-      <h2>Suggested for you</h2>
+      <h2>Today's 5 for you <a class="small" href="{{ url_for('match.matches') }}" style="font-weight:normal">· see all matches</a></h2>
       {% if p.status != 'approved' %}<p class="muted">Matches appear here once your profile is live.</p>
-      {% elif not suggestions %}<p class="muted">No mutual matches yet. Try widening your <a href="{{ url_for('profile.edit', step='partner') }}">partner preferences</a>, or <a href="{{ url_for('match.search') }}">search</a>.</p>
+      {% elif not suggestions %}<p class="muted">No new mutual matches today. Try widening your <a href="{{ url_for('profile.edit', step='partner') }}">partner preferences</a>, or <a href="{{ url_for('match.search') }}">search</a>.</p>
       {% else %}<div class="grid">{% for c in suggestions %}{% include "partials/card.html" %}{% endfor %}</div>{% endif %}
     </div>
   </section>

@@ -54,6 +54,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     from app.blueprints.match import bp as match_bp
     from app.blueprints.profile import bp as profile_bp
     from app.blueprints.family import bp as family_bp
+    from app.blueprints.extras import bp as extras_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp, url_prefix="/account")
@@ -62,6 +63,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(billing_bp, url_prefix="/plans")
     app.register_blueprint(family_bp, url_prefix="/family")
+    app.register_blueprint(extras_bp)                       # video, selfie, kundli, app + bell, today's 5
 
     from app.services import choices, forms
 
@@ -78,8 +80,18 @@ def create_app(test_config: dict | None = None) -> Flask:
     def _globals():
         return {"C": choices, "site_name": app.config["SITE_NAME"], "art": art,
                 "ROLE_NAME": {1: "Member", 2: "Matchmaker", 3: "Super Admin"},
-                "PEDDA": "పెళ్ళి పెద్ద", "PEDDALU": "పెళ్ళి పెద్దలు", "ringing": _ringing(),
+                "PEDDA": "పెళ్ళి పెద్ద", "PEDDALU": "పెళ్ళి పెద్దలు", "ringing": _ringing(), "bell": _bell(),
                 "STEP_ICONS": forms.STEP_ICONS}
+
+    def _bell():
+        """Unread notifications for the bell in the header."""
+        from app.services import notify
+        from app.services.security import current_user
+        try:
+            u = current_user()
+            return notify.unread(u["id"]) if u else 0
+        except Exception:
+            return 0
 
     def _ringing():
         """An open call for the signed-in person (shows the "Join call" bar on every page)."""

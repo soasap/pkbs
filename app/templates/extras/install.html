@@ -1,0 +1,23 @@
+{# D62: how to put PKBS on the phone home screen (no app store needed) #}
+{% extends "base.html" %}{% block title %}Get the app{% endblock %}
+{% block content %}
+<h1>PKBS on your phone</h1>
+<p class="muted">PKBS works like an app: an icon on your home screen, full screen, fast. No app store, nothing to pay.</p>
+<div class="grid two">
+  <div class="card"><h2>iPhone</h2>
+    <ol><li>Open <b>pkbs.com</b> in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li>
+      <li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol></div>
+  <div class="card"><h2>Android</h2>
+    <ol><li>Open <b>pkbs.com</b> in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu.</li>
+      <li>Tap <b>Install app</b> (or <b>Add to Home screen</b>).</li></ol>
+    <button class="btn" id="install" hidden>Install now</button></div>
+</div>
+<p class="small muted">The bell 🔔 at the top shows new interests, messages and today's matches. Emails come too, so you never miss one.</p>
+<script>
+(function () {
+  var ask = null, btn = document.getElementById("install");
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); ask = e; btn.hidden = false; });
+  btn.onclick = function () { if (ask) { ask.prompt(); ask = null; btn.hidden = true; } };
+})();
+</script>
+{% endblock %}

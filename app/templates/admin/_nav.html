@@ -1,15 +1,30 @@
-{# Admin menu. Calls: voice/video calls started from Customers or a profile. Matchmakers (Pelli Peddalu) see Customer management; the Super Admin also sees Matchmaker
-   management and the audit log. The map shows for the Super Admin and for matchmakers allowed to use it. #}
-<nav class="tabs">
-  <a href="{{ url_for('admin.my_work') }}" class="{{ 'on' if request.endpoint == 'admin.my_work' }}">My work</a>
-  {% if me.role >= ROLE_SUPER %}<a href="{{ url_for('admin.dashboard') }}" class="{{ 'on' if request.endpoint == 'admin.dashboard' }}">Overview</a>{% endif %}
-  <a href="{{ url_for('admin.customers') }}" class="{{ 'on' if request.endpoint == 'admin.customers' }}">Customers</a>
-  {% if me.role >= ROLE_SUPER %}<a href="{{ url_for('admin.admins') }}" class="{{ 'on' if request.endpoint == 'admin.admins' }}">{{ PEDDALU }} · Matchmakers</a>{% endif %}
-  {% if me.role >= ROLE_SUPER or me.can_geo %}<a href="{{ url_for('admin.where') }}" class="{{ 'on' if request.endpoint == 'admin.where' }}">Login map</a>{% endif %}
-  <a href="{{ url_for('admin.profiles') }}" class="{{ 'on' if request.endpoint == 'admin.profiles' }}">Profiles to check</a><a href="{{ url_for('admin.photos') }}" class="{{ 'on' if request.endpoint == 'admin.photos' }}">Photos to check</a>
-  <a href="{{ url_for('admin.reports') }}" class="{{ 'on' if request.endpoint == 'admin.reports' }}">Reports</a><a href="{{ url_for('admin.member_list') }}" class="{{ 'on' if request.endpoint == 'admin.member_list' }}">Members</a>
-  <a href="{{ url_for('family.visit_calendar') }}" class="{{ 'on' if request.endpoint == 'family.visit_calendar' }}">Visit calendar</a>
-  <a href="{{ url_for('family.check_stories') }}" class="{{ 'on' if request.endpoint == 'family.check_stories' }}">Stories</a>
-  <a href="{{ url_for('admin.call_list') }}" class="{{ 'on' if request.endpoint == 'admin.call_list' }}">Calls</a>
-  <a href="{{ url_for('admin.team') }}" class="{{ 'on' if request.endpoint == 'admin.team' }}">By area</a>{% if me.role >= ROLE_SUPER %}<a href="{{ url_for('admin.escalations') }}" class="{{ 'on' if request.endpoint == 'admin.escalations' }}">To validate</a><a href="{{ url_for('admin.departed') }}" class="{{ 'on' if request.endpoint == 'admin.departed' }}">Left members</a><a href="{{ url_for('admin.audit') }}" class="{{ 'on' if request.endpoint == 'admin.audit' }}">Audit log</a>{% endif %}
+{# Admin menu, in groups. For now the Super Admin sees every feature of the site here (requirement D64);
+   later we decide which ones each matchmaker (Pelli Pedda) gets. Matchmakers already see the groups
+   they need for daily work: People, Checks, Family and Calls. Super-only links have a gold dot. #}
+{% macro t(endpoint, label, args={}) %}<a href="{{ url_for(endpoint, **args) }}" class="{{ 'on' if request.endpoint == endpoint }}">{{ label }}</a>{% endmacro %}
+{% set sup = me.role >= ROLE_SUPER %}
+<nav class="tabs admin-groups" aria-label="Admin">
+  <div class="grp"><b>People</b>
+    {{ t('admin.my_work', 'My work') }}{% if sup %}{{ t('admin.dashboard', 'Overview') }}{% endif %}
+    {{ t('admin.customers', 'Customers') }}{{ t('admin.member_list', 'Members') }}
+    {% if sup %}<span class="sup">{{ t('admin.admins', PEDDALU ~ ' · Matchmakers') }}</span>{% endif %}
+    {{ t('admin.team', 'By area') }}</div>
+  <div class="grp"><b>Checks</b>
+    {{ t('admin.profiles', 'Profiles') }}{{ t('admin.photos', 'Photos') }}{{ t('extras.check_videos', 'Videos') }}
+    {{ t('extras.check_selfies', 'Selfies') }}{{ t('admin.reports', 'Reports') }}
+    {{ t('family.check_stories', 'Stories') }}{{ t('family.check_vendors', 'Businesses') }}</div>
+  <div class="grp"><b>Family</b>
+    {{ t('family.visit_calendar', 'Visit calendar') }}{{ t('family.meetups', 'Meetups') }}
+    {{ t('family.services', 'Wedding services') }}{{ t('family.success_stories', 'Success stories') }}</div>
+  <div class="grp"><b>Talk</b>
+    {{ t('admin.call_list', 'Calls') }}{{ t('extras.notifications', 'My bell') }}
+    {% if sup or me.can_geo %}{{ t('admin.where', 'Login map') }}{% endif %}</div>
+  {% if sup %}
+  <div class="grp sup-grp"><b>Super Admin</b>
+    {{ t('admin.escalations', 'To validate') }}{{ t('admin.departed', 'Left members') }}{{ t('admin.audit', 'Audit log') }}</div>
+  <div class="grp sup-grp"><b>Member side</b>
+    {{ t('extras.today', "Today's 5") }}{{ t('extras.my_video', 'Video profile') }}{{ t('extras.selfie', 'Selfie check') }}
+    {{ t('extras.install_app', 'Phone app') }}{{ t('main.how', 'How it works') }}{{ t('billing.plans', 'Plans') }}
+    {{ t('family.vendor_join', 'Business sign-up') }}{{ t('main.terms', 'Terms') }}{{ t('main.privacy', 'Privacy') }}</div>
+  {% endif %}
 </nav>

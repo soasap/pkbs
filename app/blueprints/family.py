@@ -5,12 +5,13 @@
   Pellichupulu        the matchmaker fixes the first meeting of two connected families (D50)
   References          two elders who know the family; the matchmaker calls them and confirms (D51)
   Photo blur          see app/blueprints/profile.py photo_blur (D52)
-  Wedding services    directory of priests, caterers, halls ... in the US (D53)
+  Wedding services    marketplace of priests, caterers, halls ...: businesses join themselves, matchmakers approve and
+                      verify them (gold seal), the Super Admin can feature them, members review them (D53, D58)
   Meetups             matchmakers hold family gatherings in each state at festival times (D54)
   Visit calendar      matchmakers open home-visit times on a month calendar; families book one (D36, D55)
   Success stories     both partners agree, a matchmaker approves, public page with first names only (D22)
 """
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
@@ -26,7 +27,8 @@ VENDOR_KINDS = ["Priest", "Caterer", "Hall", "Decorator", "Photographer", "Mehen
 FAMILY_OPEN = {"main.home", "main.dashboard", "main.how", "main.safety", "main.privacy", "main.terms", "main.healthz",
                "match.matches", "match.search", "match.go_to_ref", "match.shortlist", "match.toggle_shortlist",
                "profile.view", "profile.photo", "profile.photo_blur", "auth.logout", "static",
-               "family.services", "family.meetups", "family.rsvp", "family.leave_family", "family.success_stories"}
+               "family.services", "family.meetups", "family.rsvp", "family.leave_family", "family.success_stories", "family.vendor_join",
+               "extras.video", "extras.today", "extras.manifest", "extras.service_worker", "extras.install_app"}
 
 
 @bp.before_app_request
@@ -193,7 +195,47 @@ def check_reference(rid, decision):
     return redirect(url_for("profile.view", uid=r["member_id"]) + "#refs")
 
 
-# ---------- D53: wedding services ----------
+# ---------- D53 / D58: wedding services marketplace ----------
+PRICE_RANGES = ["$ (budget)", "$$ (mid-range)", "$$$ (premium)", "Ask for a quote"]
+
+
+def _vendor_fields(form) -> dict:
+    return {"kind": form.get("kind") if form.get("kind") in VENDOR_KINDS else None,
+            "name": (form.get("name") or "").strip()[:120],
+            "contact_name": (form.get("contact_name") or "").strip()[:80] or None,
+            "email": (form.get("email") or "").strip().lower()[:255] or None,
+            "phone": (form.get("phone") or "").strip()[:30] or None,
+            "city": (form.get("city") or "").strip()[:80] or None,
+            "state": form.get("state") if form.get("state") in C.US_STATES else None,
+            "website": (form.get("website") or "").strip()[:200] or None,
+            "price_range": form.get("price_range") if form.get("price_range") in PRICE_RANGES else None,
+            "about": (form.get("about") or "").strip()[:1000] or None,
+            "note": (form.get("note") or "").strip()[:300] or None}
+
+
+def _add_vendor(v: dict, status: str, added_by) -> None:
+    db.execute("INSERT INTO pk_vendors (kind, name, contact_name, email, phone, city, state, website, price_range, about, "
+               "note, status, added_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+               (v["kind"], v["name"], v["contact_name"], v["email"], v["phone"], v["city"], v["state"], v["website"],
+                v["price_range"], v["about"], v["note"], status, added_by, db.now()))
+
+
+def vendors_in(state=None, kind=None, limit=300) -> list:
+    """Approved vendors: featured first, then verified, then best rated."""
+    where, params = ["v.status = 'approved'"], []
+    if state in C.US_STATES:
+        where.append("v.state = ?"); params.append(state)
+    if kind in VENDOR_KINDS:
+        where.append("v.kind = ?"); params.append(kind)
+    rows = db.query("SELECT v.*, (SELECT AVG(r.rating) FROM pk_vendor_reviews r WHERE r.vendor_id = v.id) AS rating, "
+                    "(SELECT COUNT(*) FROM pk_vendor_reviews r WHERE r.vendor_id = v.id) AS reviews FROM pk_vendors v "
+                    "WHERE " + " AND ".join(where) + " LIMIT ?", (*params, limit))
+    today = db.now().date().isoformat()
+    for r in rows:
+        r["featured"] = bool(r["featured_until"]) and str(r["featured_until"])[:10] >= today
+    return sorted(rows, key=lambda r: (not r["featured"], not r["verified_at"], -(r["rating"] or 0), r["name"].lower()))
+
+
 @bp.route("/services", methods=["GET", "POST"])
 @login_required
 def services():
@@ -205,28 +247,113 @@ def services():
             db.execute("DELETE FROM pk_vendors WHERE id = ?", (int(request.form["delete"]),))
             flash("Removed.")
         else:
-            kind, name = request.form.get("kind"), (request.form.get("name") or "").strip()[:120]
-            if kind not in VENDOR_KINDS or not name:
+            v = _vendor_fields(request.form)
+            if not v["kind"] or not v["name"]:
                 flash("Please choose the kind and give the name.")
             else:
-                db.execute("INSERT INTO pk_vendors (kind, name, city, state, phone, website, note, added_by, created_at) "
-                           "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                           (kind, name, (request.form.get("city") or "").strip()[:80] or None,
-                            request.form.get("state") if request.form.get("state") in C.US_STATES else None,
-                            (request.form.get("phone") or "").strip()[:30] or None,
-                            (request.form.get("website") or "").strip()[:200] or None,
-                            (request.form.get("note") or "").strip()[:300] or None, me["id"], db.now()))
+                _add_vendor(v, "approved", me["id"])
                 flash("Added to wedding services.")
         return redirect(url_for("family.services"))
-    state = request.args.get("state") or ""
-    kind = request.args.get("kind") or ""
-    where, params = ["1 = 1"], []
-    if state in C.US_STATES:
-        where.append("state = ?"); params.append(state)
-    if kind in VENDOR_KINDS:
-        where.append("kind = ?"); params.append(kind)
-    rows = db.query("SELECT * FROM pk_vendors WHERE " + " AND ".join(where) + " ORDER BY state, kind, name LIMIT 300", params)
-    return render_template("family/services.html", rows=rows, kinds=VENDOR_KINDS, state=state, kind=kind)
+    state, kind = request.args.get("state") or "", request.args.get("kind") or ""
+    mine = {r["vendor_id"]: r for r in db.query("SELECT * FROM pk_vendor_reviews WHERE user_id = ?", (me["id"],))}
+    reviews = {}
+    for r in db.query("SELECT r.*, p.first_name FROM pk_vendor_reviews r LEFT JOIN pk_profiles p ON p.user_id = r.user_id "
+                      "ORDER BY r.created_at DESC"):
+        reviews.setdefault(r["vendor_id"], []).append(r)
+    return render_template("family/services.html", rows=vendors_in(state, kind), kinds=VENDOR_KINDS, state=state,
+                           kind=kind, mine=mine, reviews=reviews, prices=PRICE_RANGES)
+
+
+@bp.route("/services/<int:vid>/review", methods=["POST"])
+@login_required
+def review_vendor(vid):
+    me = current_user()
+    if me["role"] != db.ROLE_MEMBER or session.get("family"):
+        abort(403)
+    rating = request.form.get("rating", "")
+    if not db.query("SELECT 1 AS x FROM pk_vendors WHERE id = ? AND status = 'approved'", (vid,), one=True) \
+            or not rating.isdigit() or not 1 <= int(rating) <= 5:
+        abort(400)
+    text = (request.form.get("review") or "").strip()[:1000] or None
+    db.execute("DELETE FROM pk_vendor_reviews WHERE vendor_id = ? AND user_id = ?", (vid, me["id"]))
+    db.execute("INSERT INTO pk_vendor_reviews (vendor_id, user_id, rating, review, created_at) VALUES (?, ?, ?, ?, ?)",
+               (vid, me["id"], int(rating), text, db.now()))
+    flash("Thank you for your review.")
+    return redirect(url_for("family.services", state=request.form.get("state", "")) + f"#v{vid}")
+
+
+@bp.route("/vendors/join", methods=["GET", "POST"])
+def vendor_join():
+    """Public: a wedding business asks to be listed. A matchmaker checks it (and may visit) before it shows."""
+    if request.method == "POST":
+        if request.form.get("website_url"):                       # hidden trap field: bots fill it, people don't
+            return redirect(url_for("main.home"))
+        if security.too_many(f"vendor:{security.client_ip()}", 5, 3600):
+            flash("Too many tries. Please try again later.")
+            return redirect(url_for("family.vendor_join"))
+        v = _vendor_fields(request.form)
+        if not v["kind"] or not v["name"] or not v["email"] or not v["phone"] or not v["state"]:
+            flash("Please fill in the kind of business, name, email, phone and state.")
+            return render_template("family/vendor_join.html", kinds=VENDOR_KINDS, prices=PRICE_RANGES, f=request.form)
+        _add_vendor(v, "pending", None)
+        mailer.send(v["email"], "Thank you for joining PKBS wedding services", "personal", sender="PKBS",
+                    message=f"Namaste! We received {v['name']}. A PKBS matchmaker in {v['state']} will contact you, and may "
+                            "visit, before your listing goes live. Verified businesses get a gold seal.")
+        flash("Thank you! A PKBS matchmaker will contact you before your listing goes live.")
+        return redirect(url_for("family.vendor_join"))
+    return render_template("family/vendor_join.html", kinds=VENDOR_KINDS, prices=PRICE_RANGES, f={})
+
+
+@bp.route("/vendors/check", methods=["GET", "POST"])
+@role_required(db.ROLE_ADMIN)
+def check_vendors():
+    """Matchmakers approve new businesses, mark them verified after a visit; the Super Admin can feature them."""
+    me = current_user()
+    if request.method == "POST":
+        vid, action = request.form.get("vendor", ""), request.form.get("action")
+        if not vid.isdigit():
+            abort(400)
+        vid = int(vid)
+        if action in ("approve", "reject"):
+            db.execute("UPDATE pk_vendors SET status = ? WHERE id = ?", ("approved" if action == "approve" else "rejected", vid))
+        elif action == "verify":
+            db.execute("UPDATE pk_vendors SET verified_at = ?, verified_by = ? WHERE id = ?", (db.now(), me["id"], vid))
+        elif action == "feature" and me["role"] >= db.ROLE_SUPER:
+            months = int(request.form.get("months") or 3)
+            until = (db.now().date() + timedelta(days=31 * min(max(months, 1), 12))).isoformat()
+            db.execute("UPDATE pk_vendors SET featured_until = ? WHERE id = ?", (until, vid))
+        elif action == "unfeature" and me["role"] >= db.ROLE_SUPER:
+            db.execute("UPDATE pk_vendors SET featured_until = NULL WHERE id = ?", (vid,))
+        else:
+            abort(400)
+        security.audit(f"vendor_{action}", None, f"vendor {vid}")
+        flash("Done.")
+        return redirect(url_for("family.check_vendors"))
+    pending = db.query("SELECT * FROM pk_vendors WHERE status = 'pending' ORDER BY created_at")
+    listed = vendors_in()
+    return render_template("family/check_vendors.html", pending=pending, listed=listed)
+
+
+@bp.route("/vendors/suggest/<int:uid>", methods=["POST"])
+@role_required(db.ROLE_ADMIN)
+def suggest_vendors(uid):
+    """The matchmaker emails a family the best wedding services in their state."""
+    p = members.profile(uid)
+    if not p:
+        abort(404)
+    rows = vendors_in(p.get("state"), limit=200)[:12]
+    if not rows:
+        flash(f"No wedding services listed in {p.get('state') or 'their state'} yet.")
+        return redirect(url_for("profile.view", uid=uid))
+    lines = [f"- {v['kind']}: {v['name']}" + (f", {v['city']}" if v["city"] else "") + (f" ({v['phone']})" if v["phone"] else "")
+             + (" ✓ verified by PKBS" if v["verified_at"] else "") for v in rows]
+    mailer.send(p["email"], "Wedding services near you", "personal", sender="PKBS",
+                message="Namaste! Congratulations to both families. Here are wedding services in "
+                        f"{p.get('state')} that PKBS families use:\n\n" + "\n".join(lines) +
+                        "\n\nSee them all, with reviews, under Wedding services on PKBS.")
+    _log(uid, "note", f"Wedding services list emailed ({len(rows)} businesses in {p.get('state')}).")
+    flash("Wedding services list emailed to the family.")
+    return redirect(url_for("profile.view", uid=uid) + "#log")
 
 
 # ---------- D54: meetups ----------
@@ -283,7 +410,6 @@ def rsvp(eid):
 
 # ---------- Home-visit calendar (D36 step 3): matchmakers open time slots, members book one ----------
 import calendar as _cal  # noqa: E402
-from datetime import date, timedelta  # noqa: E402
 
 
 def _slot_time(s):

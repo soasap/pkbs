@@ -222,6 +222,7 @@ def card(p) -> dict:
     return {"id": p["user_id"], "name": display_name(p), "line1": " · ".join(b for b in bits if b),
             "line2": " · ".join(x for x in [p.get("profession"), where] if x),
             "premium": p.get("plan") == "premium", "visited": bool(p.get("visited_at")),
+            "verified": bool(p.get("photo_verified_at")),
             "score": p.get("score"), "reasons": p.get("reasons") or []}
 
 

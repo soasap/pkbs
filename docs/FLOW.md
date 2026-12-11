@@ -263,6 +263,7 @@ flowchart LR
     AD --> Q1[Profiles to check]:::q
     AD --> Q2[Photos to check]:::q
     AD --> Q3[Reports]:::q
+    AD --> Q4[Videos and selfies to check<br/>✔ Photo verified]:::q
     CM --> BK[Tick boxes: bulk<br/>suspend / reactivate]:::act
     CM --> CL[📞 / 🎥 Call a person<br/>Jitsi room, no numbers]:::act
     MG --> CL
@@ -275,6 +276,7 @@ flowchart LR
     AD --> EV[Plan meetups<br/>add wedding services]:::act
     AD --> CAL[Visit calendar<br/>open times, see bookings]:::act
     AD --> STC[Check success stories<br/>publish]:::act
+    AD --> VB[Businesses: approve,<br/>verify after visit, feature]:::act
     VQ --> AU
     CL -. Join call bar .-> M
     MY --> BK
@@ -331,6 +333,9 @@ flowchart LR
     WEB -- login place --> GEO[GeoLite2 map file<br/>city / state]:::ext
     WEB -- verify, reset,<br/>approval emails --> RES[Resend email]:::ext --> INBOX([Member's inbox]):::ppl
     WEB -- checkout --> STR[Stripe payments]:::ext
+    CRON[Render Cron Job 7 AM<br/>send_daily_matches.py]:::ren -- Today's 5 --> PDB
+    CRON -. email .-> RES
+    USER -. installs app (PWA)<br/>bell · Today's 5 .-> WEB
     WEB -- random room name --> JIT[Jitsi meet.jit.si<br/>voice / video calls]:::ext
     MM -. call in new tab .-> JIT
     USER -. join call .-> JIT
@@ -368,6 +373,13 @@ flowchart TD
 
     MY --> EDIT[Profile in 8 steps<br/>basics · about · location · education<br/>career · family · lifestyle · partner wishes]:::mem
     MY --> PH[Photos<br/>add up to 6 · main photo · who can see]:::mem
+    MY --> VID[My video<br/>30 seconds · matchmaker checks]:::mem
+    MY --> SELF[Selfie check<br/>✔ Photo verified · selfie deleted]:::mem
+    MY --> T5[Today's 5<br/>new matches each morning · email]:::find
+    MY --> BELL[🔔 Bell<br/>interests · accepted · messages]:::talk
+    MY --> APP[Get the app<br/>add to phone home screen]:::set
+    T5 --> VIEW
+    BELL --> INT & MSG
     EDIT --> SUB[Submit for checking<br/>matchmaker approves or asks to fix]:::mem
     PH --> SUB
 
@@ -376,7 +388,7 @@ flowchart TD
     MY --> GO[Go to PK number]:::find
     MY --> VIS[Who viewed me<br/>Premium]:::find
     MY --> SL[Shortlist]:::find
-    MAT & SEA & GO & VIS & SL --> VIEW[A profile<br/>details · photos · view recorded]:::find
+    MAT & SEA & GO & VIS & SL --> VIEW[A profile<br/>details · photos · video · % match<br/>kundli 36 gunas · seals]:::find
 
     VIEW -- save --> SL
     VIEW -- send interest --> INT[Interests<br/>received · sent]:::talk
@@ -403,5 +415,6 @@ flowchart TD
     HOME --> STO[Success stories<br/>first names only]:::pub
     SET --> PAR[Parents' login<br/>look and shortlist only]:::set
     HOME -. logged in .-> MEET[Meetups by state<br/>say how many are coming]:::find
-    HOME -. logged in .-> SERV[Wedding services<br/>priests, caterers, halls]:::find
+    HOME -. logged in .-> SERV[Wedding services<br/>verified seal, stars, reviews]:::find
+    HOME --> VJ[For wedding businesses<br/>ask to be listed]:::pub
 ```

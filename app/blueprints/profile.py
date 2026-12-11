@@ -183,8 +183,20 @@ def view(uid):
         mine = members.profile(me["id"])
         if mine and mine.get("gender") != p.get("gender"):
             match = scoring.score(mine, p, scoring._taste(me["id"]))
+    kundli = None
+    if match is not None or (me["id"] != uid and me["role"] == db.ROLE_MEMBER):
+        from app.services import kundli as K
+        kundli = K.for_pair(members.profile(me["id"]) or {}, p)
+    # Video: same privacy as photos; the owner and matchmakers also see one that is waiting for a check.
+    v = db.query("SELECT status FROM pk_videos WHERE user_id = ?", (uid,), one=True)
+    video = None
+    if v and (me["id"] == uid or me["role"] >= db.ROLE_ADMIN):
+        video = v["status"]
+    elif v and v["status"] == "approved" and show_photos:
+        video = "approved"
     refs_ok = db.scalar("SELECT COUNT(*) AS n FROM pk_references WHERE member_id = ? AND status = 'confirmed'", (uid,)) or 0
     return render_template("profile/view.html", p=p, pics=pics, show_photos=show_photos, interest=interest,
                            contact=contact, shortlisted=shortlisted, age=members.age(p), name=name,
                            ref=members.ref(uid), mine=(me["id"] == uid), log=log, staff=staff,
-                           blurred=blurred, visited_by=visited_by, refs_ok=refs_ok, match=match)
+                           blurred=blurred, visited_by=visited_by, refs_ok=refs_ok, match=match,
+                           kundli=kundli, video=video)

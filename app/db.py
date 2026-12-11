@@ -139,6 +139,7 @@ CREATE TABLE IF NOT EXISTS pk_users (
   can_geo SMALLINT NOT NULL DEFAULT 0 CHECK (can_geo IN (0, 1)),
   returned_from {REF} NULL,
   family_hash VARCHAR(255) NULL,
+  daily_email SMALLINT NOT NULL DEFAULT 1 CHECK (daily_email IN (0, 1)),
   FOREIGN KEY (admin_id) REFERENCES pk_users(id) ON DELETE SET NULL
 );
 CREATE TABLE IF NOT EXISTS pk_profiles (
@@ -235,6 +236,8 @@ CREATE TABLE IF NOT EXISTS pk_profiles (
   pref_about VARCHAR(1000) NULL,
   visited_at DATETIME NULL,
   visited_by {REF} NULL,
+  photo_verified_at DATETIME NULL,
+  photo_verified_by {REF} NULL,
   updated_at DATETIME NULL,
   approved_at DATETIME NULL,
   FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
@@ -420,7 +423,26 @@ CREATE TABLE IF NOT EXISTS pk_vendors (
   note VARCHAR(300) NULL,
   added_by {REF} NULL,
   created_at DATETIME NOT NULL,
-  FOREIGN KEY (added_by) REFERENCES pk_users(id) ON DELETE SET NULL
+  status VARCHAR(10) NOT NULL DEFAULT 'approved' CHECK (status IN ('pending', 'approved', 'rejected')),
+  contact_name VARCHAR(80) NULL,
+  email VARCHAR(255) NULL,
+  about VARCHAR(1000) NULL,
+  price_range VARCHAR(40) NULL,
+  verified_at DATETIME NULL,
+  verified_by {REF} NULL,
+  featured_until DATE NULL,
+  FOREIGN KEY (added_by) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (verified_by) REFERENCES pk_users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS pk_vendor_reviews (
+  vendor_id {REF} NOT NULL,
+  user_id {REF} NOT NULL,
+  rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  review VARCHAR(1000) NULL,
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (vendor_id, user_id),
+  FOREIGN KEY (vendor_id) REFERENCES pk_vendors(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS pk_events (
   id {ID},
@@ -477,6 +499,43 @@ CREATE TABLE IF NOT EXISTS pk_stories (
   FOREIGN KEY (b_id) REFERENCES pk_users(id) ON DELETE SET NULL,
   FOREIGN KEY (approved_by) REFERENCES pk_users(id) ON DELETE SET NULL
 );
+CREATE TABLE IF NOT EXISTS pk_videos (
+  id {ID},
+  user_id {REF} NOT NULL UNIQUE,
+  data {BLOB} NOT NULL,
+  mime VARCHAR(20) NOT NULL,
+  seconds SMALLINT NULL,
+  status VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  checked_by {REF} NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (checked_by) REFERENCES pk_users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS pk_selfies (
+  id {ID},
+  user_id {REF} NOT NULL UNIQUE,
+  data {BLOB} NOT NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS pk_notifications (
+  id {ID},
+  user_id {REF} NOT NULL,
+  text VARCHAR(200) NOT NULL,
+  link VARCHAR(200) NULL,
+  read_at DATETIME NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS pk_daily_picks (
+  user_id {REF} NOT NULL,
+  day DATE NOT NULL,
+  target_id {REF} NOT NULL,
+  score SMALLINT NULL,
+  PRIMARY KEY (user_id, day, target_id),
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (target_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS pk_site_switch (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
   live BOOLEAN NOT NULL DEFAULT FALSE CHECK (live IN (0, 1))
@@ -485,7 +544,14 @@ CREATE TABLE IF NOT EXISTS pk_site_switch (
 # Columns added after the first release. create_schema() adds any that an older database is missing,
 # so a laptop or live database never has to be rebuilt by hand.
 ADDED_COLUMNS = [("pk_users", "family_hash", "VARCHAR(255) NULL"), ("pk_profiles", "visited_at", "DATETIME NULL"),
-                 ("pk_profiles", "visited_by", "BIGINT NULL")] + [("pk_profiles", c, t + " NULL") for c, t in [
+                 ("pk_profiles", "visited_by", "BIGINT NULL"),
+                 ("pk_vendors", "status", "VARCHAR(10) NOT NULL DEFAULT 'approved'"),
+                 ("pk_vendors", "contact_name", "VARCHAR(80) NULL"), ("pk_vendors", "email", "VARCHAR(255) NULL"),
+                 ("pk_vendors", "about", "VARCHAR(1000) NULL"), ("pk_vendors", "price_range", "VARCHAR(40) NULL"),
+                 ("pk_vendors", "verified_at", "DATETIME NULL"), ("pk_vendors", "verified_by", "BIGINT NULL"),
+                 ("pk_vendors", "featured_until", "DATE NULL"),
+                 ("pk_profiles", "photo_verified_at", "DATETIME NULL"), ("pk_profiles", "photo_verified_by", "BIGINT NULL"),
+                 ("pk_users", "daily_email", "SMALLINT NOT NULL DEFAULT 1")] + [("pk_profiles", c, t + " NULL") for c, t in [
     ("sub_caste", "VARCHAR(80)"),
     ("gothram", "VARCHAR(60)"),
     ("physical_status", "VARCHAR(30)"),
@@ -551,7 +617,11 @@ INDEXES = [
     "CREATE INDEX pk_idx_meet_a ON pk_meetings (a_id, meet_at)",
     "CREATE INDEX pk_idx_meet_b ON pk_meetings (b_id, meet_at)",
     "CREATE INDEX pk_idx_vendors_place ON pk_vendors (state, kind)",
+    "CREATE INDEX pk_idx_vendors_status ON pk_vendors (status, state)",
     "CREATE INDEX pk_idx_events_time ON pk_events (state, starts_at)",
+    "CREATE INDEX pk_idx_videos_status ON pk_videos (status, created_at)",
+    "CREATE INDEX pk_idx_notes_user ON pk_notifications (user_id, read_at, id)",
+    "CREATE INDEX pk_idx_picks_target ON pk_daily_picks (user_id, target_id)",
 ]
 
 

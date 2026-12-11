@@ -14,6 +14,8 @@
         <div class="pcard"><div class="ph"><span class="ini">{{ name[:1] }}</span></div></div>
         <p class="small muted" style="margin-top:8px">{% if p.photo_visibility == 'accepted' %}Photos are shown after they accept your interest.{% else %}No photos to show.{% endif %}</p>
       {% endif %}
+      {% if video %}<p class="small" style="margin:10px 0 4px"><b>🎥 Video</b>{{ ' (waiting for check)' if video == 'pending' }}</p>
+        <video class="vid" src="{{ url_for('extras.video', uid=p.user_id) }}" controls playsinline preload="metadata"></video>{% endif %}
     </div>
     {% if not mine and me.role >= ROLE_ADMIN %}
     <form class="card stack" method="post" action="{{ url_for('admin.call', uid=p.user_id) }}" target="_blank">
@@ -43,6 +45,11 @@
       </form>
       {% else %}<span class="small muted">Arranged once they are connected with someone (both accepted).</span>{% endif %}
     </div>
+    <form class="card stack" method="post" action="{{ url_for('family.suggest_vendors', uid=p.user_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <b>🎉 Wedding services</b><span class="small muted">Email this family the best priests, caterers and halls in {{ p.state or 'their state' }}.</span>
+      <button class="btn small">Email the list</button>
+    </form>
     <div class="card stack" id="refs">
       <b>👥 References</b>
       {% for r in staff.refs %}<div class="small"><b>{{ r.name }}</b>{{ ' (' ~ r.relation ~ ')' if r.relation }} · {{ r.phone }}{{ ' · ' ~ r.city if r.city }}
@@ -88,13 +95,23 @@
   </aside>
   <section class="card">
     <h1>{{ name }}</h1>
-    {% if p.visited_at or refs_ok %}<div class="badges">{% endif %}
+    {% if p.visited_at or refs_ok or p.photo_verified_at %}<div class="badges">{% endif %}
     {% if p.visited_at %}<div class="seal" title="A PKBS matchmaker visited this family at home and checked the details in person">
       <span class="seal-ico">🏠</span><span><b>Visited at home</b><br><small>by {{ PEDDA }}{{ ' ' ~ visited_by if visited_by }} · {{ (p.visited_at|string)[:10] }}</small></span></div>{% endif %}
     {% if refs_ok %}<span class="pill ok">✓ {{ refs_ok }} reference{{ 's' if refs_ok > 1 }} confirmed</span>{% endif %}
-    {% if p.visited_at or refs_ok %}</div>{% endif %}
+    {% if p.photo_verified_at %}<span class="pill ok" title="A live selfie was compared with the photos by a matchmaker">✔ Photo verified</span>{% endif %}
+    {% if p.visited_at or refs_ok or p.photo_verified_at %}</div>{% endif %}
     {% if match %}<div class="match-box"><span class="score big">{{ match[0] }}% match</span>
       {% if match[1] %}<span class="small">{% for r in match[1] %}✓ {{ r }}{{ ' · ' if not loop.last }}{% endfor %}</span>{% endif %}</div>{% endif %}
+    {% if kundli %}<details class="kundli-box"><summary><span class="score big gold">🪔 {{ kundli.total|round(1)|string|replace('.0', '') }} / 36 gunas</span>
+      <span class="small"><b>{{ kundli.verdict }}</b> · Kundli match from both stars and rasis. Tap to see the 8 checks.</span></summary>
+      <table class="kundli"><thead><tr><th>Koota</th><th>What it looks at</th><th>Points</th></tr></thead><tbody>
+      {% for k in kundli.rows %}<tr class="{{ 'low' if k[1] == 0 }}"><td>{{ k[0] }}</td><td>{{ k[3] }}</td><td>{{ k[1]|string|replace('.0', '') }} / {{ k[2] }}</td></tr>{% endfor %}
+      </tbody></table>
+      <p class="small muted">A guide only. Please ask your family priest too: a full reading also uses birth time and place, Manglik dosha and remedies.</p></details>
+    {% elif mine and not (p.star and p.rasi) %}<p class="small muted">Add your star and rasi (Religion step) so families can see a kundli match with you.</p>{% endif %}
+    {% if mine %}<div class="row small"><a class="btn tiny line" href="{{ url_for('extras.my_video') }}">🎥 {{ 'My video' if video else 'Add a 30-second video' }}</a>
+      {% if not p.photo_verified_at %}<a class="btn tiny line" href="{{ url_for('extras.selfie') }}">✔ Verify my photos with a selfie</a>{% endif %}</div>{% endif %}
     <p class="muted">{{ ref }}{% if me.role >= ROLE_ADMIN and not mine %} · Account: {% if not p.is_active %}<span class="pill bad">Deactivated</span>{% else %}<span class="pill ok">Active</span>{% endif %}{% if p.hidden %} <span class="pill">Hidden</span>{% endif %}{% endif %}{% if p.id_verified %} · <span class="pill ok">ID verified</span>{% endif %}{% if p.email_verified %} · <span class="pill ok">Email verified</span>{% endif %}</p>
     <div class="facts">
       <div><b>Age</b>{{ age }}</div><div><b>Height</b>{{ C.height_label(p.height_cm) }}</div>

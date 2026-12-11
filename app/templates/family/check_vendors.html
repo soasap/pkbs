@@ -1,0 +1,26 @@
+{# Matchmakers approve new businesses and mark them verified after a visit; the Super Admin can feature them. #}
+{% extends "base.html" %}{% block title %}Wedding businesses{% endblock %}
+{% block content %}
+<h1>Wedding businesses</h1>{% include "admin/_nav.html" %}
+<h2>Waiting for approval ({{ pending|length }})</h2>
+{% for v in pending %}<div class="card" style="margin-bottom:10px">
+  <b>{{ v.name }}</b> · {{ v.kind }} · {{ v.city or '' }}{{ ', ' if v.city and v.state }}{{ v.state or '' }}
+  <p class="small">{{ v.contact_name or '' }} · {{ v.email or '' }} · {{ v.phone or '' }}{{ ' · ' ~ v.website if v.website }}{{ ' · ' ~ v.price_range if v.price_range }}</p>
+  {% if v.about %}<p class="small">{{ v.about }}</p>{% endif %}
+  <form method="post" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="vendor" value="{{ v.id }}">
+    <button class="btn small gold" name="action" value="approve">Approve</button><button class="btn small line" name="action" value="reject">Reject</button></form>
+</div>{% else %}<p class="muted">Nothing waiting.</p>{% endfor %}
+<h2 style="margin-top:20px">Listed ({{ listed|length }})</h2>
+<div class="card" style="overflow-x:auto"><table class="table">
+  <tr><th>Business</th><th>Kind</th><th>Place</th><th>Rating</th><th>Verified</th><th>Featured</th><th></th></tr>
+  {% for v in listed %}<tr><td>{{ v.name }}</td><td class="small">{{ v.kind }}</td><td class="small">{{ v.city or '' }}{{ ', ' if v.city and v.state }}{{ v.state or '' }}</td>
+    <td class="small">{{ '%.1f'|format(v.rating) ~ ' ★ (' ~ v.reviews ~ ')' if v.rating else '—' }}</td>
+    <td>{% if v.verified_at %}<span class="pill ok">✓ {{ (v.verified_at|string)[:10] }}</span>{% endif %}</td>
+    <td>{% if v.featured %}<span class="pill warn">until {{ (v.featured_until|string)[:10] }}</span>{% endif %}</td>
+    <td><form method="post" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="vendor" value="{{ v.id }}">
+      {% if not v.verified_at %}<button class="btn tiny" name="action" value="verify">Visited: verify</button>{% endif %}
+      {% if me.role >= ROLE_SUPER %}{% if v.featured %}<button class="btn tiny line" name="action" value="unfeature">Stop featuring</button>
+      {% else %}<select name="months" aria-label="Months"><option>1</option><option selected>3</option><option>6</option><option>12</option></select><button class="btn tiny gold" name="action" value="feature">Feature</button>{% endif %}{% endif %}</form></td></tr>
+  {% else %}<tr><td colspan="7">No businesses yet.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

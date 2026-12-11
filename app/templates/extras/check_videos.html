@@ -1,0 +1,19 @@
+{# D59: matchmakers check new videos before they show #}
+{% extends "base.html" %}{% block title %}Videos to check{% endblock %}
+{% block content %}
+<h1>Videos to check</h1>{% include "admin/_nav.html" %}
+<p class="muted">Approve when the face is clear and there are no contact details, rude words or other people's faces.</p>
+{% if not rows %}<div class="card muted">All checked.</div>{% endif %}
+<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">
+{% for r in rows %}
+  <div class="card" style="padding:10px">
+    <video class="vid" src="{{ url_for('extras.video', uid=r.user_id) }}" controls playsinline preload="metadata"></video>
+    <p class="small"><a href="{{ url_for('profile.view', uid=r.user_id) }}">{{ r.first_name }}</a> ({{ r.gender }}){% if r.seconds %} · {{ r.seconds }} s{% endif %}</p>
+    <div class="row">
+      <form method="post" action="{{ url_for('extras.decide_video', uid=r.user_id, decision='approve') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small">OK</button></form>
+      <form method="post" action="{{ url_for('extras.decide_video', uid=r.user_id, decision='reject') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">Remove</button></form>
+    </div>
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

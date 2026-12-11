@@ -11,6 +11,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Ramabhadra&family=Mandali&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/pkbs.css') }}">
   <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  {# D62: installable on the phone home screen (PWA) #}
+  <link rel="manifest" href="{{ url_for('extras.manifest') }}">
+  <meta name="theme-color" content="#8a1c2b">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-192.png') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
 <a class="skip" href="#main">Skip to content</a>
@@ -34,6 +38,7 @@
         {{ nav(url_for('match.inbox'), 'Messages') }}
       {% endif %}
       {% if me %}
+        <a class="bell-link{{ ' on' if request.endpoint == 'extras.notifications' }}" href="{{ url_for('extras.notifications') }}" aria-label="Notifications{{ ': ' ~ bell ~ ' new' if bell }}">🔔{% if bell %}<span class="bell-count">{{ bell if bell < 100 else '99+' }}</span>{% endif %}</a>
         {{ nav(url_for('auth.settings'), 'Settings') }}
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -75,9 +80,12 @@
       {{ nav(url_for('billing.plans'), 'Plans') }}
       {{ nav(url_for('main.terms'), 'Terms') }}
       {{ nav(url_for('main.privacy'), 'Privacy') }}
+      {{ nav(url_for('family.vendor_join'), 'For wedding businesses') }}
+      {{ nav(url_for('extras.install_app'), 'Get the app') }}
     </nav>
     <p class="small copy">© {{ site_name }}. For adults 18 and over. Every family is met by a matchmaker.</p>
   </div>
 </footer>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () {});</script>
 </body>
 </html>
