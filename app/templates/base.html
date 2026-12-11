@@ -1,6 +1,6 @@
 {# Shared layout for every page: header menu, messages, footer. Pages fill the "content" block. #}
 <!doctype html>
-<html lang="en">
+<html lang="{{ LANG }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,7 +20,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <div class="strand left" aria-hidden="true"></div><div class="strand right" aria-hidden="true"></div>
 {# nav(url, label): a header link; the page you are on gets class "on" (darker, gold underline) #}
-{% macro nav(url, label, exact=false) %}<a href="{{ url }}" class="{{ 'on' if (request.path == url or (not exact and request.path.startswith(url) and url != '/')) }}"{% if request.path == url %} aria-current="page"{% endif %}>{{ label }}</a>{% endmacro %}
+{% macro nav(url, label, exact=false) %}<a href="{{ url }}" class="{{ 'on' if (request.path == url or (not exact and request.path.startswith(url) and url != '/')) }}"{% if request.path == url %} aria-current="page"{% endif %}>{{ t(label) }}</a>{% endmacro %}
 <header class="top">
   <div class="wrap">
     <a class="logo" href="{{ url_for('main.home') }}">{% with size=46 %}{% include "partials/logo.html" %}{% endwith %}{{ site_name }}</a>
@@ -42,7 +42,7 @@
         {{ nav(url_for('auth.settings'), 'Settings') }}
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit">Log out</button>
+          <button type="submit">{{ t('Log out') }}</button>
         </form>
       {% else %}
         {{ nav(url_for('main.how'), 'How it works') }}
@@ -51,8 +51,11 @@
         {{ nav(url_for('main.safety'), 'Safety') }}
         {{ nav(url_for('billing.plans'), 'Plans') }}
         {{ nav(url_for('auth.login'), 'Log in') }}
-        <a class="btn small" href="{{ url_for('auth.join') }}">Join free</a>
+        <a class="btn small" href="{{ url_for('auth.join') }}">{{ t('Join free') }}</a>
       {% endif %}
+      {# English / Telugu switch (D75) #}
+      {% set lang_to = 'en' if LANG == 'te' else 'te' %}
+      {% if not me or me.role < ROLE_ADMIN %}<a class="lang-switch" href="{{ url_for('main.set_lang', code=lang_to) }}" lang="{{ lang_to }}">{{ LANGS[lang_to] }}</a>{% endif %}
     </nav>
   </div>
 </header>

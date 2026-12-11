@@ -127,6 +127,15 @@ The five features the top matrimonial sites in the world are known for, now in P
   Super Admin (to validate, left members, audit log) and the member side (today's 5, video, selfie, phone app, plans,
   terms, privacy). Later we decide which of these each matchmaker gets.
 
+#### 13. Telugu, Premium and Spotlight (built)
+- **తెలుగు / English:** one button in the header turns the whole member side into Telugu: menus, profile form,
+  search, messages, settings and every help page. Matchmaker and Super Admin pages stay English.
+- **Saved searches (Premium):** keep up to 5 searches, run them with a click, and get an email when someone new fits.
+- **Who viewed my profile:** Premium members see the names; free members see how many.
+- **Premium given in person:** after a family pays (Zelle, cash, check...), the Super Admin turns on Premium for 3, 6
+  or 12 months from the profile; it is written in the customer log.
+- **🚀 Spotlight:** a paid profile boost; the profile shows first in matches and search for 7, 15 or 30 days.
+
 ## 2. Decisions so far
 
 | # | Decision | Status |
@@ -196,6 +205,11 @@ The five features the top matrimonial sites in the world are known for, now in P
 | D66 | **Wedding-business fees:** start with a monthly listing fee and a featured fee (to be shown first). Commission on bookings comes later, once bookings and payments go through PKBS (when families pay the business directly, a commission cannot be checked). Keep fees low at the start so businesses join | Decided; amounts open (O13) |
 | D67 | **Caste is required** on "About the person": a dropdown of Kapu, Reddy, Chowdary and Other; choosing Other opens a box beside it to type the caste. Sub-caste and gothram stay optional | Done |
 | D68 | **"Where you live"** (was "Where they live"): Country comes first (United States or India), then a State from that country, then City. A member in India gets a matchmaker in the same city or state when there is one, otherwise any active matchmaker | Done |
+| D73 | **Saved searches (Premium):** on the Search page a Premium member can save up to 5 searches with a name, run one with a click, and turn on "email me when new profiles match". Each morning the same job as Today's 5 checks every saved search for newly approved profiles and rings the bell + emails. Table `pk_saved_searches`. ("Who viewed my profile" already existed: Visitors page, names for Premium, count for free members) | Done |
+| D74 | **Super Admin gives Premium by hand:** on a member's profile, the Super Admin picks 3, 6 or 12 months and how the family paid (Zelle, cash, check, card, bank transfer, free/gift) with a note. If Premium is still running, the months are added on top; "Take Premium away" turns it off. Written to the customer log and audit log; the member gets a bell and an email. Used until online payment (Stripe) is live, and for payments after the home visit | Done |
+| D77 | **Home sign-in panel restyled:** compact layout B (360 px wide, short 29 px boxes, sitting low under the tagline so the four pictures lead): Email and Password on the left, Log in and Create a free profile on the right, light champagne-ivory panel (so it stands out on the maroon page) with a polished gold gradient edge and a soft gold glow; white email / password boxes with gold frames; maroon links and note; "Log in" deep maroon with gold letters; "Create a free profile" polished gold with maroon letters (the main button); "Forgot password?" and "How it works" on one line. Stacks neatly on phones | Done |
+| D76 | **Spotlight (profile boost):** after a member pays PKBS, the Super Admin puts their profile in the spotlight for 7, 15 or 30 days (or ends it) from a box on the profile. Spotlight profiles show first in matches and search (then Premium, then the rest) with a "🚀 Spotlight" badge. Logged in the customer log and audit; the member gets a bell. Column `pk_users.boost_until`. Price to set (O14) | Done |
+| D75 | **Telugu / English:** a "తెలుగు" / "English" button in the header switches the site; the choice is kept for a year. The whole member side is translated, the standard way big sites do it: menus, home, How it works, Safety, Plans, join / login / password pages, My page, all 8 profile steps (every label and choice), search, matches, interests, messages, visitors, shortlist, settings, photos, video, selfie, the app page, notifications, Today's 5, references, success stories, wedding services, meetups and the business sign-up. Terms and Privacy stay English (the legal text). New words are added in `app/services/i18n.py`, one line per phrase. Saved values stay English in the database, so search and matching are not affected. Matchmaker and Super Admin pages always stay English (no switch shown to them) | Done (first part) |
 | D72 | **Place fields stack:** Country, State and City (also native state and place) always sit one under the other in the left column, with other fields beside them on the right so the rows stay even with no gaps, on every form (profile steps, wedding-business sign-up, suggest a business). State always comes before City. The browser's saved-address autofill is turned off on these boxes, so typing a city never changes the country or state by itself | Done |
 | D71 | **Family step:** "Family lives in" is now Country (India or United States), then a State from that country, then City. Father's caste and Mother's caste (same list as caste, with Other to type in) under the occupations. Brothers and Sisters: choosing how many opens one row for each, with Elder / Younger and Married / Not married; the profile shows e.g. "2: Elder (married), Younger" | Done |
 | D70 | **Working status before profession** (Education and career step): Working status is required (private company, government, business, defence, not working, student). Profession (required), employer, work city and income are asked only when working; for Not working or Student they are hidden and cleared | Done |
@@ -608,6 +622,7 @@ showing their own phone number**. Prices checked on 10 December 2026.
 | O8 | Other countries after the US | Later |
 | O9 | "My PKBS pictures" (7.2): go ahead? free set or Premium perk? | Suresh |
 | O12 | Matchmaker pay amounts: the commission % on Premium and the marriage bonus (way decided in D65); contractor and tax rules with the lawyer | Suresh |
+| O14 | Spotlight price (7 / 15 / 30 days) | Suresh |
 | O13 | Wedding-business fee amounts: monthly listing and featured fees (way decided in D66); booking commission later | Suresh |
 | O11 | Lawyer to review Terms and Privacy (governing state, arbitration, auto-renew rules) before launch | Suresh |
 | O10 | Where member picture files live on the live site: Render disk or cloud storage | Suresh + Kasi |
@@ -616,6 +631,9 @@ showing their own phone number**. Prices checked on 10 December 2026.
 
 | Version | Date | What changed |
 |---|---|---|
+| 2.9 | 11 Dec 2026 | Whole member side in Telugu (D75); Spotlight / profile boost by the Super Admin (D76); staff always English |
+| 2.8 | 11 Dec 2026 | Telugu / English switch: menus, home, My page and profile steps in Telugu (D75) |
+| 2.7 | 11 Dec 2026 | Saved searches for Premium with morning email of new matches (D73); Super Admin gives or removes Premium by hand with how they paid (D74) |
 | 2.6 | 11 Dec 2026 | Profile form page rewritten cleanly: every step is drawn as rows of two fields (left, right) from one layout list, so fields always line up; browser address autofill off on country/state/city; checked in a browser on all 8 steps and on a phone |
 | 2.5 | 11 Dec 2026 | Caste required with Other box (D67); Where you live with Country first, US or India (D68); step pictures by gender and own photo with Change my picture (D69); Working status before profession (D70); Family step with country/state/city, parents' caste and a row per brother and sister (D71); Country, State, City stacked in one column everywhere (D72). Zoho SPF + DKIM verified, Resend pkbs.com verified, PKBS sending key in .env |
 | 2.4 | 11 Dec 2026 | Five world-class features built: video profile (D59), selfie photo check with ✔ Photo verified (D60), kundli 36-guna match (D61), phone app + notification bell (D62), Today's 5 daily matches with morning email (D63). Super Admin menu in groups reaching every feature (D64). Matchmaker pay: monthly commission + marriage bonus (D65); business fees: monthly listing + featured, booking commission later (D66). 4 new tables. Strengths sections 11 and 12. Audio training guide (new customer, trainee matchmaker, Super Admin, questions to ask) (`docs/PKBS_Audio_Guide.txt`; `scripts/make_audio_guide.ps1` makes `docs/PKBS_Audio_Guide.wav` with the Windows voice, kept out of git) |

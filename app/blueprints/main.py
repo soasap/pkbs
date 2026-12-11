@@ -79,3 +79,17 @@ def join_call(cid):
     if not c or c["member_id"] != current_user()["id"] or not calls.is_open(c):
         abort(404)
     return redirect(calls.url(c))
+
+
+@bp.route("/lang/<code>")
+def set_lang(code):
+    """Header button: switch the site between English and Telugu (D75). Kept for a year in a cookie."""
+    from flask import make_response, request, session
+    from app.services import i18n
+    code = code if code in i18n.LANGS else "en"
+    session["lang"] = code
+    back = request.referrer if request.referrer and request.referrer.startswith(request.host_url) else url_for("main.home")
+    resp = make_response(redirect(back))
+    resp.set_cookie("lang", code, max_age=365 * 24 * 3600, samesite="Lax")
+    return resp
+

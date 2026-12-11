@@ -19,7 +19,7 @@
        style="--c: {{ colours[loop.index0 % 4] }}" {% if s == step %}aria-current="step"{% endif %}>
       <span class="medal"><svg viewBox="0 0 24 24" aria-hidden="true">{{ icons[s] | safe }}</svg>
         <b class="num">{{ loop.index }}</b>{% if done %}<i class="tick" aria-label="done">&#10003;</i>{% endif %}</span>
-      <span class="name">{{ label }}</span>
+      <span class="name">{{ t(label) }}</span>
     </a>
   {% endfor %}
 </nav>

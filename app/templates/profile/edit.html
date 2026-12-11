@@ -8,7 +8,8 @@
    Country / state / city boxes have the browser's address autofill switched off (it filled wrong values). #}
 {% extends "base.html" %}{% block title %}My profile{% endblock %}
 
-{% macro options_for(list, val, first='Choose') %}<option value="">{{ first }}</option>{% for o in list %}<option {{ 'selected' if val == o }}>{{ o }}</option>{% endfor %}{% endmacro %}
+{# option text in the visitor's language; the saved value stays English #}
+{% macro options_for(list, val, first='Choose') %}<option value="">{{ t(first) }}</option>{% for o in list %}<option value="{{ o }}" {{ 'selected' if val == o }}>{{ t(o) }}</option>{% endfor %}{% endmacro %}
 
 {% macro field(col, label, kind, options, required) %}
   {% set val = p[col] %}
@@ -16,25 +17,25 @@
   {% set work = col in work_fields %}
   <div class="fld"{% if work %} data-work{% if p.employed_in in C.NOT_WORKING %} hidden{% endif %}{% endif %}>
   {% if kind == 'check' %}
-    <label class="check"><input type="checkbox" name="{{ col }}" value="1" {{ 'checked' if val }}> {{ label }}</label>
+    <label class="check"><input type="checkbox" name="{{ col }}" value="1" {{ 'checked' if val }}> {{ t(label) }}</label>
   {% else %}
-    <label for="{{ col }}">{{ label }}{% if required or col == 'profession' %} *{% endif %}</label>
+    <label for="{{ col }}">{{ t(label) }}{% if required or col == 'profession' %} *{% endif %}</label>
     {% if kind == 'select' %}
       <select id="{{ col }}" name="{{ col }}" {{ nofill }} {{ 'required' if required }}>{{ options_for(options, val) }}</select>
     {% elif kind == 'caste' %}
       {% set other = val and val not in options %}
       <div class="caste-pick">
         <select id="{{ col }}" name="{{ col }}" data-other="{{ col }}_other" {{ 'required' if required }}>
-          {{ options_for(options, val) }}<option value="{{ C.CASTE_OTHER }}" {{ 'selected' if other }}>Other</option>
+          {{ options_for(options, val) }}<option value="{{ C.CASTE_OTHER }}" {{ 'selected' if other }}>{{ t('Other') }}</option>
         </select>
-        <input type="text" id="{{ col }}_other" name="{{ col }}_other" placeholder="Type the caste" maxlength="{{ limits.get(col, 80) }}"
+        <input type="text" id="{{ col }}_other" name="{{ col }}_other" placeholder="{{ t('Type the caste') }}" maxlength="{{ limits.get(col, 80) }}"
                value="{{ val if other else '' }}" {{ '' if other else 'hidden' }}>
       </div>
     {% elif kind == 'cstate' %}
       <select id="{{ col }}" name="{{ col }}" data-country="{{ options }}" {{ nofill }} {{ 'required' if required }}>
-        <option value="">Choose the country first</option>
+        <option value="">{{ t('Choose the country first') }}</option>
         {% for country, states in C.STATES_BY_COUNTRY.items() %}
-          <optgroup label="{{ country }}">{% for st in states %}<option {{ 'selected' if val == st and p[options] == country }}>{{ st }}</option>{% endfor %}</optgroup>
+          <optgroup label="{{ country }}" data-name="{{ t(country) }}">{% for st in states %}<option {{ 'selected' if val == st and p[options] == country }}>{{ st }}</option>{% endfor %}</optgroup>
         {% endfor %}
       </select>
     {% elif kind == 'siblings' %}
@@ -45,7 +46,7 @@
         {% for i in range(1, C.SIB_MAX + 1) %}
           {% set r = (saved[i - 1] if saved|length >= i else ':').split(':') %}
           <tr data-n="{{ i }}" {{ '' if count >= i else 'hidden' }}>
-            <td>{{ 'Brother' if col == 'brothers' else 'Sister' }} {{ i }}</td>
+            <td>{{ t('Brother' if col == 'brothers' else 'Sister') }} {{ i }}</td>
             <td><select name="{{ col }}_age_{{ i }}" aria-label="Elder or younger">{{ options_for(C.SIB_AGE, r[0], 'Elder / younger') }}</select></td>
             <td><select name="{{ col }}_mar_{{ i }}" aria-label="Married or not">{{ options_for(C.SIB_MARRIED, r[1], 'Married?') }}</select></td>
           </tr>
@@ -53,10 +54,10 @@
       </table>
     {% elif kind == 'multi' %}
       {% set picked = (val or '').split('|') %}
-      <select id="{{ col }}" name="{{ col }}" multiple>{% for o in options %}<option {{ 'selected' if o in picked }}>{{ o }}</option>{% endfor %}</select>
-      <span class="small muted">Hold Ctrl (or Cmd) to pick several. Pick none for "any".</span>
+      <select id="{{ col }}" name="{{ col }}" multiple>{% for o in options %}<option value="{{ o }}" {{ 'selected' if o in picked }}>{{ t(o) }}</option>{% endfor %}</select>
+      <span class="small muted">{{ t('Hold Ctrl (or Cmd) to pick several. Pick none for "any".') }}</span>
     {% elif kind == 'height' %}
-      <select id="{{ col }}" name="{{ col }}" {{ 'required' if required }}><option value="">Choose</option>{% for h in C.HEIGHTS %}<option value="{{ h }}" {{ 'selected' if val == h }}>{{ C.height_label(h) }}</option>{% endfor %}</select>
+      <select id="{{ col }}" name="{{ col }}" {{ 'required' if required }}><option value="">{{ t('Choose') }}</option>{% for h in C.HEIGHTS %}<option value="{{ h }}" {{ 'selected' if val == h }}>{{ C.height_label(h) }}</option>{% endfor %}</select>
     {% elif kind == 'textarea' %}
       <textarea id="{{ col }}" name="{{ col }}" maxlength="{{ limits.get(col, 2000) }}">{{ val or '' }}</textarea>
     {% elif kind == 'number' %}
@@ -74,11 +75,11 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
   {# Picture: on the one-person steps, my own main photo (or a man's / woman's picture) with a link to change it #}
-  <div class="step-head"><h1>{{ steps[step][0] }}</h1>
+  <div class="step-head"><h1>{{ t(steps[step][0]) }}</h1>
     {% if step in ('basics', 'about') %}
       <figure class="step-me">
         <img class="step-art" src="{{ url_for('profile.photo', photo_id=my_photo) if my_photo else art(step, p.gender) }}" alt="{{ 'My photo' if my_photo else '' }}">
-        <a class="small" href="{{ url_for('profile.my_photos') }}">{{ '📷 Change my picture' if my_photo else '📷 Add my picture' }}</a>
+        <a class="small" href="{{ url_for('profile.my_photos') }}">📷 {{ t('Change my picture' if my_photo else 'Add my picture') }}</a>
       </figure>
     {% else %}<img class="step-art" src="{{ art(step) }}" alt="">{% endif %}
   </div>
@@ -94,9 +95,9 @@
   </div>
 
   <div class="form-actions">
-    <button class="btn" name="go" value="next">Save and continue</button>
-    <button class="btn line" name="go" value="stay">Save</button>
-    <a class="btn line" href="{{ url_for('main.dashboard') }}">Back to my page</a>
+    <button class="btn" name="go" value="next">{{ t('Save and continue') }}</button>
+    <button class="btn line" name="go" value="stay">{{ t('Save') }}</button>
+    <a class="btn line" href="{{ url_for('main.dashboard') }}">{{ t('Back to my page') }}</a>
   </div>
 </form>
 
@@ -129,7 +130,7 @@
         var on = g.label === country.value;
         g.hidden = !on; g.disabled = !on;
       });
-      st.options[0].text = country.value ? "Choose" : "Choose the country first";
+      st.options[0].text = country.value ? {{ t('Choose')|tojson }} : {{ t('Choose the country first')|tojson }};
       var pick = st.selectedOptions[0];
       if (pick && pick.parentNode.tagName === "OPTGROUP" && pick.parentNode.label !== country.value) st.value = "";
     }

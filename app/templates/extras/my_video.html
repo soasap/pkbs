@@ -1,33 +1,33 @@
 {# D59: my video profile. Up to 30 seconds; shows after the matchmaker checks it; same privacy as photos. #}
 {% extends "base.html" %}{% block title %}My video{% endblock %}
 {% block content %}
-<h1>My video</h1>
+<h1>{{ t('My video') }}</h1>
 <p class="muted">Say hello in your own words: who you are, your family, what you hope for. Up to {{ max_seconds }} seconds.
   Families say a short video tells them more than ten photos.</p>
 <div class="grid two">
   <div class="card">
     {% if v %}
-      <p><b>Status:</b> {% if v.status == 'approved' %}<span class="tag ok">On your profile</span>{% else %}<span class="tag">Waiting for your {{ PEDDA }} to check</span>{% endif %}
+      <p><b>{{ t('Status:') }}</b> {% if v.status == 'approved' %}<span class="tag ok">{{ t('On your profile') }}</span>{% else %}<span class="tag">Waiting for your {{ PEDDA }} to check</span>{% endif %}
         {% if v.seconds %} · {{ v.seconds }} seconds{% endif %}</p>
       <video class="vid" src="{{ url_for('extras.video', uid=me.id) }}" controls playsinline preload="metadata"></video>
       <form method="post" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn line small" name="action" value="delete">Remove video</button></form>
-    {% else %}<p class="muted">No video yet.</p>{% endif %}
+        <button class="btn line small" name="action" value="delete">{{ t('Remove video') }}</button></form>
+    {% else %}<p class="muted">{{ t('No video yet.') }}</p>{% endif %}
   </div>
   <div class="card">
     <h2>{{ 'Replace' if v else 'Add' }} my video</h2>
     <form method="post" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label>Video (MP4, MOV or WebM, under 7 MB)
+      <label>{{ t('Video (MP4, MOV or WebM, under 7 MB)') }}
         <input type="file" name="video" accept="video/mp4,video/quicktime,video/webm,video/*" capture="user" required></label>
-      <p class="small muted">On a phone this opens the camera, so you can record straight away.</p>
-      <button class="btn">Upload</button>
+      <p class="small muted">{{ t('On a phone this opens the camera, so you can record straight away.') }}</p>
+      <button class="btn">{{ t('Upload') }}</button>
     </form>
-    <h3>Tips</h3>
+    <h3>{{ t('Tips') }}</h3>
     <ul class="small">
-      <li>Good light on your face, quiet room.</li>
-      <li>No phone numbers, emails or addresses in the video.</li>
-      <li>Only people who can see your photos can see your video (your photo privacy choice).</li>
+      <li>{{ t('Good light on your face, quiet room.') }}</li>
+      <li>{{ t('No phone numbers, emails or addresses in the video.') }}</li>
+      <li>{{ t('Only people who can see your photos can see your video (your photo privacy choice).') }}</li>
     </ul>
   </div>
 </div>

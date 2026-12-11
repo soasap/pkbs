@@ -203,4 +203,4 @@ def view(uid):
                            contact=contact, shortlisted=shortlisted, age=members.age(p), name=name,
                            ref=members.ref(uid), mine=(me["id"] == uid), log=log, staff=staff,
                            blurred=blurred, visited_by=visited_by, refs_ok=refs_ok, match=match,
-                           kundli=kundli, video=video)
+                           kundli=kundli, video=video, now_str=str(db.now()))

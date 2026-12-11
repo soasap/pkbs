@@ -1,9 +1,9 @@
 {# Interests received, sent and accepted #}
 {% extends "base.html" %}{% block title %}Interests{% endblock %}
 {% block content %}
-<h1>Interests</h1>
+<h1>{{ t('Interests') }}</h1>
 <nav class="tabs">{% for k, l in [('received','Received'),('sent','Sent'),('accepted','Connected')] %}<a class="{{ 'on' if box == k }}" href="{{ url_for('match.interests', box=k) }}">{{ l }}</a>{% endfor %}</nav>
-{% if not items %}<div class="card muted">Nothing here yet.</div>{% endif %}
+{% if not items %}<div class="card muted">{{ t('Nothing here yet.') }}</div>{% endif %}
 <div class="stack">
 {% for it in items %}
   <div class="card row" style="justify-content:space-between">
@@ -11,12 +11,12 @@
       {% if it.note %}<p class="small" style="margin:6px 0 0">“{{ it.note }}”</p>{% endif %}</div>
     <div class="row">
       {% if box == 'received' and it.status == 'sent' %}
-        <form method="post" action="{{ url_for('match.answer_interest', iid=it.interest_id, answer='accept') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small">Accept</button></form>
-        <form method="post" action="{{ url_for('match.answer_interest', iid=it.interest_id, answer='decline') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">Decline</button></form>
+        <form method="post" action="{{ url_for('match.answer_interest', iid=it.interest_id, answer='accept') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small">{{ t('Accept') }}</button></form>
+        <form method="post" action="{{ url_for('match.answer_interest', iid=it.interest_id, answer='decline') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">{{ t('Decline') }}</button></form>
       {% elif box == 'sent' and it.status == 'sent' %}
-        <span class="pill warn">Waiting</span>
-        <form method="post" action="{{ url_for('match.withdraw_interest', iid=it.interest_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">Withdraw</button></form>
-      {% elif it.status == 'accepted' %}<span class="pill ok">Connected</span><a class="btn small" href="{{ url_for('match.thread', uid=it.uid) }}">Chat</a>
+        <span class="pill warn">{{ t('Waiting') }}</span>
+        <form method="post" action="{{ url_for('match.withdraw_interest', iid=it.interest_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">{{ t('Withdraw') }}</button></form>
+      {% elif it.status == 'accepted' %}<span class="pill ok">{{ t('Connected') }}</span><a class="btn small" href="{{ url_for('match.thread', uid=it.uid) }}">{{ t('Chat') }}</a>
       {% else %}<span class="pill">{{ it.status|capitalize }}</span>{% endif %}
     </div>
   </div>

@@ -5,7 +5,7 @@
     {% else %}<span class="ini">{{ c.name[:1] }}</span>{% endif %}
   </div>
   <div class="tx">
-    {% if c.premium %}<span class="prem">★ Premium</span>{% endif %}{% if c.visited %}<span class="visited">🏠 Visited at home</span>{% endif %}{% if c.verified %}<span class="verified">✔ Photo verified</span>{% endif %}
+    {% if c.premium %}<span class="prem">{{ t('★ Premium') }}</span>{% endif %}{% if c.visited %}<span class="visited">{{ t('🏠 Visited at home') }}</span>{% endif %}{% if c.verified %}<span class="verified">{{ t('✔ Photo verified') }}</span>{% endif %}{% if c.spotlight %}<span class="spot">{{ t('🚀 Spotlight') }}</span>{% endif %}
     <div class="nm">{{ c.name }}</div>
     <div class="small">{{ c.line1 }}</div>
     <div class="small muted">{{ c.line2 }}</div>

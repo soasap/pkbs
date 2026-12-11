@@ -140,6 +140,7 @@ CREATE TABLE IF NOT EXISTS pk_users (
   returned_from {REF} NULL,
   family_hash VARCHAR(255) NULL,
   daily_email SMALLINT NOT NULL DEFAULT 1 CHECK (daily_email IN (0, 1)),
+  boost_until DATETIME NULL,
   FOREIGN KEY (admin_id) REFERENCES pk_users(id) ON DELETE SET NULL
 );
 CREATE TABLE IF NOT EXISTS pk_profiles (
@@ -543,6 +544,16 @@ CREATE TABLE IF NOT EXISTS pk_daily_picks (
   FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE,
   FOREIGN KEY (target_id) REFERENCES pk_users(id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS pk_saved_searches (
+  id {ID},
+  user_id {REF} NOT NULL,
+  name VARCHAR(60) NOT NULL,
+  query VARCHAR(500) NOT NULL,
+  email_new SMALLINT NOT NULL DEFAULT 1 CHECK (email_new IN (0, 1)),
+  last_sent_at DATETIME NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS pk_site_switch (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
   live BOOLEAN NOT NULL DEFAULT FALSE CHECK (live IN (0, 1))
@@ -558,7 +569,8 @@ ADDED_COLUMNS = [("pk_users", "family_hash", "VARCHAR(255) NULL"), ("pk_profiles
                  ("pk_vendors", "verified_at", "DATETIME NULL"), ("pk_vendors", "verified_by", "BIGINT NULL"),
                  ("pk_vendors", "featured_until", "DATE NULL"),
                  ("pk_profiles", "photo_verified_at", "DATETIME NULL"), ("pk_profiles", "photo_verified_by", "BIGINT NULL"),
-                 ("pk_users", "daily_email", "SMALLINT NOT NULL DEFAULT 1")] + [("pk_profiles", c, t + " NULL") for c, t in [
+                 ("pk_users", "daily_email", "SMALLINT NOT NULL DEFAULT 1"),
+                 ("pk_users", "boost_until", "DATETIME NULL")] + [("pk_profiles", c, t + " NULL") for c, t in [
     ("sub_caste", "VARCHAR(80)"),
     ("gothram", "VARCHAR(60)"),
     ("physical_status", "VARCHAR(30)"),
@@ -636,6 +648,7 @@ INDEXES = [
     "CREATE INDEX pk_idx_videos_status ON pk_videos (status, created_at)",
     "CREATE INDEX pk_idx_notes_user ON pk_notifications (user_id, read_at, id)",
     "CREATE INDEX pk_idx_picks_target ON pk_daily_picks (user_id, target_id)",
+    "CREATE INDEX pk_idx_saved_user ON pk_saved_searches (user_id)",
 ]
 
 

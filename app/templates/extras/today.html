@@ -1,22 +1,22 @@
 {# D63: today's 5 hand-picked matches. New people every day; nobody repeats within 14 days. #}
 {% extends "base.html" %}{% block title %}Today's matches{% endblock %}
 {% block content %}
-<h1>Today's 5 for you</h1>
+<h1>{{ t("Today's 5 for you") }}</h1>
 {% if staff %}
   <div class="card muted">Members see their 5 picks here each day. Open a member's profile to see their matches.</div>
 {% elif not approved %}
-  <div class="card muted">Your daily matches start once your profile is approved.</div>
+  <div class="card muted">{{ t('Your daily matches start once your profile is approved.') }}</div>
 {% elif not cards %}
-  <div class="card muted">No new people today who fit both ways. Try widening your partner wishes a little.</div>
+  <div class="card muted">{{ t('No new people today who fit both ways. Try widening your partner wishes a little.') }}</div>
 {% else %}
-  <p class="muted">Picked for you today from people who fit your wishes, and whose wishes you fit. Best match first.</p>
+  <p class="muted">{{ t('Picked for you today from people who fit your wishes, and whose wishes you fit. Best match first.') }}</p>
   <div class="grid">{% for c in cards %}{% include "partials/card.html" %}{% endfor %}</div>
 {% endif %}
 {% if not staff %}
 <form method="post" action="{{ url_for('extras.daily_email') }}" class="small muted" style="margin-top:18px">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  {% if me.daily_email %}You also get these by email each morning. <button class="linkish" name="on" value="0">Stop the email</button>
-  {% else %}The morning email is off. <button class="linkish" name="on" value="1">Turn it on</button>{% endif %}
+  {% if me.daily_email %}You also get these by email each morning. <button class="linkish" name="on" value="0">{{ t('Stop the email') }}</button>
+  {% else %}The morning email is off. <button class="linkish" name="on" value="1">{{ t('Turn it on') }}</button>{% endif %}
 </form>
 {% endif %}
 {% endblock %}

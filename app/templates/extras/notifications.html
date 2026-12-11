@@ -1,13 +1,13 @@
 {# D62: the bell. Everything new for me in one list. #}
 {% extends "base.html" %}{% block title %}Notifications{% endblock %}
 {% block content %}
-<h1>Notifications</h1>
-{% if not rows %}<div class="card muted">Nothing new yet. New interests, messages and today's matches will show here.</div>{% endif %}
+<h1>{{ t('Notifications') }}</h1>
+{% if not rows %}<div class="card muted">{{ t("Nothing new yet. New interests, messages and today's matches will show here.") }}</div>{% endif %}
 <ul class="notes">
 {% for r in rows %}
   <li class="{{ 'new' if not r.read_at }}">{% if r.link %}<a href="{{ r.link }}">{{ r.text }}</a>{% else %}{{ r.text }}{% endif %}
     <span class="small muted">{{ r.created_at|string|truncate(16, true, '') }}</span></li>
 {% endfor %}
 </ul>
-<p class="small muted">Get these on your phone: <a href="{{ url_for('extras.install_app') }}">add PKBS to your home screen</a>.</p>
+<p class="small muted">{{ t('Get these on your phone:') }} <a href="{{ url_for('extras.install_app') }}">{{ t('add PKBS to your home screen') }}</a>.</p>
 {% endblock %}

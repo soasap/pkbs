@@ -2,14 +2,14 @@
 {% extends "base.html" %}{% block title %}Safety tips{% endblock %}
 {% block content %}
 <div class="card" style="max-width:780px">
-<h1>Staying safe</h1>
+<h1>{{ t('Staying safe') }}</h1>
 <ul>
-  <li><b>Never send money</b> to anyone you meet here, for any reason: visas, emergencies, gifts, investments. Report it.</li>
-  <li><b>Talk on {{ site_name }} first.</b> Share your phone or address only when you feel sure.</li>
-  <li><b>Meet in public</b> for the first meetings, tell your family where you are going, and arrange your own travel.</li>
-  <li><b>Check what you are told.</b> A video call before meeting helps confirm a person is who they say.</li>
-  <li><b>Trust your feeling.</b> If something feels wrong, stop, then use Block and Report on their profile.</li>
+  <li><b>{{ t('Never send money') }}</b> {{ t('to anyone you meet here, for any reason: visas, emergencies, gifts, investments. Report it.') }}</li>
+  <li><b>Talk on {{ site_name }} first.</b> {{ t('Share your phone or address only when you feel sure.') }}</li>
+  <li><b>{{ t('Meet in public') }}</b> {{ t('for the first meetings, tell your family where you are going, and arrange your own travel.') }}</li>
+  <li><b>{{ t('Check what you are told.') }}</b> {{ t('A video call before meeting helps confirm a person is who they say.') }}</li>
+  <li><b>{{ t('Trust your feeling.') }}</b> {{ t('If something feels wrong, stop, then use Block and Report on their profile.') }}</li>
 </ul>
-<p>Our team reviews every profile and photo, and acts on every report. We never share who reported someone.</p>
+<p>{{ t('Our team reviews every profile and photo, and acts on every report. We never share who reported someone.') }}</p>
 </div>
 {% endblock %}

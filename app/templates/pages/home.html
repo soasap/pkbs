@@ -20,21 +20,22 @@
       {% include "partials/clouds.html" %}
       <p class="tagline-te" lang="te">మనసులు కలిసే వేళ…</p>
       <div class="divider"><span></span><b>&#10084;</b><span></span></div>
-      <p class="tagline-en">Where families, relationships &amp; celebrations come together</p>
+      <p class="tagline-en">{{ t('Where families, relationships & celebrations come together') }}</p>
 
+      {# sign-in (D77, layout B): email and password on the left, Log in and Create a free profile on the right #}
       <div class="hero-login">
-        <form method="post" action="{{ url_for('auth.login') }}">
+        <form method="post" action="{{ url_for('auth.login') }}" class="hl-grid">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <div class="row">
-            <input type="email" name="email" placeholder="Email" autocomplete="email" required aria-label="Email">
-            <input type="password" name="password" placeholder="Password" autocomplete="current-password" required aria-label="Password">
-            <button class="btn" type="submit">Log in</button>
-          </div>
+          <input type="email" name="email" placeholder="{{ t('Email') }}" autocomplete="email" required aria-label="{{ t('Email') }}">
+          <button class="hl-go" type="submit">{{ t('Log in') }}</button>
+          <input type="password" name="password" placeholder="{{ t('Password') }}" autocomplete="current-password" required aria-label="{{ t('Password') }}">
+          <a class="hl-join" href="{{ url_for('auth.join') }}">{{ t('Create a free profile') }}</a>
         </form>
-        <p class="small"><a href="{{ url_for('auth.forgot') }}">Forgot password?</a></p>
-        <a class="btn gold big" href="{{ url_for('auth.join') }}">Create a free profile</a>
-        <p class="small muted">For Indian families across the US · every profile checked by our team ·
-          <a href="{{ url_for('main.how') }}">How it works</a></p>
+        <div class="hl-links">
+          <a href="{{ url_for('auth.forgot') }}">{{ t('Forgot password?') }}</a>
+          <a href="{{ url_for('main.how') }}">{{ t('How it works') }}</a>
+        </div>
+        <p class="hl-note">{{ t('For Indian families across the US · every profile checked by our team') }}</p>
       </div>
     </div>
 

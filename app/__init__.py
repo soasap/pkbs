@@ -87,7 +87,10 @@ def create_app(test_config: dict | None = None) -> Flask:
         return {"C": choices, "site_name": app.config["SITE_NAME"], "art": art,
                 "ROLE_NAME": {1: "Member", 2: "Matchmaker", 3: "Super Admin"},
                 "PEDDA": "పెళ్ళి పెద్ద", "PEDDALU": "పెళ్ళి పెద్దలు", "ringing": _ringing(), "bell": _bell(),
+                "t": i18n.t, "LANG": i18n.lang(), "LANGS": i18n.LANGS,
                 "STEP_ICONS": forms.STEP_ICONS}
+
+    from app.services import i18n                         # Telugu / English (D75)
 
     def _bell():
         """Unread notifications for the bell in the header."""

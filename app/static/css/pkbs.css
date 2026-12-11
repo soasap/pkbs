@@ -632,3 +632,62 @@ table.sibs { width: 100%; border-collapse: collapse; margin-top: 8px; }
 table.sibs td { padding: 4px 6px 4px 0; font-size: .9rem; }
 table.sibs td:first-child { width: 84px; color: var(--muted); white-space: nowrap; }
 table.sibs select { width: 100%; }
+
+/* Saved searches box on the Search page (D73) */
+.saved-box { margin-top: 14px; }
+.saved-box h3 { margin: 0 0 8px; }
+.saved-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.saved-row a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* English / Telugu switch in the header (D75) */
+.lang-switch { margin-left: 6px; padding: 4px 12px; border: 1.5px solid var(--gold); border-radius: 999px; color: #fff3d6 !important;
+               font-weight: 700; text-decoration: none; white-space: nowrap; }
+.lang-switch:hover { background: var(--gold); color: #2b1a05 !important; }
+html[lang="te"] body { font-family: "Mandali", "Noto Sans Telugu", system-ui, sans-serif; }
+
+/* Spotlight badge on profile cards (D76) */
+.pcard .spot { display: inline-block; margin-right: 6px; color: #b5541b; font-size: .76rem; font-weight: 700; }
+
+/* Home sign-in panel (D77): slim, rich maroon with gold edges, smaller and sharper than the page around it */
+body.home .hero .hero-login { width: 100%; max-width: 360px; padding: 8px 11px 6px;
+  margin-top: clamp(6px, calc(100vh - 860px), 40px);   /* sits low on tall screens, never runs off short ones */ color: #5a0a20;
+  /* deep garnet inside, a polished gold gradient edge outside, a soft gold glow around it */
+  background: linear-gradient(180deg, #fffaf0 0%, #fbefd6 60%, #f4e0b6 100%) padding-box,             /* light champagne */
+              linear-gradient(135deg, #fbe7b0, #c99a4b 35%, #f3d28a 60%, #a8792f) border-box;
+  border: 1.5px solid transparent; border-radius: 14px;
+  box-shadow: 0 0 14px rgba(243, 210, 138, .18), 0 12px 28px rgba(30, 0, 8, .4), inset 0 1px 0 rgba(255, 255, 255, .8);
+  backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); }
+/* layout B: two columns, boxes left, buttons right; on phones one column */
+.hl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.hl-grid input { width: 100%; height: 29px; padding: 0 11px; margin: 0; font-size: .84rem; color: #4a0f1a;
+  background: #ffffff; border: 1.5px solid #d9b263; border-radius: 9px; box-shadow: inset 0 1px 2px rgba(90, 10, 32, .12); }
+.hl-grid input::placeholder { color: #a0716a; }
+.hl-grid input:focus { outline: none; border-color: #f3d28a; box-shadow: 0 0 0 3px rgba(243, 210, 138, .35); }
+.hl-grid .hl-go { width: 100%; }
+body.home .hero .hero-login .hl-grid a.hl-join { width: 100%; min-width: 0; margin: 0; height: 29px; line-height: 26px;
+  font-size: .78rem; white-space: nowrap; }
+@media (max-width: 520px) { .hl-grid { grid-template-columns: 1fr; } .hl-grid input[type=password] { order: -1; } .hl-grid input[type=email] { order: -2; } }
+/* light ivory boxes with a gold frame, dark maroon text */
+.hl-form input { flex: 1; min-width: 0; height: 29px; padding: 0 11px; margin: 0; font-size: .84rem; color: #4a0f1a;
+  background: #ffffff; border: 1.5px solid #d9b263; border-radius: 9px;
+  box-shadow: inset 0 1px 2px rgba(90, 10, 32, .12); }
+.hl-form input::placeholder { color: #a0716a; }
+.hl-form input:focus { outline: none; border-color: #f3d28a; box-shadow: 0 0 0 3px rgba(243, 210, 138, .35), inset 0 1px 2px rgba(90, 10, 32, .12); }
+/* Log in: deep maroon with a gold frame and gold letters */
+.hl-go { flex: none; height: 29px; padding: 0 13px; border: 1.5px solid #e4c06f; border-radius: 9px; cursor: pointer;
+  font: 700 .84rem/1 inherit; letter-spacing: .03em; color: #fbe3a4;
+  background: linear-gradient(180deg, #9a1b3d, #5e0a22); box-shadow: 0 4px 12px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 220, 160, .3); }
+.hl-go:hover { background: linear-gradient(180deg, #b12449, #6d0c28); color: #fff3d6; }
+.hl-links { display: flex; justify-content: space-between; margin: 5px 2px 0; font-size: .7rem; }
+body.home .hero .hero-login .hl-links a { color: #8a1538; font-weight: 600; text-decoration: none; }
+body.home .hero .hero-login .hl-links a:hover { color: #5a0a20; text-decoration: underline; }
+/* "Create a free profile": the main call to action, polished gold with maroon letters */
+body.home .hero .hero-login a.hl-join { display: block; width: 50%; min-width: 190px; margin: 6px auto 0; height: 30px; line-height: 27px; border-radius: 9px;
+  text-align: center; font-size: .84rem; font-weight: 800; letter-spacing: .04em; text-decoration: none; color: #5a0a20;
+  border: 1.5px solid #fbe7b0; background: linear-gradient(135deg, #fbe7b0 0%, #e3b860 45%, #f6d998 70%, #c4913c 100%);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .6); transition: filter .2s, transform .2s; }
+body.home .hero .hero-login a.hl-join:hover { filter: brightness(1.07); transform: translateY(-1px); }
+.hl-note { margin: 5px 0 0; font-size: .64rem; letter-spacing: .02em; color: #7a4a3a; text-align: center; }
+@media (max-width: 520px) { .hl-form { flex-wrap: wrap; } .hl-form input { flex: 1 1 100%; } .hl-go { width: 100%; } }
+/* short laptop screens: drop the small note so the sign-in panel never touches the bottom edge */
+@media (max-height: 800px) and (min-width: 900px) { body.home .hl-note { display: none; } }

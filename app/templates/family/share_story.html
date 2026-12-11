@@ -1,16 +1,15 @@
 {# A member shares their success story; the partner must agree, then a matchmaker approves it. First names only. #}
 {% extends "base.html" %}{% block title %}Share our story{% endblock %}
 {% block content %}
-<h1>Share your story</h1>
-<p class="muted">Found each other on PKBS? Tell other families! Only your first names and city are shown. Your partner must agree,
-  then our team checks it before it goes on the Success stories page.</p>
+<h1>{{ t('Share your story') }}</h1>
+<p class="muted">{{ t('Found each other on PKBS? Tell other families! Only your first names and city are shown. Your partner must agree, then our team checks it before it goes on the Success stories page.') }}</p>
 {% if conns %}
 <form class="card stack" method="post" style="max-width:720px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label>Your partner<select name="other">{% for c in conns %}<option value="{{ c.user_id }}">{{ c.first_name }}</option>{% endfor %}</select></label>
-  <label>Wedding date (optional)<input type="date" name="wedding_date"></label>
-  <label>City (optional)<input type="text" name="city" maxlength="80"></label>
-  <label>Your story<textarea name="story" maxlength="2000" required style="min-height:140px" placeholder="How you met, the pellichupulu, the families, the wedding..."></textarea></label>
-  <button class="btn gold">Send to my partner to agree</button>
+  <label>{{ t('Your partner') }}<select name="other">{% for c in conns %}<option value="{{ c.user_id }}">{{ c.first_name }}</option>{% endfor %}</select></label>
+  <label>{{ t('Wedding date (optional)') }}<input type="date" name="wedding_date"></label>
+  <label>{{ t('City (optional)') }}<input type="text" name="city" maxlength="80"></label>
+  <label>{{ t('Your story') }}<textarea name="story" maxlength="2000" required style="min-height:140px" placeholder="How you met, the pellichupulu, the families, the wedding..."></textarea></label>
+  <button class="btn gold">{{ t('Send to my partner to agree') }}</button>
 </form>
-{% else %}<div class="card"><p>You can share a story once you are connected with someone (you both accepted).</p></div>{% endif %}
+{% else %}<div class="card"><p>{{ t('You can share a story once you are connected with someone (you both accepted).') }}</p></div>{% endif %}
 {% endblock %}

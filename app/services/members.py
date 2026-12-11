@@ -33,7 +33,7 @@ def age(p) -> int | None:
 
 
 def profile(uid):
-    return db.query("SELECT p.*, u.email, u.is_active, u.plan, u.plan_until, u.role, u.email_verified, "
+    return db.query("SELECT p.*, u.email, u.is_active, u.plan, u.plan_until, u.boost_until, u.role, u.email_verified, "
                     "u.created_at AS joined_at, u.last_login_at FROM pk_profiles p JOIN pk_users u ON u.id = p.user_id "
                     "WHERE p.user_id = ?", (uid,), one=True)
 
@@ -155,16 +155,19 @@ def search(viewer, f: dict, page: int = 1):
         ok = [e for e in choices.EDUCATION if choices.EDU_RANK[e] >= choices.EDU_RANK[f["education_min"]]]
         where.append("p.education IN (" + ",".join("?" * len(ok)) + ")")
         params += ok
+    if f.get("_since"):                          # saved-search email: only profiles approved after this time
+        where.append("p.approved_at > ?")
+        params.append(f["_since"])
     if f.get("with_photo"):
         where.append("EXISTS (SELECT 1 FROM pk_photos ph WHERE ph.user_id = p.user_id AND ph.status = 'approved')")
     sql_where = " AND ".join(where)
     total = db.scalar(f"SELECT COUNT(*) AS n FROM pk_profiles p JOIN pk_users u ON u.id = p.user_id WHERE {sql_where}",
                       params) or 0
     order = "p.approved_at DESC" if f.get("sort") == "newest" else "u.last_login_at DESC"
-    rows = db.query(f"SELECT p.*, u.plan, u.plan_until, u.last_login_at FROM pk_profiles p "
+    rows = db.query(f"SELECT p.*, u.plan, u.plan_until, u.boost_until, u.last_login_at FROM pk_profiles p "
                     f"JOIN pk_users u ON u.id = p.user_id WHERE {sql_where} "
-                    f"ORDER BY CASE WHEN u.plan = 'premium' THEN 0 ELSE 1 END, {order} "
-                    f"LIMIT {PAGE_SIZE} OFFSET {(max(1, page) - 1) * PAGE_SIZE}", params)
+                    f"ORDER BY CASE WHEN u.boost_until > ? THEN 0 WHEN u.plan = 'premium' THEN 1 ELSE 2 END, {order} "
+                    f"LIMIT {PAGE_SIZE} OFFSET {(max(1, page) - 1) * PAGE_SIZE}", params + [db.now()])
     return rows, total
 
 
@@ -203,7 +206,7 @@ def suggested(viewer, limit=12):
     mine = profile(viewer["id"])
     if not mine or not mine.get("looking_for"):
         return []
-    rows = db.query(f"SELECT p.*, u.last_login_at, u.plan, u.plan_until FROM pk_profiles p JOIN pk_users u "
+    rows = db.query(f"SELECT p.*, u.last_login_at, u.plan, u.plan_until, u.boost_until FROM pk_profiles p JOIN pk_users u "
                     f"ON u.id = p.user_id WHERE {VISIBLE} AND p.user_id <> ? AND p.gender = ? "
                     f"AND NOT EXISTS (SELECT 1 FROM pk_interests i WHERE (i.from_id = ? AND i.to_id = p.user_id) "
                     f"OR (i.from_id = p.user_id AND i.to_id = ?)) "
@@ -211,7 +214,19 @@ def suggested(viewer, limit=12):
                     (viewer["id"], viewer["id"], viewer["id"], mine["looking_for"], viewer["id"], viewer["id"]))
     out = [r for r in rows if fits(mine, r) and fits(r, mine)]
     from app.services import scoring                       # smart match score, best first (D56)
-    return scoring.rank(mine, out, viewer["id"])[:limit]
+    ranked = scoring.rank(mine, out, viewer["id"])
+    ranked.sort(key=lambda r: 0 if is_spotlight(r) else 1)   # spotlight (D76) first, best score within each
+    return ranked[:limit]
+
+
+def is_spotlight(p) -> bool:
+    """Profile boost (D76): the Super Admin put this profile in the spotlight until boost_until."""
+    until = p.get("boost_until")
+    if not until:
+        return False
+    if isinstance(until, str):
+        until = datetime.fromisoformat(until)
+    return until > datetime.now()
 
 
 def card(p) -> dict:
@@ -222,7 +237,7 @@ def card(p) -> dict:
     return {"id": p["user_id"], "name": display_name(p), "line1": " · ".join(b for b in bits if b),
             "line2": " · ".join(x for x in [p.get("profession"), where] if x),
             "premium": p.get("plan") == "premium", "visited": bool(p.get("visited_at")),
-            "verified": bool(p.get("photo_verified_at")),
+            "verified": bool(p.get("photo_verified_at")), "spotlight": is_spotlight(p),
             "score": p.get("score"), "reasons": p.get("reasons") or []}
 
 

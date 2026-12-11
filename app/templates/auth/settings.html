@@ -1,41 +1,40 @@
 {# Account settings: password, hide profile, blocked list, delete account #}
 {% extends "base.html" %}{% block title %}Settings{% endblock %}
 {% block content %}
-<h1>Settings</h1>
+<h1>{{ t('Settings') }}</h1>
 <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
   <form class="card" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="password">
-    <h3>Change password</h3>
-    <label>Current password</label><input type="password" name="current" required>
-    <label>New password</label><input type="password" name="password" minlength="8" required>
-    <label>New password again</label><input type="password" name="confirm" minlength="8" required>
-    <div class="form-actions"><button class="btn small">Change password</button></div>
+    <h3>{{ t('Change password') }}</h3>
+    <label>{{ t('Current password') }}</label><input type="password" name="current" required>
+    <label>{{ t('New password') }}</label><input type="password" name="password" minlength="8" required>
+    <label>{{ t('New password again') }}</label><input type="password" name="confirm" minlength="8" required>
+    <div class="form-actions"><button class="btn small">{{ t('Change password') }}</button></div>
   </form>
   <form class="card" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="hide">
-    <h3>Hide my profile</h3>
-    <p class="small muted">Hidden profiles don't appear in search or matches. Your connections stay.</p>
+    <h3>{{ t('Hide my profile') }}</h3>
+    <p class="small muted">{{ t("Hidden profiles don't appear in search or matches. Your connections stay.") }}</p>
     <input type="hidden" name="hidden" value="{{ 0 if hidden else 1 }}">
     <button class="btn small line">{{ 'Show my profile again' if hidden else 'Hide my profile' }}</button>
-    <p class="small" style="margin-top:14px"><a href="{{ url_for('match.blocked') }}">People I blocked</a> · <a href="{{ url_for('match.shortlist') }}">My shortlist</a> · <a href="{{ url_for('billing.plans') }}">My plan</a></p>
+    <p class="small" style="margin-top:14px"><a href="{{ url_for('match.blocked') }}">{{ t('People I blocked') }}</a> · <a href="{{ url_for('match.shortlist') }}">{{ t('My shortlist') }}</a> · <a href="{{ url_for('billing.plans') }}">{{ t('My plan') }}</a></p>
   </form>
   {% if me.role == 1 %}
   <form class="card" method="post" action="{{ url_for('family.parents_login') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <h3>Parents' login</h3>
-    <p class="small muted">Give your mother and father their own password. They sign in with your email and that password,
-      and can look at profiles and shortlist. They cannot send messages or interests, or change your profile.</p>
-    {% if me.family_hash %}<p class="small"><span class="pill ok">On</span></p>{% endif %}
-    <label>Parents' password</label><input type="password" name="family_password" minlength="8">
+    <h3>{{ t("Parents' login") }}</h3>
+    <p class="small muted">{{ t('Give your mother and father their own password. They sign in with your email and that password, and can look at profiles and shortlist. They cannot send messages or interests, or change your profile.') }}</p>
+    {% if me.family_hash %}<p class="small"><span class="pill ok">{{ t('On') }}</span></p>{% endif %}
+    <label>{{ t("Parents' password") }}</label><input type="password" name="family_password" minlength="8">
     <div class="form-actions"><button class="btn small">{{ 'Change parents\' password' if me.family_hash else 'Turn on parents\' login' }}</button>
-      {% if me.family_hash %}<button class="btn small line" name="action" value="remove">Turn off</button>{% endif %}</div>
+      {% if me.family_hash %}<button class="btn small line" name="action" value="remove">{{ t('Turn off') }}</button>{% endif %}</div>
   </form>
   {% endif %}
   <form class="card" method="post" onsubmit="return confirm('Delete your account and profile for good?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete">
-    <h3>Delete my account</h3>
-    <p class="small muted">This removes your profile, photos, interests and messages. It cannot be undone.</p>
-    <label for="reason">Why are you leaving? (optional, helps us improve)</label>
-    <select id="reason" name="reason"><option value="">Rather not say</option>{% for r in leave_reasons %}<option>{{ r }}</option>{% endfor %}</select>
-    <label for="note">Anything else? (optional)</label><input id="note" type="text" name="note" maxlength="300">
-    <label>Your password</label><input type="password" name="current" required>
-    <div class="form-actions"><button class="btn small danger">Delete for good</button></div>
+    <h3>{{ t('Delete my account') }}</h3>
+    <p class="small muted">{{ t('This removes your profile, photos, interests and messages. It cannot be undone.') }}</p>
+    <label for="reason">{{ t('Why are you leaving? (optional, helps us improve)') }}</label>
+    <select id="reason" name="reason"><option value="">{{ t('Rather not say') }}</option>{% for r in leave_reasons %}<option>{{ r }}</option>{% endfor %}</select>
+    <label for="note">{{ t('Anything else? (optional)') }}</label><input id="note" type="text" name="note" maxlength="300">
+    <label>{{ t('Your password') }}</label><input type="password" name="current" required>
+    <div class="form-actions"><button class="btn small danger">{{ t('Delete for good') }}</button></div>
   </form>
 </div>
 {% endblock %}

@@ -5,33 +5,33 @@
 <div class="two">
   <aside class="stack">
     <div class="card">
-      <div class="step-head"><h2>Hello{% if p.first_name %}, {{ p.first_name }}{% endif %}</h2>
+      <div class="step-head"><h2>{{ t('Hello') }}{% if p.first_name %}, {{ p.first_name }}{% endif %}</h2>
         {# My own main photo, or a man's / woman's picture matching my profile, with a link to add or change it #}
         <figure class="step-me">
           <img class="step-art" src="{{ url_for('profile.photo', photo_id=my_photo) if my_photo else art('basics', p.gender) }}" alt="{{ 'My photo' if my_photo else '' }}">
-          <a class="small" href="{{ url_for('profile.my_photos') }}">{{ '📷 Change my picture' if my_photo else '📷 Add my picture' }}</a>
+          <a class="small" href="{{ url_for('profile.my_photos') }}">📷 {{ t('Change my picture' if my_photo else 'Add my picture') }}</a>
         </figure></div>
       <p class="small muted">Profile number {{ ref }}</p>
       {% set st = {'draft': ('warn','Not sent yet'), 'pending': ('warn','Waiting for check'), 'approved': ('ok','Live'), 'rejected': ('bad','Needs a change')}[p.status] %}
-      <p>Status: <span class="pill {{ st[0] }}">{{ st[1] }}</span>{% if p.hidden %} <span class="pill">Hidden</span>{% endif %}</p>
+      <p>{{ t('Status:') }} <span class="pill {{ st[0] }}">{{ st[1] }}</span>{% if p.hidden %} <span class="pill">{{ t('Hidden') }}</span>{% endif %}</p>
       <p class="small">Profile {{ score }}% complete</p>
       <div class="bar"><span style="width:{{ score }}%"></span></div>
-      {% if p.status == 'rejected' and p.reject_reason %}<p class="small" style="margin-top:10px"><b>From our team:</b> {{ p.reject_reason }}</p>{% endif %}
+      {% if p.status == 'rejected' and p.reject_reason %}<p class="small" style="margin-top:10px"><b>{{ t('From our team:') }}</b> {{ p.reject_reason }}</p>{% endif %}
       {% if not me.email_verified %}
         <form method="post" action="{{ url_for('auth.resend_verify') }}" style="margin-top:12px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <p class="small">Please confirm your email (check your inbox).</p>
-          <button class="btn small line">Send the email again</button>
+          <p class="small">{{ t('Please confirm your email (check your inbox).') }}</p>
+          <button class="btn small line">{{ t('Send the email again') }}</button>
         </form>
       {% endif %}
       {% if p.status in ('draft', 'rejected') %}
         <form method="post" action="{{ url_for('profile.submit') }}" style="margin-top:12px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="btn" {% if missing %}disabled title="Finish the missing parts first"{% endif %}>Send my profile for checking</button>
+          <button class="btn" {% if missing %}disabled title="Finish the missing parts first"{% endif %}>{{ t('Send my profile for checking') }}</button>
         </form>
         {% if missing %}<p class="small muted">Still needed: {{ missing|join(', ')|replace('_', ' ') }}.</p>{% endif %}
       {% endif %}
     </div>
     <nav class="card side-menu" aria-label="Edit my profile">
-      <b class="side-title">Edit my profile</b>
+      <b class="side-title">{{ t('Edit my profile') }}</b>
       {% set colours = ['var(--brand)', 'var(--green)', 'var(--teal)', 'var(--orange)'] %}
       {% for s in order %}
         {% if s == 'photos' %}{% set done = has_photo %}{% else %}
@@ -40,54 +40,54 @@
           {% set done = ns.ok and req %}{% endif %}
         <a href="{{ url_for('profile.edit', step=s) }}" style="--c: {{ colours[loop.index0 % 4] }}">
           <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true">{{ STEP_ICONS[s] | safe }}</svg></span>
-          <span class="lbl">{{ steps[s][0] if s in steps else 'Photos' }}</span>
+          <span class="lbl">{{ t(steps[s][0] if s in steps else 'Photos') }}</span>
           {% if done %}<i class="ok" aria-label="done">&#10003;</i>{% else %}<i class="todo" aria-label="to do"></i>{% endif %}
         </a>
       {% endfor %}
       <a href="{{ url_for('family.references') }}" style="--c: var(--teal)">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c0-3 3-6 6-6s6 3 6 6M10 20c0-3 3-6 6-6s6 3 6 6"/></svg></span>
-        <span class="lbl">References (two family elders)</span></a>
+        <span class="lbl">{{ t('References (two family elders)') }}</span></a>
       <a href="{{ url_for('family.share_story') }}" style="--c: var(--orange)">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14" r="5"/><circle cx="15" cy="14" r="5"/></svg></span>
-        <span class="lbl">Share our success story</span></a>
+        <span class="lbl">{{ t('Share our success story') }}</span></a>
       <a href="{{ url_for('extras.my_video') }}" style="--c: var(--brand)">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/></svg></span>
-        <span class="lbl">{{ 'My video' if has_video else 'Add a 30-second video' }}</span></a>
+        <span class="lbl">{{ t('My video' if has_video else 'Add a 30-second video') }}</span></a>
       <a href="{{ url_for('extras.selfie') }}" style="--c: var(--green)">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/><path d="M16 4l2 2 4-4"/></svg></span>
-        <span class="lbl">{{ 'Photos verified ✔' if p.photo_verified_at else 'Verify my photos (selfie)' }}</span></a>
+        <span class="lbl">{{ t('Photos verified ✔' if p.photo_verified_at else 'Verify my photos (selfie)') }}</span></a>
       <a href="{{ url_for('extras.today') }}" style="--c: var(--orange)">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg></span>
-        <span class="lbl">Today's 5 matches</span></a>
+        <span class="lbl">{{ t("Today's 5 matches") }}</span></a>
       <a href="{{ url_for('extras.install_app') }}" style="--c: var(--teal)">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
-        <span class="lbl">Get the app on my phone</span></a>
+        <span class="lbl">{{ t('Get the app on my phone') }}</span></a>
       <a class="see" href="{{ url_for('profile.view', uid=me.id) }}" style="--c: var(--gold, #c9a15a)">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
-        <span class="lbl">See my profile as others see it</span></a>
+        <span class="lbl">{{ t('See my profile as others see it') }}</span></a>
     </nav>
   </aside>
   <section class="stack">
     <div class="grid counts">
-      <a class="card" href="{{ url_for('match.interests') }}"><h3>{{ counts.new_interests }}</h3><p class="small muted">New interests</p></a>
-      <a class="card" href="{{ url_for('match.interests', box='accepted') }}"><h3>{{ counts.accepted }}</h3><p class="small muted">Connected</p></a>
-      <a class="card" href="{{ url_for('match.inbox') }}"><h3>{{ counts.unread }}</h3><p class="small muted">Unread messages</p></a>
-      <a class="card" href="{{ url_for('match.visitors') }}"><h3>{{ counts.visitors }}</h3><p class="small muted">Profile views</p></a>
+      <a class="card" href="{{ url_for('match.interests') }}"><h3>{{ counts.new_interests }}</h3><p class="small muted">{{ t('New interests') }}</p></a>
+      <a class="card" href="{{ url_for('match.interests', box='accepted') }}"><h3>{{ counts.accepted }}</h3><p class="small muted">{{ t('Connected') }}</p></a>
+      <a class="card" href="{{ url_for('match.inbox') }}"><h3>{{ counts.unread }}</h3><p class="small muted">{{ t('Unread messages') }}</p></a>
+      <a class="card" href="{{ url_for('match.visitors') }}"><h3>{{ counts.visitors }}</h3><p class="small muted">{{ t('Profile views') }}</p></a>
     </div>
     {% for st in stories_waiting %}<div class="card meet-card"><b>💍 {{ st.a_name }} wants to share your story</b>
       <p class="small" style="white-space:pre-line">{{ st.story }}</p>
       <form method="post" action="{{ url_for('family.agree_story', sid=st.id) }}" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn small gold" name="answer" value="yes">I agree</button><button class="btn small line" name="answer" value="no">No, thank you</button></form></div>{% endfor %}
+        <button class="btn small gold" name="answer" value="yes">{{ t('I agree') }}</button><button class="btn small line" name="answer" value="no">{{ t('No, thank you') }}</button></form></div>{% endfor %}
     {% if visit %}<div class="card meet-card"><b>🏠 Home visit booked: {{ (visit.starts_at|string)[:16]|replace('T', ' ') }}</b>
       <span class="small"> with {{ PEDDA }}{{ ' ' ~ visit.mm_name if visit.mm_name }} · <a href="{{ url_for('family.book_visit') }}">change</a></span></div>
-    {% elif not p.visited_at %}<div class="card meet-card"><b>🏠 Book your home visit.</b> Your {{ PEDDA }} meets your family at home before Premium opens.
-      <a class="btn small gold" href="{{ url_for('family.book_visit') }}" style="margin-left:8px">Choose a time</a></div>{% endif %}
-    {% if meetings %}<div class="card meet-card"><b>💐 Your pellichupulu</b>
+    {% elif not p.visited_at %}<div class="card meet-card"><b>🏠 {{ t('Book your home visit.') }}</b> Your {{ PEDDA }} meets your family at home before Premium opens.
+      <a class="btn small gold" href="{{ url_for('family.book_visit') }}" style="margin-left:8px">{{ t('Choose a time') }}</a></div>{% endif %}
+    {% if meetings %}<div class="card meet-card"><b>💐 {{ t('Your pellichupulu') }}</b>
       {% for m in meetings %}<div>{{ (m.meet_at|string)[:16] }} · with <a href="{{ url_for('profile.view', uid=m.other_id) }}">{{ m.other }}</a>'s family · {{ m.place }}</div>{% endfor %}</div>{% endif %}
-    {% if not has_photo %}<div class="card"><b>Add a photo.</b> Profiles with a photo get many more interests. <a href="{{ url_for('profile.my_photos') }}">Add one now</a>.</div>{% endif %}
+    {% if not has_photo %}<div class="card"><b>{{ t('Add a photo.') }}</b> {{ t('Profiles with a photo get many more interests.') }} <a href="{{ url_for('profile.my_photos') }}">{{ t('Add one now') }}</a>.</div>{% endif %}
     <div>
-      <h2>Today's 5 for you <a class="small" href="{{ url_for('match.matches') }}" style="font-weight:normal">· see all matches</a></h2>
-      {% if p.status != 'approved' %}<p class="muted">Matches appear here once your profile is live.</p>
+      <h2>{{ t("Today's 5 for you") }} <a class="small" href="{{ url_for('match.matches') }}" style="font-weight:normal">· {{ t('see all matches') }}</a></h2>
+      {% if p.status != 'approved' %}<p class="muted">{{ t('Matches appear here once your profile is live.') }}</p>
       {% elif not suggestions %}<p class="muted">No new mutual matches today. Try widening your <a href="{{ url_for('profile.edit', step='partner') }}">partner preferences</a>, or <a href="{{ url_for('match.search') }}">search</a>.</p>
       {% else %}<div class="grid">{% for c in suggestions %}{% include "partials/card.html" %}{% endfor %}</div>{% endif %}
     </div>

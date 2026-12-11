@@ -1,7 +1,7 @@
 {# D54: family meetups our matchmakers hold in each state at festival times. Members say who is coming. #}
 {% extends "base.html" %}{% block title %}Meetups{% endblock %}
 {% block content %}
-<h1>Family meetups</h1>
+<h1>{{ t('Family meetups') }}</h1>
 <p class="muted">Our {{ PEDDALU }} bring families together at festival times. {% if my_state %}Meetups in {{ my_state }} come first.{% endif %}</p>
 <div class="fam-grid">
   {% for e in rows %}<div class="card fam-card">
@@ -10,21 +10,21 @@
     {% if e.note %}<p class="small">{{ e.note }}</p>{% endif %}
     <p class="small muted">{{ e.families }} famil{{ 'y' if e.families == 1 else 'ies' }} · {{ e.people }} people coming</p>
     {% if me.role == 1 %}<form method="post" action="{{ url_for('family.rsvp', eid=e.id) }}" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      {% if e.going %}<span class="pill ok">You are coming</span><button class="btn tiny line">Can't come</button>
-      {% else %}<select name="people" aria-label="How many people">{% for n in range(1, 11) %}<option>{{ n }}</option>{% endfor %}</select><button class="btn tiny">We'll come</button>{% endif %}</form>{% endif %}
-    {% if me.role >= ROLE_ADMIN %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny line" name="delete" value="{{ e.id }}">Remove</button></form>{% endif %}
-  </div>{% else %}<p class="muted">No meetups planned yet.</p>{% endfor %}
+      {% if e.going %}<span class="pill ok">{{ t('You are coming') }}</span><button class="btn tiny line">{{ t("Can't come") }}</button>
+      {% else %}<select name="people" aria-label="How many people">{% for n in range(1, 11) %}<option>{{ n }}</option>{% endfor %}</select><button class="btn tiny">{{ t("We'll come") }}</button>{% endif %}</form>{% endif %}
+    {% if me.role >= ROLE_ADMIN %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny line" name="delete" value="{{ e.id }}">{{ t('Remove') }}</button></form>{% endif %}
+  </div>{% else %}<p class="muted">{{ t('No meetups planned yet.') }}</p>{% endfor %}
 </div>
 {% if me.role >= ROLE_ADMIN %}
 <form class="card stack" method="post" style="margin-top:16px;max-width:620px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <h2>Plan a meetup</h2>
-  <label>Title<input type="text" name="title" maxlength="120" required placeholder="Sankranti family get-together"></label>
-  <label>Date and time<input type="datetime-local" name="starts_at" required></label>
-  <label>State<select name="state" autocomplete="pkbs-no-autofill" required>{% for s in C.US_STATES %}<option>{{ s }}</option>{% endfor %}</select></label>
-  <label>City<input type="text" name="city" autocomplete="pkbs-no-autofill" maxlength="80"></label>
-  <label>Place<input type="text" name="place" maxlength="200" placeholder="Temple hall, park..."></label>
-  <label>Note<input type="text" name="note" maxlength="500"></label>
-  <button class="btn small">Add meetup</button>
+  <h2>{{ t('Plan a meetup') }}</h2>
+  <label>{{ t('Title') }}<input type="text" name="title" maxlength="120" required placeholder="Sankranti family get-together"></label>
+  <label>{{ t('Date and time') }}<input type="datetime-local" name="starts_at" required></label>
+  <label>{{ t('State') }}<select name="state" autocomplete="pkbs-no-autofill" required>{% for s in C.US_STATES %}<option>{{ s }}</option>{% endfor %}</select></label>
+  <label>{{ t('City') }}<input type="text" name="city" autocomplete="pkbs-no-autofill" maxlength="80"></label>
+  <label>{{ t('Place') }}<input type="text" name="place" maxlength="200" placeholder="Temple hall, park..."></label>
+  <label>{{ t('Note') }}<input type="text" name="note" maxlength="500"></label>
+  <button class="btn small">{{ t('Add meetup') }}</button>
 </form>
 {% endif %}
 {% endblock %}

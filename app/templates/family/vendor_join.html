@@ -2,25 +2,25 @@
 {% extends "base.html" %}{% block title %}List your wedding business{% endblock %}
 {% block content %}
 <div class="card" style="max-width:760px">
-<h1>List your wedding business</h1>
+<h1>{{ t('List your wedding business') }}</h1>
 <p class="muted">Priests, caterers, halls, decorators, photographers, mehendi artists and musicians: reach Indian families
   across the US at the moment they plan a wedding. A PKBS matchmaker in your state will contact you, and may visit;
-  verified businesses get a gold <b>✓ Verified by PKBS</b> seal.</p>
+  verified businesses get a gold <b>{{ t('✓ Verified by PKBS') }}</b> {{ t('seal.') }}</p>
 <form method="post" class="fields">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="fld" style="position:absolute;left:-5000px" aria-hidden="true"><input type="text" name="website_url" tabindex="-1" autocomplete="off"></div>
-  <div class="fld"><label>Kind of business *</label><select name="kind" required><option value="">Choose</option>{% for k in kinds %}<option {{ 'selected' if f.get('kind') == k }}>{{ k }}</option>{% endfor %}</select></div>
-  <div class="fld"><label>Business name *</label><input type="text" name="name" maxlength="120" required value="{{ f.get('name', '') }}"></div>
-  <div class="fld"><label>Your name</label><input type="text" name="contact_name" maxlength="80" value="{{ f.get('contact_name', '') }}"></div>
-  <div class="fld"><label>Email *</label><input type="email" name="email" maxlength="255" required value="{{ f.get('email', '') }}"></div>
+  <div class="fld"><label>{{ t('Kind of business *') }}</label><select name="kind" required><option value="">{{ t('Choose') }}</option>{% for k in kinds %}<option {{ 'selected' if f.get('kind') == k }}>{{ k }}</option>{% endfor %}</select></div>
+  <div class="fld"><label>{{ t('Business name *') }}</label><input type="text" name="name" maxlength="120" required value="{{ f.get('name', '') }}"></div>
+  <div class="fld"><label>{{ t('Your name') }}</label><input type="text" name="contact_name" maxlength="80" value="{{ f.get('contact_name', '') }}"></div>
+  <div class="fld"><label>{{ t('Email *') }}</label><input type="email" name="email" maxlength="255" required value="{{ f.get('email', '') }}"></div>
   {# left: State then City, one under the other; right: Phone, Website #}
-  <div class="fld"><label>State *</label><select name="state" autocomplete="pkbs-no-autofill" required><option value="">Choose</option>{% for s in C.US_STATES %}<option {{ 'selected' if f.get('state') == s }}>{{ s }}</option>{% endfor %}</select></div>
-  <div class="fld"><label>Phone *</label><input type="text" name="phone" maxlength="30" required value="{{ f.get('phone', '') }}"></div>
-  <div class="fld"><label>City</label><input type="text" name="city" autocomplete="pkbs-no-autofill" maxlength="80" value="{{ f.get('city', '') }}"></div>
-  <div class="fld"><label>Website</label><input type="text" name="website" maxlength="200" value="{{ f.get('website', '') }}"></div>
-  <div class="fld"><label>Price range</label><select name="price_range"><option value="">Choose</option>{% for p in prices %}<option>{{ p }}</option>{% endfor %}</select></div>
-  <div class="fld wide"><label>About your business</label><textarea name="about" maxlength="1000" style="min-height:90px" placeholder="What you do, languages, cuisines, areas you serve...">{{ f.get('about', '') }}</textarea></div>
-  <div class="fld wide"><button class="btn gold">Send for approval</button></div>
+  <div class="fld"><label>{{ t('State *') }}</label><select name="state" autocomplete="pkbs-no-autofill" required><option value="">{{ t('Choose') }}</option>{% for s in C.US_STATES %}<option {{ 'selected' if f.get('state') == s }}>{{ s }}</option>{% endfor %}</select></div>
+  <div class="fld"><label>{{ t('Phone *') }}</label><input type="text" name="phone" maxlength="30" required value="{{ f.get('phone', '') }}"></div>
+  <div class="fld"><label>{{ t('City') }}</label><input type="text" name="city" autocomplete="pkbs-no-autofill" maxlength="80" value="{{ f.get('city', '') }}"></div>
+  <div class="fld"><label>{{ t('Website') }}</label><input type="text" name="website" maxlength="200" value="{{ f.get('website', '') }}"></div>
+  <div class="fld"><label>{{ t('Price range') }}</label><select name="price_range"><option value="">{{ t('Choose') }}</option>{% for p in prices %}<option>{{ p }}</option>{% endfor %}</select></div>
+  <div class="fld wide"><label>{{ t('About your business') }}</label><textarea name="about" maxlength="1000" style="min-height:90px" placeholder="What you do, languages, cuisines, areas you serve...">{{ f.get('about', '') }}</textarea></div>
+  <div class="fld wide"><button class="btn gold">{{ t('Send for approval') }}</button></div>
 </form>
 </div>
 {% endblock %}

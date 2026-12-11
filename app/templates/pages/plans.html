@@ -1,30 +1,30 @@
 {# Free and Premium plans #}
 {% extends "base.html" %}{% block title %}Plans{% endblock %}
 {% block content %}
-<h1>Plans</h1>
+<h1>{{ t('Plans') }}</h1>
 <div class="grid" style="max-width:860px">
   <div class="card">
-    <h2>Free</h2>
+    <h2>{{ t('Free') }}</h2>
     <ul class="small">
-      <li>Create a checked profile with photos</li><li>See suggested matches and search</li>
-      <li>Send {{ config.FREE_INTERESTS_PER_DAY }} interests a day</li><li>Accept interests</li>
-      <li>Talk with any Premium member who connects with you</li>
+      <li>{{ t('Create a checked profile with photos') }}</li><li>{{ t('See suggested matches and search') }}</li>
+      <li>Send {{ config.FREE_INTERESTS_PER_DAY }} interests a day</li><li>{{ t('Accept interests') }}</li>
+      <li>{{ t('Talk with any Premium member who connects with you') }}</li>
     </ul>
   </div>
   <div class="card" style="border:2px solid #c9973b">
-    <h2>Premium ★</h2>
+    <h2>{{ t('Premium ★') }}</h2>
     <ul class="small">
-      <li>See contact details and chat with everyone you connect with</li><li>Unlimited interests</li>
-      <li>See who viewed your profile</li><li>Show higher in search</li>
+      <li>{{ t('See contact details and chat with everyone you connect with') }}</li><li>{{ t('Unlimited interests') }}</li>
+      <li>{{ t('See who viewed your profile') }}</li><li>{{ t('Show higher in search') }}</li>
     </ul>
     {% if ready and me %}
       <form method="post" action="{{ url_for('billing.checkout') }}" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn" name="plan" value="monthly">Monthly</button>
-        <button class="btn gold" name="plan" value="yearly">Yearly (best value)</button>
+        <button class="btn" name="plan" value="monthly">{{ t('Monthly') }}</button>
+        <button class="btn gold" name="plan" value="yearly">{{ t('Yearly (best value)') }}</button>
       </form>
-      {% if is_premium and me.stripe_customer %}<form method="post" action="{{ url_for('billing.manage') }}" style="margin-top:10px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn line small">Manage or cancel</button></form>{% endif %}
-    {% elif ready %}<a class="btn" href="{{ url_for('auth.join') }}">Join to upgrade</a>
-    {% else %}<p class="pill">Coming soon</p>{% endif %}
+      {% if is_premium and me.stripe_customer %}<form method="post" action="{{ url_for('billing.manage') }}" style="margin-top:10px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn line small">{{ t('Manage or cancel') }}</button></form>{% endif %}
+    {% elif ready %}<a class="btn" href="{{ url_for('auth.join') }}">{{ t('Join to upgrade') }}</a>
+    {% else %}<p class="pill">{{ t('Coming soon') }}</p>{% endif %}
   </div>
 </div>
 {% endblock %}

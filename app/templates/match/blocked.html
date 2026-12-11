@@ -1,8 +1,8 @@
 {# Members I blocked #}
 {% extends "base.html" %}{% block title %}Blocked{% endblock %}
 {% block content %}
-<h1>People I blocked</h1>
-{% if not rows %}<div class="card muted">You haven't blocked anyone.</div>{% endif %}
+<h1>{{ t('People I blocked') }}</h1>
+{% if not rows %}<div class="card muted">{{ t("You haven't blocked anyone.") }}</div>{% endif %}
 {% for r in rows %}<div class="card row" style="justify-content:space-between;margin-bottom:8px"><span>{{ r.first_name or 'Member' }} {{ (r.last_name or '')[:1] }}</span>
-  <form method="post" action="{{ url_for('match.block', uid=r.target_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="undo" value="1"><button class="btn small line">Unblock</button></form></div>{% endfor %}
+  <form method="post" action="{{ url_for('match.block', uid=r.target_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="undo" value="1"><button class="btn small line">{{ t('Unblock') }}</button></form></div>{% endfor %}
 {% endblock %}

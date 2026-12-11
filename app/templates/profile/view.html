@@ -14,7 +14,7 @@
         <div class="pcard"><div class="ph"><span class="ini">{{ name[:1] }}</span></div></div>
         <p class="small muted" style="margin-top:8px">{% if p.photo_visibility == 'accepted' %}Photos are shown after they accept your interest.{% else %}No photos to show.{% endif %}</p>
       {% endif %}
-      {% if video %}<p class="small" style="margin:10px 0 4px"><b>🎥 Video</b>{{ ' (waiting for check)' if video == 'pending' }}</p>
+      {% if video %}<p class="small" style="margin:10px 0 4px"><b>{{ t('🎥 Video') }}</b>{{ ' (waiting for check)' if video == 'pending' }}</p>
         <video class="vid" src="{{ url_for('extras.video', uid=p.user_id) }}" controls playsinline preload="metadata"></video>{% endif %}
     </div>
     {% if not mine and me.role >= ROLE_ADMIN %}
@@ -33,7 +33,7 @@
     <div class="card stack" id="meet">
       <b>💐 Pellichupulu</b>
       {% for m in staff.meetings %}<div class="small">{{ (m.meet_at|string)[:16] }} with <a href="{{ url_for('profile.view', uid=m.other_id) }}">{{ m.other }}</a> · {{ m.place }} <span class="pill {{ 'ok' if m.status == 'done' else ('bad' if m.status == 'cancelled' else 'warn') }}">{{ m.status }}</span>
-        {% if m.status == 'planned' %}<form method="post" action="{{ url_for('family.meeting_status', mid=m.id, status='done') }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny">Done</button></form><form method="post" action="{{ url_for('family.meeting_status', mid=m.id, status='cancelled') }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny line">Cancel</button></form>{% endif %}</div>{% endfor %}
+        {% if m.status == 'planned' %}<form method="post" action="{{ url_for('family.meeting_status', mid=m.id, status='done') }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny">{{ t('Done') }}</button></form><form method="post" action="{{ url_for('family.meeting_status', mid=m.id, status='cancelled') }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny line">{{ t('Cancel') }}</button></form>{% endif %}</div>{% endfor %}
       {% if staff.connections %}
       <form method="post" action="{{ url_for('family.arrange_meeting', uid=p.user_id) }}" class="stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -64,63 +64,88 @@
     <form class="stack" method="post" action="{{ url_for('admin.email_member', uid=p.user_id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <span class="small muted">From <b>PKBS &lt;contact@pkbs.com&gt;</b> straight to their inbox; also saved in the customer log.</span>
-      <label for="em-subject" class="sr-only">Subject</label>
+      <label for="em-subject" class="sr-only">{{ t('Subject') }}</label>
       <input id="em-subject" type="text" name="subject" maxlength="150" required placeholder="Subject, e.g. Your home visit on Saturday">
-      <label for="em-message" class="sr-only">Message</label>
+      <label for="em-message" class="sr-only">{{ t('Message') }}</label>
       <textarea id="em-message" name="message" maxlength="4000" required style="min-height:90px" placeholder="Namaste! ..."></textarea>
-      <div class="row"><button class="btn small gold">Send</button></div>
+      <div class="row"><button class="btn small gold">{{ t('Send') }}</button></div>
     </form>
     </details>
+    {% endif %}
+    {% if me.role >= ROLE_SUPER and not mine and p.role == 1 %}
+    {# D74: Super Admin turns Premium on by hand after the family pays PKBS directly #}
+    <form class="card stack premium-box" id="premium" method="post" action="{{ url_for('admin.give_premium', uid=p.user_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <b>⭐ Premium</b>
+      {% if p.plan == 'premium' and p.plan_until %}<span class="small ok">On until {{ (p.plan_until|string)[:10] }}</span>{% else %}<span class="small muted">Free member</span>{% endif %}
+      <label class="small" for="pm_months">Give Premium for</label>
+      <select id="pm_months" name="months"><option value="">{{ t('Choose') }}</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option>
+        {% if p.plan == 'premium' %}<option value="remove">Take Premium away</option>{% endif %}</select>
+      <label class="small" for="pm_paid">{{ t('Paid by') }}</label>
+      <select id="pm_paid" name="paid_by"><option value="">{{ t('Choose') }}</option>{% for x in ['Zelle', 'Cash', 'Check', 'Card', 'Bank transfer', 'Free / gift'] %}<option>{{ x }}</option>{% endfor %}</select>
+      <input type="text" name="note" maxlength="300" placeholder="Note (e.g. paid after home visit)" aria-label="Note">
+      <button class="btn small gold">{{ t('Save') }}</button>
+      <span class="small muted">Saved in the customer log. If Premium is still on, the months are added on top.</span>
+    </form>
+    {# D76: profile boost / spotlight: shows first in matches and search for a few days #}
+    <form class="card stack premium-box" method="post" action="{{ url_for('admin.spotlight', uid=p.user_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <b>🚀 Spotlight (profile boost)</b>
+      {% if p.boost_until and (p.boost_until|string) > now_str %}<span class="small ok">On until {{ (p.boost_until|string)[:10] }}</span>{% else %}<span class="small muted">Not in the spotlight</span>{% endif %}
+      <select name="days" aria-label="Spotlight days"><option value="">{{ t('Choose') }}</option><option value="7">7 days</option><option value="15">15 days</option><option value="30">30 days</option><option value="end">End spotlight</option></select>
+      <select name="paid_by" aria-label="Paid by"><option value="">{{ t('Paid by') }}</option>{% for x in ['Zelle', 'Cash', 'Check', 'Card', 'Bank transfer', 'Free / gift'] %}<option>{{ x }}</option>{% endfor %}</select>
+      <button class="btn small gold">{{ t('Save') }}</button>
+    </form>
     {% endif %}
     {% if not mine %}
     <div class="card stack">
       {% if not interest %}
         <form method="post" action="{{ url_for('match.send_interest', uid=p.user_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <label for="note">A short note (optional)</label>
+          <label for="note">{{ t('A short note (optional)') }}</label>
           <textarea id="note" name="note" maxlength="300" style="min-height:70px" placeholder="Hello, we liked your profile..."></textarea>
-          <div class="form-actions"><button class="btn">Send interest</button></div>
+          <div class="form-actions"><button class="btn">{{ t('Send interest') }}</button></div>
         </form>
-      {% elif interest.status == 'sent' and interest.from_id == me.id %}<p><span class="pill warn">Interest sent</span> Waiting for their answer.</p>
-      {% elif interest.status == 'sent' %}<p><span class="pill">They are interested in you</span></p><a class="btn small" href="{{ url_for('match.interests') }}">Answer</a>
-      {% elif interest.status == 'accepted' %}<p><span class="pill ok">Connected</span></p>
-        {% if contact %}<a class="btn" href="{{ url_for('match.thread', uid=p.user_id) }}">Send a message</a>{% else %}<a class="btn gold" href="{{ url_for('billing.plans') }}">Upgrade to chat</a>{% endif %}
-      {% else %}<p class="small muted">Not taken further.</p>{% endif %}
+      {% elif interest.status == 'sent' and interest.from_id == me.id %}<p><span class="pill warn">{{ t('Interest sent') }}</span> {{ t('Waiting for their answer.') }}</p>
+      {% elif interest.status == 'sent' %}<p><span class="pill">{{ t('They are interested in you') }}</span></p><a class="btn small" href="{{ url_for('match.interests') }}">{{ t('Answer') }}</a>
+      {% elif interest.status == 'accepted' %}<p><span class="pill ok">{{ t('Connected') }}</span></p>
+        {% if contact %}<a class="btn" href="{{ url_for('match.thread', uid=p.user_id) }}">{{ t('Send a message') }}</a>{% else %}<a class="btn gold" href="{{ url_for('billing.plans') }}">{{ t('Upgrade to chat') }}</a>{% endif %}
+      {% else %}<p class="small muted">{{ t('Not taken further.') }}</p>{% endif %}
       <form method="post" action="{{ url_for('match.toggle_shortlist', uid=p.user_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">{{ 'Remove from shortlist' if shortlisted else 'Shortlist' }}</button></form>
-      <div class="row small"><a href="{{ url_for('match.report', uid=p.user_id) }}">Report</a>
-        <form method="post" action="{{ url_for('match.block', uid=p.user_id) }}" onsubmit="return confirm('Block this member?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">Block</button></form></div>
+      <div class="row small"><a href="{{ url_for('match.report', uid=p.user_id) }}">{{ t('Report') }}</a>
+        <form method="post" action="{{ url_for('match.block', uid=p.user_id) }}" onsubmit="return confirm('Block this member?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">{{ t('Block') }}</button></form></div>
     </div>
     {% else %}
-      <div class="card small">This is how others see your profile. <a href="{{ url_for('main.dashboard') }}">Back to my page</a></div>
+      <div class="card small">{{ t('This is how others see your profile.') }} <a href="{{ url_for('main.dashboard') }}">{{ t('Back to my page') }}</a></div>
     {% endif %}
   </aside>
   <section class="card">
     <h1>{{ name }}</h1>
     {% if p.visited_at or refs_ok or p.photo_verified_at %}<div class="badges">{% endif %}
     {% if p.visited_at %}<div class="seal" title="A PKBS matchmaker visited this family at home and checked the details in person">
-      <span class="seal-ico">🏠</span><span><b>Visited at home</b><br><small>by {{ PEDDA }}{{ ' ' ~ visited_by if visited_by }} · {{ (p.visited_at|string)[:10] }}</small></span></div>{% endif %}
+      <span class="seal-ico">🏠</span><span><b>{{ t('Visited at home') }}</b><br><small>by {{ PEDDA }}{{ ' ' ~ visited_by if visited_by }} · {{ (p.visited_at|string)[:10] }}</small></span></div>{% endif %}
     {% if refs_ok %}<span class="pill ok">✓ {{ refs_ok }} reference{{ 's' if refs_ok > 1 }} confirmed</span>{% endif %}
-    {% if p.photo_verified_at %}<span class="pill ok" title="A live selfie was compared with the photos by a matchmaker">✔ Photo verified</span>{% endif %}
+    {% if p.photo_verified_at %}<span class="pill ok" title="A live selfie was compared with the photos by a matchmaker">{{ t('✔ Photo verified') }}</span>{% endif %}
     {% if p.visited_at or refs_ok or p.photo_verified_at %}</div>{% endif %}
     {% if match %}<div class="match-box"><span class="score big">{{ match[0] }}% match</span>
       {% if match[1] %}<span class="small">{% for r in match[1] %}✓ {{ r }}{{ ' · ' if not loop.last }}{% endfor %}</span>{% endif %}</div>{% endif %}
     {% if kundli %}<details class="kundli-box"><summary><span class="score big gold">🪔 {{ kundli.total|round(1)|string|replace('.0', '') }} / 36 gunas</span>
-      <span class="small"><b>{{ kundli.verdict }}</b> · Kundli match from both stars and rasis. Tap to see the 8 checks.</span></summary>
-      <table class="kundli"><thead><tr><th>Koota</th><th>What it looks at</th><th>Points</th></tr></thead><tbody>
+      <span class="small"><b>{{ kundli.verdict }}</b> {{ t('· Kundli match from both stars and rasis. Tap to see the 8 checks.') }}</span></summary>
+      <table class="kundli"><thead><tr><th>{{ t('Koota') }}</th><th>{{ t('What it looks at') }}</th><th>{{ t('Points') }}</th></tr></thead><tbody>
       {% for k in kundli.rows %}<tr class="{{ 'low' if k[1] == 0 }}"><td>{{ k[0] }}</td><td>{{ k[3] }}</td><td>{{ k[1]|string|replace('.0', '') }} / {{ k[2] }}</td></tr>{% endfor %}
       </tbody></table>
-      <p class="small muted">A guide only. Please ask your family priest too: a full reading also uses birth time and place, Manglik dosha and remedies.</p></details>
-    {% elif mine and not (p.star and p.rasi) %}<p class="small muted">Add your star and rasi (Religion step) so families can see a kundli match with you.</p>{% endif %}
+      <p class="small muted">{{ t('A guide only. Please ask your family priest too: a full reading also uses birth time and place, Manglik dosha and remedies.') }}</p></details>
+    {% elif mine and not (p.star and p.rasi) %}<p class="small muted">{{ t('Add your star and rasi (Religion step) so families can see a kundli match with you.') }}</p>{% endif %}
     {% if mine %}<div class="row small"><a class="btn tiny line" href="{{ url_for('extras.my_video') }}">🎥 {{ 'My video' if video else 'Add a 30-second video' }}</a>
-      {% if not p.photo_verified_at %}<a class="btn tiny line" href="{{ url_for('extras.selfie') }}">✔ Verify my photos with a selfie</a>{% endif %}</div>{% endif %}
-    <p class="muted">{{ ref }}{% if me.role >= ROLE_ADMIN and not mine %} · Account: {% if not p.is_active %}<span class="pill bad">Deactivated</span>{% else %}<span class="pill ok">Active</span>{% endif %}{% if p.hidden %} <span class="pill">Hidden</span>{% endif %}{% endif %}{% if p.id_verified %} · <span class="pill ok">ID verified</span>{% endif %}{% if p.email_verified %} · <span class="pill ok">Email verified</span>{% endif %}</p>
+      {% if not p.photo_verified_at %}<a class="btn tiny line" href="{{ url_for('extras.selfie') }}">{{ t('✔ Verify my photos with a selfie') }}</a>{% endif %}</div>{% endif %}
+    <p class="muted">{{ ref }}{% if me.role >= ROLE_ADMIN and not mine %} · Account: {% if not p.is_active %}<span class="pill bad">Deactivated</span>{% else %}<span class="pill ok">Active</span>{% endif %}{% if p.hidden %} <span class="pill">{{ t('Hidden') }}</span>{% endif %}{% endif %}{% if p.id_verified %} · <span class="pill ok">{{ t('ID verified') }}</span>{% endif %}{% if p.email_verified %} · <span class="pill ok">{{ t('Email verified') }}</span>{% endif %}</p>
     <div class="facts">
-      <div><b>Age</b>{{ age }}</div><div><b>Height</b>{{ C.height_label(p.height_cm) }}</div>
-      <div><b>Marital status</b>{{ p.marital_status or '' }}</div><div><b>Lives in</b>{{ p.city or '' }}{% if p.state %}, {{ p.state }}{% endif %}</div>
-      <div><b>Religion</b>{{ p.religion or '' }}</div><div><b>Community</b>{{ p.community or '' }}{% if p.community_no_bar %} (no bar){% endif %}</div>
-      <div><b>Mother tongue</b>{{ p.mother_tongue or '' }}</div><div><b>Residency</b>{{ p.residency or '' }}</div>
-      <div><b>Education</b>{{ p.education or '' }}{% if p.education_field %}, {{ p.education_field }}{% endif %}</div><div><b>Profession</b>{{ p.profession or '' }}</div>
-      <div><b>Income</b>{{ p.income or '' }}</div><div><b>Diet</b>{{ p.diet or '' }}</div>
-      <div><b>Family</b>{{ p.family_type or '' }}{% if p.family_values %}, {{ p.family_values }}{% endif %}</div><div><b>Grew up in</b>{{ p.grew_up_in or '' }}</div>
+      <div><b>{{ t('Age') }}</b>{{ age }}</div><div><b>{{ t('Height') }}</b>{{ C.height_label(p.height_cm) }}</div>
+      <div><b>{{ t('Marital status') }}</b>{{ p.marital_status or '' }}</div><div><b>{{ t('Lives in') }}</b>{{ p.city or '' }}{% if p.state %}, {{ p.state }}{% endif %}</div>
+      <div><b>{{ t('Religion') }}</b>{{ p.religion or '' }}</div><div><b>{{ t('Community') }}</b>{{ p.community or '' }}{% if p.community_no_bar %} (no bar){% endif %}</div>
+      <div><b>{{ t('Mother tongue') }}</b>{{ p.mother_tongue or '' }}</div><div><b>{{ t('Residency') }}</b>{{ p.residency or '' }}</div>
+      <div><b>{{ t('Education') }}</b>{{ p.education or '' }}{% if p.education_field %}, {{ p.education_field }}{% endif %}</div><div><b>{{ t('Profession') }}</b>{{ p.profession or '' }}</div>
+      <div><b>{{ t('Income') }}</b>{{ p.income or '' }}</div><div><b>{{ t('Diet') }}</b>{{ p.diet or '' }}</div>
+      <div><b>{{ t('Family') }}</b>{{ p.family_type or '' }}{% if p.family_values %}, {{ p.family_values }}{% endif %}</div><div><b>{{ t('Grew up in') }}</b>{{ p.grew_up_in or '' }}</div>
       {# "2: Elder (married), Younger" from the rows saved on the Family step #}
       {% macro sibs(n, detail, married) %}{% if n %}{{ n }}{% if detail and detail.replace('|', '').replace(':', '') %}: {% for r in detail.split('|') %}{% set a = r.split(':') %}{{ a[0] or '?' }}{{ ' (married)' if a[1] == 'Married' }}{{ ', ' if not loop.last }}{% endfor %}{% elif married %} ({{ married }} married){% endif %}{% endif %}{% endmacro %}
       {% set more = [('Sub-caste', p.sub_caste), ('Gothram', p.gothram), ('Physical status', p.physical_status),
@@ -134,16 +159,16 @@
                      ('Horoscope match', p.horoscope_match)] %}
       {% for label, v in more if v %}<div><b>{{ label }}</b>{{ v }}</div>{% endfor %}
     </div>
-    {% if p.hobbies %}<h2 style="margin-top:18px">Hobbies and interests</h2><p class="row">{% for h in p.hobbies.split('|') %}<span class="pill">{{ h }}</span>{% endfor %}</p>{% endif %}
-    {% if p.about_family %}<h2 style="margin-top:18px">About our family</h2><p style="white-space:pre-line">{{ p.about_family }}</p>{% endif %}
-    {% if p.pref_about %}<h2 style="margin-top:18px">What we are looking for</h2><p style="white-space:pre-line">{{ p.pref_about }}</p>{% endif %}
-    {% if p.about %}<h2 class="with-art" style="margin-top:18px"><img src="{{ art('about', p.gender) }}" alt="">About</h2><p style="white-space:pre-line">{{ p.about }}</p>{% endif %}
-    {% if p.star or p.rasi or p.manglik %}<h2 class="with-art"><img src="{{ art('horoscope') }}" alt="">Horoscope</h2><div class="facts"><div><b>Star</b>{{ p.star or '' }}</div><div><b>Rasi</b>{{ p.rasi or '' }}</div><div><b>Manglik</b>{{ p.manglik or '' }}</div><div><b>Born</b>{{ p.birth_time or '' }} {{ p.birth_place or '' }}</div></div>{% endif %}
-    <h2 style="margin-top:18px">Contact</h2>
+    {% if p.hobbies %}<h2 style="margin-top:18px">{{ t('Hobbies and interests') }}</h2><p class="row">{% for h in p.hobbies.split('|') %}<span class="pill">{{ h }}</span>{% endfor %}</p>{% endif %}
+    {% if p.about_family %}<h2 style="margin-top:18px">{{ t('About our family') }}</h2><p style="white-space:pre-line">{{ p.about_family }}</p>{% endif %}
+    {% if p.pref_about %}<h2 style="margin-top:18px">{{ t('What we are looking for') }}</h2><p style="white-space:pre-line">{{ p.pref_about }}</p>{% endif %}
+    {% if p.about %}<h2 class="with-art" style="margin-top:18px"><img src="{{ art('about', p.gender) }}" alt="">{{ t('About') }}</h2><p style="white-space:pre-line">{{ p.about }}</p>{% endif %}
+    {% if p.star or p.rasi or p.manglik %}<h2 class="with-art"><img src="{{ art('horoscope') }}" alt="">{{ t('Horoscope') }}</h2><div class="facts"><div><b>{{ t('Star') }}</b>{{ p.star or '' }}</div><div><b>{{ t('Rasi') }}</b>{{ p.rasi or '' }}</div><div><b>{{ t('Manglik') }}</b>{{ p.manglik or '' }}</div><div><b>{{ t('Born') }}</b>{{ p.birth_time or '' }} {{ p.birth_place or '' }}</div></div>{% endif %}
+    <h2 style="margin-top:18px">{{ t('Contact') }}</h2>
     {% if contact %}<p>Email: {{ p.email }}{% if p.phone %}<br>Phone: {{ p.phone }}{% endif %}
       {% if p.contact_person %}<br>Contact person: {{ p.contact_person }}{% if p.contact_relation %} ({{ p.contact_relation }}){% endif %}{% endif %}
       {% if p.alt_phone %}<br>Other phone: {{ p.alt_phone }}{% endif %}{% if p.call_time %}<br>Best time to call: {{ p.call_time }}{% endif %}</p>
-    {% else %}<p class="muted small">Contact details open once you are connected and one of you has Premium.</p>{% endif %}
+    {% else %}<p class="muted small">{{ t('Contact details open once you are connected and one of you has Premium.') }}</p>{% endif %}
   </section>
 </div>
 {% if log %}

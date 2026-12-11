@@ -4,11 +4,11 @@
 {% block content %}
 <div class="card" style="max-width:420px;margin:0 auto">
   <img class="card-art" src="{{ art('location') }}" alt="A traditional home">
-  <h1>Forgot your password?</h1>
-  <p class="muted small">Type your email. We'll send a link to choose a new password. It works for one hour.</p>
+  <h1>{{ t('Forgot your password?') }}</h1>
+  <p class="muted small">{{ t("Type your email. We'll send a link to choose a new password. It works for one hour.") }}</p>
   <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label for="email">Email</label><input id="email" type="email" name="email" required>
-    <div class="form-actions"><button class="btn">Send reset link</button></div>
+    <label for="email">{{ t('Email') }}</label><input id="email" type="email" name="email" required>
+    <div class="form-actions"><button class="btn">{{ t('Send reset link') }}</button></div>
   </form>
 </div>
 {% endblock %}

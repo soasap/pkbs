@@ -29,15 +29,87 @@ def _cards(rows):
 
 
 # ---------- search and suggested matches ----------
+SEARCH_KEYS = ["age_min", "age_max", "religion", "mother_tongue", "state", "marital_status", "education_min",
+               "diet", "residency", "community", "with_photo", "sort"]
+SAVED_MAX = 5
+
+
+def saved_of(uid):
+    return db.query("SELECT * FROM pk_saved_searches WHERE user_id = ? ORDER BY id", (uid,))
+
+
 @bp.route("/search")
 @login_required
 def search():
     me = current_user()
-    f = {k: v for k, v in request.args.items() if v}
+    f = {k: v for k, v in request.args.items() if v and k in SEARCH_KEYS}
     page = request.args.get("page", 1, type=int)
     rows, total = members.search(me, f, page)
     return render_template("match/search.html", cards=_cards(rows), total=total, f=f, page=page,
-                           pages=max(1, -(-total // members.PAGE_SIZE)))
+                           pages=max(1, -(-total // members.PAGE_SIZE)), saved=saved_of(me["id"]),
+                           premium=is_premium(me), saved_max=SAVED_MAX)
+
+
+# ---------- saved searches (Premium, D73) ----------
+@bp.route("/search/save", methods=["POST"])
+@login_required
+def save_search():
+    """Keeps the current filters under a name; one click runs it again, and new matches come by email and bell."""
+    from urllib.parse import urlencode
+    me = current_user()
+    if not is_premium(me):
+        flash("Saved searches come with Premium.")
+        return redirect(url_for("billing.plans"))
+    f = {k: request.form[k] for k in SEARCH_KEYS if request.form.get(k)}
+    name = (request.form.get("name") or "").strip()[:60] or "My search"
+    if len(saved_of(me["id"])) >= SAVED_MAX:
+        flash(f"You can keep up to {SAVED_MAX} saved searches. Please delete one first.")
+    elif not f:
+        flash("Please choose at least one filter before saving.")
+    else:
+        db.execute("INSERT INTO pk_saved_searches (user_id, name, query, email_new, last_sent_at, created_at) "
+                   "VALUES (?, ?, ?, ?, ?, ?)", (me["id"], name, urlencode(f)[:500],
+                                                  1 if request.form.get("email_new") else 0, db.now(), db.now()))
+        flash(f"Saved \"{name}\". We will tell you when new profiles match it.")
+    return redirect(url_for("match.search", **f))
+
+
+@bp.route("/search/saved/<int:sid>/<action>", methods=["POST"])
+@login_required
+def saved_action(sid, action):
+    me = current_user()
+    row = db.query("SELECT * FROM pk_saved_searches WHERE id = ? AND user_id = ?", (sid, me["id"]), one=True)
+    if not row or action not in ("delete", "email"):
+        abort(404)
+    if action == "delete":
+        db.execute("DELETE FROM pk_saved_searches WHERE id = ?", (sid,))
+        flash("Saved search deleted.")
+    else:
+        db.execute("UPDATE pk_saved_searches SET email_new = ? WHERE id = ?", (0 if row["email_new"] else 1, sid))
+        flash("Email for new matches turned " + ("off." if row["email_new"] else "on."))
+    return redirect(url_for("match.search"))
+
+
+def send_saved_search_news(user: dict) -> int:
+    """Morning job (scripts/send_daily_matches.py): new profiles for each saved search -> bell + email."""
+    from urllib.parse import parse_qsl
+    sent = 0
+    for row in saved_of(user["id"]):
+        f = dict(parse_qsl(row["query"]))
+        f["_since"] = row["last_sent_at"] or row["created_at"]
+        _, new = members.search(user, f, 1)
+        db.execute("UPDATE pk_saved_searches SET last_sent_at = ? WHERE id = ?", (db.now(), row["id"]))
+        if not new:
+            continue
+        f.pop("_since")
+        link = url_for("match.search", _external=True, **f)
+        notify.add(user["id"], f"{new} new profile{'s' if new > 1 else ''} for your search \"{row['name']}\".",
+                   url_for("match.search", **f))
+        if row["email_new"]:
+            mailer.send(user["email"], f"{new} new profile{'s' if new > 1 else ''} for \"{row['name']}\"", "saved_search",
+                        name=row["name"], count=new, link=link)
+        sent += 1
+    return sent
 
 
 @bp.route("/matches")

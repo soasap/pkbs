@@ -1,32 +1,30 @@
 {# How PKBS works: the four promises (one per cloud word), what makes PKBS different (the home visit), and the steps. #}
 {% extends "base.html" %}{% block title %}How it works{% endblock %}
 {% block content %}
-<h1>How PKBS works</h1>
+<h1>{{ t('How PKBS works') }}</h1>
 <section class="pillars">
-  <div class="pillar p1"><h3 lang="te">పెళ్ళిచూపులు</h3><p class="en">Meet the right match</p>
-    <p>Matches that fit your wishes and theirs, both ways. Search by state, language, religion, community and more.</p></div>
-  <div class="pillar p2"><h3 lang="te">కుటుంబాలు</h3><p class="en">Families together</p>
-    <p>Parents, brothers and sisters can create and manage a profile. Family details and values sit right on the profile.</p></div>
-  <div class="pillar p3"><h3 lang="te">బంధుత్వాలు</h3><p class="en">Relationships, safely</p>
-    <p>Send interest, and talk once both of you accept. Block or report anyone in one click. Your phone stays hidden.</p></div>
-  <div class="pillar p4"><h3 lang="te">సంబరాలు</h3><p class="en">Celebrations</p>
-    <p>From the first hello to the wedding day. Every Premium family is met at home, in person, by a matchmaker.</p></div>
+  <div class="pillar p1"><h3 lang="te">పెళ్ళిచూపులు</h3><p class="en">{{ t('Meet the right match') }}</p>
+    <p>{{ t('Matches that fit your wishes and theirs, both ways. Search by state, language, religion, community and more.') }}</p></div>
+  <div class="pillar p2"><h3 lang="te">కుటుంబాలు</h3><p class="en">{{ t('Families together') }}</p>
+    <p>{{ t('Parents, brothers and sisters can create and manage a profile. Family details and values sit right on the profile.') }}</p></div>
+  <div class="pillar p3"><h3 lang="te">బంధుత్వాలు</h3><p class="en">{{ t('Relationships, safely') }}</p>
+    <p>{{ t('Send interest, and talk once both of you accept. Block or report anyone in one click. Your phone stays hidden.') }}</p></div>
+  <div class="pillar p4"><h3 lang="te">సంబరాలు</h3><p class="en">{{ t('Celebrations') }}</p>
+    <p>{{ t('From the first hello to the wedding day. Every Premium family is met at home, in person, by a matchmaker.') }}</p></div>
 </section>
 
 <section class="different">
-  <h2>How PKBS is different</h2>
-  <p><b lang="te">పెళ్ళి పెద్ద</b> visits your home. Look around for free. When you subscribe, a matchmaker from your own
-    area comes to your home on a day you choose, meets you and your parents, takes the photos and checks that everything
-    on the profile is true. Always in person, and included in Premium. Every Premium family on PKBS has been met face to face.</p>
+  <h2>{{ t('How PKBS is different') }}</h2>
+  <p><b lang="te">పెళ్ళి పెద్ద</b> {{ t('visits your home. Look around for free. When you subscribe, a matchmaker from your own area comes to your home on a day you choose, meets you and your parents, takes the photos and checks that everything on the profile is true. Always in person, and included in Premium. Every Premium family on PKBS has been met face to face.') }}</p>
 </section>
 
 <section style="margin-top:28px" class="two">
-  <div><h2>How it works</h2><p class="muted small">Four simple steps, free to start.</p></div>
+  <div><h2>{{ t('How it works') }}</h2><p class="muted small">{{ t('Four simple steps, free to start.') }}</p></div>
   <ol class="steps">
-    <li><b>Create a profile</b> for yourself, your son, daughter, brother, sister or a friend. It takes about 10 minutes.</li>
-    <li><b>Look around, free.</b> See your matches and send a few interests.</li>
-    <li><b>Subscribe, and we visit.</b> Pick a day; your matchmaker meets your family at home and verifies every detail.</li>
-    <li><b>Talk safely.</b> Premium opens contact details and chat with the people who accept you.</li>
+    <li><b>{{ t('Create a profile') }}</b> {{ t('for yourself, your son, daughter, brother, sister or a friend. It takes about 10 minutes.') }}</li>
+    <li><b>{{ t('Look around, free.') }}</b> {{ t('See your matches and send a few interests.') }}</li>
+    <li><b>{{ t('Subscribe, and we visit.') }}</b> {{ t('Pick a day; your matchmaker meets your family at home and verifies every detail.') }}</li>
+    <li><b>{{ t('Talk safely.') }}</b> {{ t('Premium opens contact details and chat with the people who accept you.') }}</li>
   </ol>
 </section>
 {% endblock %}

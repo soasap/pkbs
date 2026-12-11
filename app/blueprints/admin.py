@@ -9,7 +9,7 @@ Every admin action is written to pk_audit.
 from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
 
 from app import db
-from app.services import calls, charts, mailer, members, security
+from app.services import calls, charts, mailer, members, notify, security
 from app.services.security import current_user, role_required
 
 bp = Blueprint("admin", __name__)
@@ -510,6 +510,93 @@ def add_log(uid):
         security.audit("log_" + kind, uid)
         flash("Sent to the Super Admin to validate." if kind == "escalate" else "Saved in the customer log.")
     return redirect(url_for("profile.view", uid=uid) + "#log")
+
+
+# ---------- Premium given by hand (Super Admin, D74) ----------
+PAID_BY = ["Zelle", "Cash", "Check", "Card", "Bank transfer", "Free / gift"]
+
+
+@bp.route("/premium/<int:uid>", methods=["POST"])
+@role_required(db.ROLE_SUPER)
+def give_premium(uid):
+    """After a family pays PKBS directly (Zelle, cash, check...), the Super Admin turns on Premium for 3, 6 or 12
+    months, or takes it away. Extends from the current end date if Premium is still running.
+    Written to the customer log and the audit log; the member gets a bell and an email."""
+    from datetime import date as _date, datetime as _dt
+    me = current_user()
+    u = db.query("SELECT id, email, role, plan, plan_until FROM pk_users WHERE id = ?", (uid,), one=True)
+    if not u or u["role"] != db.ROLE_MEMBER:
+        abort(404)
+    action = request.form.get("months", "")
+    paid_by = request.form.get("paid_by", "")
+    note = (request.form.get("note") or "").strip()[:300]
+    if action == "remove":
+        db.execute("UPDATE pk_users SET plan = 'free', plan_until = NULL WHERE id = ?", (uid,))
+        text = "Premium taken away by the Super Admin." + (f" Note: {note}" if note else "")
+        flash("Premium removed.")
+    elif action in ("3", "6", "12") and paid_by in PAID_BY:
+        start = _date.today()
+        until = u["plan_until"]
+        if isinstance(until, str):
+            until = _dt.fromisoformat(until)
+        if u["plan"] == "premium" and until and until.date() > start:
+            start = until.date()                                  # still running: add the months on top
+        end = members_months(start, int(action))
+        db.execute("UPDATE pk_users SET plan = 'premium', plan_until = ? WHERE id = ?",
+                   (_dt.combine(end, _dt.min.time()), uid))
+        text = f"Premium {action} months given by the Super Admin, until {end:%d %b %Y}. Paid by {paid_by}." + \
+               (f" Note: {note}" if note else "")
+        notify.add(uid, f"Your Premium is on until {end:%d %b %Y}. Thank you!", url_for("main.dashboard"))
+        mailer.send(u["email"], "Your PKBS Premium is on", "premium_given", until=f"{end:%d %B %Y}",
+                    link=url_for("main.dashboard", _external=True))
+        flash(f"Premium on until {end:%d %b %Y}.")
+    else:
+        flash("Please choose how many months and how they paid.")
+        return redirect(url_for("profile.view", uid=uid) + "#premium")
+    db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, ?, 'note', ?, ?)",
+               (uid, me["id"], text, db.now()))
+    security.audit("premium_" + ("remove" if action == "remove" else action + "m"), uid, text)
+    return redirect(url_for("profile.view", uid=uid) + "#premium")
+
+
+@bp.route("/spotlight/<int:uid>", methods=["POST"])
+@role_required(db.ROLE_SUPER)
+def spotlight(uid):
+    """Profile boost (D76): the Super Admin puts a member's profile first in matches and search for 7, 15 or
+    30 days (after they pay PKBS), or ends it. Logged like Premium."""
+    from datetime import datetime as _dt, timedelta
+    me = current_user()
+    u = db.query("SELECT id, role FROM pk_users WHERE id = ?", (uid,), one=True)
+    if not u or u["role"] != db.ROLE_MEMBER:
+        abort(404)
+    days = request.form.get("days", "")
+    paid_by = request.form.get("paid_by", "")
+    if days == "end":
+        db.execute("UPDATE pk_users SET boost_until = NULL WHERE id = ?", (uid,))
+        text = "Spotlight ended by the Super Admin."
+        flash("Spotlight ended.")
+    elif days in ("7", "15", "30") and paid_by in PAID_BY:
+        end = _dt.now() + timedelta(days=int(days))
+        db.execute("UPDATE pk_users SET boost_until = ? WHERE id = ?", (end.replace(microsecond=0), uid))
+        text = f"Spotlight for {days} days, until {end:%d %b %Y}. Paid by {paid_by}."
+        notify.add(uid, f"Your profile is in the spotlight until {end:%d %b %Y}: it shows first in matches and search.",
+                   url_for("main.dashboard"))
+        flash(f"Spotlight on until {end:%d %b %Y}.")
+    else:
+        flash("Please choose how many days and how they paid.")
+        return redirect(url_for("profile.view", uid=uid) + "#premium")
+    db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, ?, 'note', ?, ?)",
+               (uid, me["id"], text, db.now()))
+    security.audit("spotlight_" + days, uid, text)
+    return redirect(url_for("profile.view", uid=uid) + "#premium")
+
+
+def members_months(start, months: int):
+    """The same day `months` later (end of month when that day does not exist)."""
+    import calendar
+    y, m = divmod(start.month - 1 + months, 12)
+    y, m = start.year + y, m + 1
+    return start.replace(year=y, month=m, day=min(start.day, calendar.monthrange(y, m)[1]))
 
 
 @bp.route("/escalations")
