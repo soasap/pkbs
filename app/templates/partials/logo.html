@@ -1,0 +1,29 @@
+{# PKBS logo. "PKBS" sits in a maroon medallion; the four words
+   పెళ్ళిచూపులు · కుటుంబాలు · బంధుత్వాలు · సంబరాలు turn slowly around it, each in its own theme colour.
+   Use:  {% with size=220 %}{% include "partials/logo.html" %}{% endwith %}   (size in pixels)
+   Small sizes (under 90) show coloured beads instead of words, so it stays readable in the menu. #}
+{% set sz = size or 220 %}
+<svg class="pk-logo" width="{{ sz }}" height="{{ sz }}" viewBox="0 0 300 300" role="img" aria-label="PKBS: పెళ్ళిచూపులు, కుటుంబాలు, బంధుత్వాలు, సంబరాలు">
+  <defs><path id="pk-ring-{{ sz }}" d="M150 150 m-118 0 a118 118 0 1 1 236 0 a118 118 0 1 1 -236 0"/></defs>
+  <circle cx="150" cy="150" r="146" fill="#fffaf0" stroke="#c9a15a" stroke-width="3"/>
+  <g class="pk-turn">
+    {% if sz >= 90 %}
+    <text font-family="Ramabhadra, Mandali, sans-serif" font-size="25" letter-spacing="1">
+      <textPath href="#pk-ring-{{ sz }}" textLength="730" lengthAdjust="spacing">
+        <tspan fill="#7d1f2c">పెళ్ళిచూపులు ✦ </tspan><tspan fill="#2f5a2a">కుటుంబాలు ✦ </tspan><tspan fill="#173f3f">బంధుత్వాలు ✦ </tspan><tspan fill="#b8441f">సంబరాలు ✦</tspan>
+      </textPath>
+    </text>
+    {% else %}
+      {% for c in ["#7d1f2c", "#2f5a2a", "#173f3f", "#b8441f"] %}
+      <circle cx="150" cy="150" r="122" fill="none" stroke="{{ c }}" stroke-width="22" stroke-dasharray="150 617"
+              stroke-dashoffset="{{ -loop.index0 * 192 }}" stroke-linecap="round"/>
+      {% endfor %}
+    {% endif %}
+  </g>
+  <circle cx="150" cy="150" r="92" fill="#7d1f2c" stroke="#c9a15a" stroke-width="5"/>
+  <circle cx="150" cy="150" r="82" fill="none" stroke="#e9cf9a" stroke-width="1.5" stroke-dasharray="3 5"/>
+  <path d="M150 92 c-7-10-22-6-20 6 c2 9 20 18 20 18 s18-9 20-18 c2-12-13-16-20-6z" fill="#e9cf9a"/>
+  <text x="150" y="176" text-anchor="middle" font-family="Cormorant Garamond, Georgia, serif" font-weight="700"
+        font-size="{{ 62 if sz >= 90 else 56 }}" letter-spacing="{{ 3 if sz >= 90 else 0 }}" fill="#f3d28a">PKBS</text>
+  {% if sz >= 90 %}<text x="150" y="204" text-anchor="middle" font-family="Mandali, sans-serif" font-size="15" fill="#e9cf9a">మనసులు కలిసే వేళ</text>{% endif %}
+</svg>

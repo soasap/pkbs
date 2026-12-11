@@ -1,0 +1,13 @@
+{# One profile card in a grid. c = members.card(...) plus c.photo #}
+<a class="pcard" href="{{ url_for('profile.view', uid=c.id) }}">
+  <div class="ph">
+    {% if c.photo %}<img src="{{ url_for('profile.photo', photo_id=c.photo) }}" alt="Photo of {{ c.name }}" loading="lazy">
+    {% else %}<span class="ini">{{ c.name[:1] }}</span>{% endif %}
+  </div>
+  <div class="tx">
+    {% if c.premium %}<span class="prem">★ Premium</span>{% endif %}
+    <div class="nm">{{ c.name }}</div>
+    <div class="small">{{ c.line1 }}</div>
+    <div class="small muted">{{ c.line2 }}</div>
+  </div>
+</a>

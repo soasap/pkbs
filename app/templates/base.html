@@ -1,0 +1,64 @@
+{# Shared layout for every page: header menu, messages, footer. Pages fill the "content" block. #}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ site_name }}{% endblock %} · {{ site_name }}</title>
+  <meta name="description" content="{{ site_name }}: a safe, verified matrimonial site for Indian families in the United States.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Ramabhadra&family=Mandali&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pkbs.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<a class="skip" href="#main">Skip to content</a>
+<div class="strand left" aria-hidden="true"></div><div class="strand right" aria-hidden="true"></div>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="{{ url_for('main.home') }}">{% with size=46 %}{% include "partials/logo.html" %}{% endwith %}{{ site_name }}</a>
+    <nav class="nav" aria-label="Main">
+      {% if me %}
+        <a href="{{ url_for('main.dashboard') }}">My page</a>
+        <a href="{{ url_for('match.matches') }}">Matches</a>
+        <a href="{{ url_for('match.search') }}">Search</a>
+        <a href="{{ url_for('match.interests') }}">Interests</a>
+        <a href="{{ url_for('match.inbox') }}">Messages</a>
+        {% if me.role >= ROLE_ADMIN %}<a href="{{ url_for('admin.dashboard') }}">Admin</a>{% endif %}
+        <a href="{{ url_for('auth.settings') }}">Settings</a>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit">Log out</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('main.how') }}">How it works</a>
+        <a href="{{ url_for('main.safety') }}">Safety</a>
+        <a href="{{ url_for('billing.plans') }}">Plans</a>
+        <a href="{{ url_for('auth.login') }}">Log in</a>
+        <a class="btn small" href="{{ url_for('auth.join') }}">Join free</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+    {% for m in get_flashed_messages() %}<div class="flash" role="status">{{ m }}</div>{% endfor %}
+  </div>
+  {% block full %}{% endblock %}
+  <div class="wrap">{% block content %}{% endblock %}</div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p class="tagline" lang="te">మనసులు కలిసే వేళ…</p>
+    <a href="{{ url_for('main.safety') }}">Safety tips</a>
+    <a href="{{ url_for('billing.plans') }}">Plans</a>
+    <a href="{{ url_for('main.terms') }}">Terms</a>
+    <a href="{{ url_for('main.privacy') }}">Privacy</a>
+    <p class="small" style="margin-top:10px">© {{ site_name }}. For adults 18 and over. Every profile is checked by our team.</p>
+  </div>
+</footer>
+</body>
+</html>

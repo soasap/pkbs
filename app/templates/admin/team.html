@@ -1,0 +1,19 @@
+{# Admins by area: one tab per US state; each admin's home city is the area they look after #}
+{% extends "base.html" %}{% block title %}Admins by area{% endblock %}
+{% block content %}
+<h1>Admins by area</h1>{% include "admin/_nav.html" %}
+<p class="muted">{{ total }} admins and Super Admins in {{ states|length }} states. Pick a state.</p>
+<nav class="tabs" style="flex-wrap:wrap">
+  {% for s in states %}<a href="{{ url_for('admin.team', state=s.state) }}"{% if s.state == pick %} class="on" aria-current="page"{% endif %}>{{ s.state }} ({{ s.n }})</a>{% endfor %}
+</nav>
+<div class="card" style="overflow-x:auto">
+<table class="table">
+  <tr><th>City</th><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th></tr>
+  {% for r in rows %}
+  <tr><td>{{ r.city or '' }}</td><td>{{ r.first_name or '' }} {{ r.last_name or '' }}{% if not r.is_active %} <span class="pill bad">Suspended</span>{% endif %}</td>
+      <td class="small">{{ r.email }}</td><td>{{ 'Super Admin' if r.role == 3 else 'Admin' }}</td>
+      <td class="small">{{ (r.last_login_at|string)[:10] if r.last_login_at else 'Never' }}</td></tr>
+  {% else %}<tr><td colspan="5">No admins in this state yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

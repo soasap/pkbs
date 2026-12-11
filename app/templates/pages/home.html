@@ -1,0 +1,52 @@
+{# Public home page: one screen, no scrolling. Four pictures in arch windows with marigold swags,
+   the logo and four cloud badges in the middle, the tagline and the way in. "How it works" has its own page. #}
+{% extends "base.html" %}{% block body_class %}home{% endblock %}{% block title %}మనసులు కలిసే వేళ · Find your life partner{% endblock %}
+{% block full %}
+<section class="hero">
+  <div class="hero-card">
+  <div class="sparkles" aria-hidden="true">{% for i in range(18) %}<span style="--x:{{ (i * 37) % 100 }}%;--d:{{ 6 + (i % 5) * 2 }}s;--w:{{ i % 7 }}s"></span>{% endfor %}</div>
+  <div class="hero-grid">
+    {# left side: పెళ్ళిచూపులు on top, బంధుత్వాలు below (the four corners follow the theme picture) #}
+    <div class="hero-side">
+      <figure class="corner"><img class="hero-pic" src="{{ art('hero_couple') }}" alt="A bride and groom smiling at each other">
+        <figcaption lang="te" style="--c:var(--brand)">పెళ్ళిచూపులు</figcaption></figure>
+      <figure class="corner low"><img class="hero-pic" src="{{ art('bandhutvalu') }}" alt="Family members laughing together">
+        <figcaption lang="te" style="--c:var(--teal)">బంధుత్వాలు</figcaption></figure>
+    </div>
+
+    {# centre: logo, the four clouds, tagline, and the way in #}
+    <div class="hero-centre">
+      {% with size=150 %}{% include "partials/logo.html" %}{% endwith %}
+      {% include "partials/clouds.html" %}
+      <p class="tagline-te" lang="te">మనసులు కలిసే వేళ…</p>
+      <div class="divider"><span></span><b>&#10084;</b><span></span></div>
+      <p class="tagline-en">Where families, relationships &amp; celebrations come together</p>
+
+      <div class="hero-login">
+        <form method="post" action="{{ url_for('auth.login') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row">
+            <input type="email" name="email" placeholder="Email" autocomplete="email" required aria-label="Email">
+            <input type="password" name="password" placeholder="Password" autocomplete="current-password" required aria-label="Password">
+            <button class="btn" type="submit">Log in</button>
+          </div>
+        </form>
+        <p class="small"><a href="{{ url_for('auth.forgot') }}">Forgot password?</a></p>
+        <a class="btn gold big" href="{{ url_for('auth.join') }}">Create a free profile</a>
+        <p class="small muted">For Indian families across the US · every profile checked by our team ·
+          <a href="{{ url_for('main.how') }}">How it works</a></p>
+      </div>
+    </div>
+
+    {# right side: కుటుంబాలు on top, సంబరాలు below #}
+    <div class="hero-side">
+      <figure class="corner"><img class="hero-pic" src="{{ art('hero_family') }}" alt="A family sitting together and talking">
+        <figcaption lang="te" style="--c:var(--green)">కుటుంబాలు</figcaption></figure>
+      <figure class="corner low"><img class="hero-pic" src="{{ art('sambaralu') }}" alt="A plate of jasmine and wedding jewellery">
+        <figcaption lang="te" style="--c:var(--orange)">సంబరాలు</figcaption></figure>
+    </div>
+  </div>
+  </div>
+</section>
+{% endblock %}
+{% block content %}{% endblock %}

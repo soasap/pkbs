@@ -1,0 +1,55 @@
+{# One member's profile, with interest, shortlist, chat, block and report #}
+{% extends "base.html" %}{% block title %}{{ name }}{% endblock %}
+{% block content %}
+<div class="two">
+  <aside class="stack">
+    <div class="card" style="padding:10px">
+      {% if pics %}
+        <img src="{{ url_for('profile.photo', photo_id=pics[0].id, size='full') }}" alt="Photo of {{ name }}" style="border-radius:10px;aspect-ratio:4/5;object-fit:cover">
+        <div class="row" style="margin-top:8px">{% for ph in pics[1:] %}<a href="{{ url_for('profile.photo', photo_id=ph.id, size='full') }}"><img src="{{ url_for('profile.photo', photo_id=ph.id) }}" alt="More photos of {{ name }}" style="width:64px;height:80px;object-fit:cover;border-radius:8px"></a>{% endfor %}</div>
+      {% else %}
+        <div class="pcard"><div class="ph"><span class="ini">{{ name[:1] }}</span></div></div>
+        <p class="small muted" style="margin-top:8px">{% if p.photo_visibility == 'accepted' %}Photos are shown after they accept your interest.{% else %}No photos to show.{% endif %}</p>
+      {% endif %}
+    </div>
+    {% if not mine %}
+    <div class="card stack">
+      {% if not interest %}
+        <form method="post" action="{{ url_for('match.send_interest', uid=p.user_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="note">A short note (optional)</label>
+          <textarea id="note" name="note" maxlength="300" style="min-height:70px" placeholder="Hello, we liked your profile..."></textarea>
+          <div class="form-actions"><button class="btn">Send interest</button></div>
+        </form>
+      {% elif interest.status == 'sent' and interest.from_id == me.id %}<p><span class="pill warn">Interest sent</span> Waiting for their answer.</p>
+      {% elif interest.status == 'sent' %}<p><span class="pill">They are interested in you</span></p><a class="btn small" href="{{ url_for('match.interests') }}">Answer</a>
+      {% elif interest.status == 'accepted' %}<p><span class="pill ok">Connected</span></p>
+        {% if contact %}<a class="btn" href="{{ url_for('match.thread', uid=p.user_id) }}">Send a message</a>{% else %}<a class="btn gold" href="{{ url_for('billing.plans') }}">Upgrade to chat</a>{% endif %}
+      {% else %}<p class="small muted">Not taken further.</p>{% endif %}
+      <form method="post" action="{{ url_for('match.toggle_shortlist', uid=p.user_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">{{ 'Remove from shortlist' if shortlisted else 'Shortlist' }}</button></form>
+      <div class="row small"><a href="{{ url_for('match.report', uid=p.user_id) }}">Report</a>
+        <form method="post" action="{{ url_for('match.block', uid=p.user_id) }}" onsubmit="return confirm('Block this member?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">Block</button></form></div>
+    </div>
+    {% else %}
+      <div class="card small">This is how others see your profile. <a href="{{ url_for('main.dashboard') }}">Back to my page</a></div>
+    {% endif %}
+  </aside>
+  <section class="card">
+    <h1>{{ name }}</h1>
+    <p class="muted">{{ ref }}{% if p.id_verified %} · <span class="pill ok">ID verified</span>{% endif %}{% if p.email_verified %} · <span class="pill ok">Email verified</span>{% endif %}</p>
+    <div class="facts">
+      <div><b>Age</b>{{ age }}</div><div><b>Height</b>{{ C.height_label(p.height_cm) }}</div>
+      <div><b>Marital status</b>{{ p.marital_status or '' }}</div><div><b>Lives in</b>{{ p.city or '' }}{% if p.state %}, {{ p.state }}{% endif %}</div>
+      <div><b>Religion</b>{{ p.religion or '' }}</div><div><b>Community</b>{{ p.community or '' }}{% if p.community_no_bar %} (no bar){% endif %}</div>
+      <div><b>Mother tongue</b>{{ p.mother_tongue or '' }}</div><div><b>Residency</b>{{ p.residency or '' }}</div>
+      <div><b>Education</b>{{ p.education or '' }}{% if p.education_field %}, {{ p.education_field }}{% endif %}</div><div><b>Profession</b>{{ p.profession or '' }}</div>
+      <div><b>Income</b>{{ p.income or '' }}</div><div><b>Diet</b>{{ p.diet or '' }}</div>
+      <div><b>Family</b>{{ p.family_type or '' }}{% if p.family_values %}, {{ p.family_values }}{% endif %}</div><div><b>Grew up in</b>{{ p.grew_up_in or '' }}</div>
+    </div>
+    {% if p.about %}<h2 class="with-art" style="margin-top:18px"><img src="{{ art('about') }}" alt="">About</h2><p style="white-space:pre-line">{{ p.about }}</p>{% endif %}
+    {% if p.star or p.rasi or p.manglik %}<h2 class="with-art"><img src="{{ art('horoscope') }}" alt="">Horoscope</h2><div class="facts"><div><b>Star</b>{{ p.star or '' }}</div><div><b>Rasi</b>{{ p.rasi or '' }}</div><div><b>Manglik</b>{{ p.manglik or '' }}</div><div><b>Born</b>{{ p.birth_time or '' }} {{ p.birth_place or '' }}</div></div>{% endif %}
+    <h2 style="margin-top:18px">Contact</h2>
+    {% if contact %}<p>Email: {{ p.email }}{% if p.phone %}<br>Phone: {{ p.phone }}{% endif %}</p>
+    {% else %}<p class="muted small">Contact details open once you are connected and one of you has Premium.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

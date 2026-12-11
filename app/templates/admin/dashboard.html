@@ -1,0 +1,13 @@
+{# Admin overview #}
+{% extends "base.html" %}{% block title %}Admin{% endblock %}
+{% block content %}
+<h1>Admin</h1>{% include "admin/_nav.html" %}
+<div class="grid">
+  {% for label, key, link in [('Profiles to check','pending_profiles','admin.profiles'),('Photos to check','pending_photos','admin.photos'),('Open reports','open_reports','admin.reports'),('Members','members','admin.member_list')] %}
+  <a class="card" href="{{ url_for(link) }}"><h2>{{ s[key] }}</h2><p class="small muted">{{ label }}</p></a>{% endfor %}
+  <div class="card"><h2>{{ s.approved }}</h2><p class="small muted">Live profiles</p></div>
+  <div class="card"><h2>{{ s.premium }}</h2><p class="small muted">Premium members</p></div>
+  <div class="card"><h2>{{ s.interests }}</h2><p class="small muted">Interests sent</p></div>
+  <div class="card"><h2>{{ s.accepted }}</h2><p class="small muted">Connections</p></div>
+</div>
+{% endblock %}

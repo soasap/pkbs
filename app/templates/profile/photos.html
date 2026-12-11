@@ -1,0 +1,34 @@
+{# Upload, order and protect my photos #}
+{% extends "base.html" %}{% block title %}My photos{% endblock %}
+{% block content %}
+{% include "profile/_tabs.html" %}
+<div class="card" style="max-width:860px">
+  <div class="step-head"><h1>My photos</h1><img class="step-art" src="{{ art('photos') }}" alt=""></div>
+  <p class="small muted">Up to {{ max_photos }} photos. Each one is checked before others can see it. Clear, recent photos of the person work best; please no group photos as the main photo.</p>
+  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
+    {% for ph in photos %}
+      <div class="card" style="padding:8px">
+        <img src="{{ url_for('profile.photo', photo_id=ph.id) }}" alt="My photo {{ loop.index }}" style="border-radius:10px;aspect-ratio:4/5;object-fit:cover">
+        <p class="small">{% if ph.is_main %}<span class="pill">Main</span>{% endif %}
+          <span class="pill {{ 'ok' if ph.status == 'approved' else 'warn' }}">{{ 'Approved' if ph.status == 'approved' else 'Being checked' }}</span></p>
+        <form method="post" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="photo_id" value="{{ ph.id }}">
+          {% if not ph.is_main %}<button class="btn small line" name="action" value="main">Make main</button>{% endif %}
+          <button class="btn small line" name="action" value="delete">Delete</button>
+        </form>
+      </div>
+    {% endfor %}
+  </div>
+  {% if photos|length < max_photos %}
+  <form method="post" enctype="multipart/form-data" style="margin-top:16px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="upload">
+    <label for="photo">Add a photo (JPEG, PNG or WebP, up to 8 MB)</label>
+    <input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required>
+    <div class="form-actions"><button class="btn">Upload</button></div>
+  </form>
+  {% endif %}
+  <form method="post" style="margin-top:20px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="visibility">
+    <label for="vis">Who can see my photos</label>
+    <select id="vis" name="photo_visibility">{% for k, v in C.PHOTO_VISIBILITY.items() %}<option value="{{ k }}" {{ 'selected' if p.photo_visibility == k }}>{{ v }}</option>{% endfor %}</select>
+    <div class="form-actions"><button class="btn small">Save photo privacy</button></div>
+  </form>
+</div>
+{% endblock %}

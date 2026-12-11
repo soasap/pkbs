@@ -1,0 +1,4 @@
+{# Step tabs shown above every profile editing step #}
+<nav class="tabs" aria-label="Profile steps">
+  {% for s in order %}<a class="{{ 'on' if s == step }}" href="{{ url_for('profile.edit', step=s) }}">{{ loop.index }}. {{ steps[s][0] if s in steps else 'Photos' }}</a>{% endfor %}
+</nav>

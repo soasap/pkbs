@@ -1,0 +1,24 @@
+{# The four PKBS cloud badges from the theme picture, set round a gold ring.
+   Used on the home page and the Coming Soon page. Styles: .ring / .cloud in pkbs.css (and coming_soon.html). #}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <path id="cloud" d="M28 132C8 132 2 110 14 96C2 80 16 60 36 64C38 42 60 30 80 40C88 14 122 8 136 32C154 18 180 28 182 52C200 52 206 76 194 92C206 106 196 132 174 132Z"/>
+  </defs>
+</svg>
+{% set badges = [
+  ("c1", "పెళ్ళిచూపులు", "Meet", '<path d="M12 26S3 20 3 13a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 7-9 13-9 13z"/><path d="M22 17s7-3 7-8a4 4 0 0 0-7-2"/>'),
+  ("c2", "కుటుంబాలు", "Families", '<path d="M4 15 16 5l12 10"/><path d="M7 13v14h18V13"/><circle cx="13" cy="17" r="2"/><circle cx="19" cy="17" r="2"/><path d="M10 27v-4a3 3 0 0 1 6 0M16 27v-4a3 3 0 0 1 6 0"/>'),
+  ("c3", "బంధుత్వాలు", "Relationships", '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="7" r="3"/><circle cx="24" cy="9" r="3"/><path d="M3 22a5 5 0 0 1 10 0M11 20a5 5 0 0 1 10 0M19 22a5 5 0 0 1 10 0"/>'),
+  ("c4", "సంబరాలు", "Celebrations", '<path d="M16 3v5M9 6l3 4M23 6l-3 4M5 12l4 1M27 12l-4 1"/><circle cx="11" cy="17" r="2"/><circle cx="21" cy="17" r="2"/><path d="M6 14l4 6v8M26 14l-4 6v8M14 28v-5a2 2 0 0 1 4 0v5"/>'),
+] %}
+<div class="ring">
+  {% for cls, te, en, icon in badges %}
+  <div class="cloud {{ cls }}" title="{{ en }}">
+    <svg class="shape" viewBox="0 0 208 140" aria-hidden="true"><use href="#cloud" fill="currentColor"/><use href="#cloud" fill="none" stroke="#e9cf9a" stroke-width="2" transform="translate(9 7) scale(.913 .9)"/></svg>
+    <div class="in">
+      <svg viewBox="0 0 32 32" aria-hidden="true">{{ icon|safe }}</svg>
+      <span class="word" lang="te">{{ te }}</span>
+    </div>
+  </div>
+  {% endfor %}
+</div>

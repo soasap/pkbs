@@ -1,0 +1,286 @@
+"""Finding a match: search, suggested matches, interests, shortlist, who viewed me, messages, block, report."""
+from datetime import timedelta
+
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
+
+from app import db
+from app.services import choices, mailer, members, security
+from app.services.security import current_user, is_premium, login_required
+
+bp = Blueprint("match", __name__)
+
+
+def _needs_live_profile(me):
+    """Only members whose own profile is approved can contact others (keeps fake accounts out)."""
+    p = members.profile(me["id"])
+    if me["role"] < db.ROLE_ADMIN and (not p or p["status"] != "approved"):
+        flash("Your profile needs to be approved before you can send interests or messages.")
+        return False
+    return True
+
+
+def _cards(rows):
+    out = []
+    for r in rows:
+        c = members.card(r)
+        c["photo"] = members.main_photo_id(r["user_id"]) if r.get("photo_visibility") == "members" else None
+        out.append(c)
+    return out
+
+
+# ---------- search and suggested matches ----------
+@bp.route("/search")
+@login_required
+def search():
+    me = current_user()
+    f = {k: v for k, v in request.args.items() if v}
+    page = request.args.get("page", 1, type=int)
+    rows, total = members.search(me, f, page)
+    return render_template("match/search.html", cards=_cards(rows), total=total, f=f, page=page,
+                           pages=max(1, -(-total // members.PAGE_SIZE)))
+
+
+@bp.route("/matches")
+@login_required
+def matches():
+    me = current_user()
+    return render_template("match/matches.html", cards=_cards(members.suggested(me, limit=24)))
+
+
+@bp.route("/go")
+@login_required
+def go_to_ref():
+    """Open a profile by its number, e.g. PK10042."""
+    ref = (request.args.get("ref") or "").upper().replace("PK", "").strip()
+    if not ref.isdigit():
+        flash("Please type a profile number like PK10042.")
+        return redirect(url_for("match.search"))
+    return redirect(url_for("profile.view", uid=int(ref) - 10000))
+
+
+# ---------- interests ----------
+@bp.route("/interest/<int:uid>", methods=["POST"])
+@login_required
+def send_interest(uid):
+    me = current_user()
+    target = members.profile(uid)
+    if uid == me["id"] or not members.can_view(me, target) or target["status"] != "approved":
+        abort(404)
+    if not _needs_live_profile(me):
+        return redirect(url_for("profile.view", uid=uid))
+    if members.interest_between(me["id"], uid):
+        flash("You are already connected or waiting for an answer.")
+        return redirect(url_for("profile.view", uid=uid))
+    if not is_premium(me):
+        since = db.now() - timedelta(days=1)
+        sent_today = db.scalar("SELECT COUNT(*) AS n FROM pk_interests WHERE from_id = ? AND created_at > ?",
+                               (me["id"], since)) or 0
+        limit = current_app.config["FREE_INTERESTS_PER_DAY"]
+        if sent_today >= limit:
+            flash(f"Free members can send {limit} interests a day. Premium members can send as many as they like.")
+            return redirect(url_for("billing.plans"))
+    note = (request.form.get("note") or "").strip()[:300]
+    db.execute("INSERT INTO pk_interests (from_id, to_id, status, note, created_at) VALUES (?, ?, 'sent', ?, ?)",
+               (me["id"], uid, note or None, db.now()))
+    mailer.send(target["email"], "Someone is interested in your profile", "interest",
+                link=url_for("match.interests", _external=True))
+    flash("Interest sent. We'll let you know when they answer.")
+    return redirect(url_for("profile.view", uid=uid))
+
+
+@bp.route("/interests")
+@login_required
+def interests():
+    me = current_user()
+    box = request.args.get("box", "received")
+    if box == "sent":
+        rows = db.query("SELECT i.*, p.* FROM pk_interests i JOIN pk_profiles p ON p.user_id = i.to_id "
+                        "WHERE i.from_id = ? ORDER BY i.id DESC", (me["id"],))
+        other = "to_id"
+    elif box == "accepted":
+        rows = db.query("SELECT i.*, p.* FROM pk_interests i JOIN pk_profiles p ON p.user_id = "
+                        "CASE WHEN i.from_id = ? THEN i.to_id ELSE i.from_id END "
+                        "WHERE (i.from_id = ? OR i.to_id = ?) AND i.status = 'accepted' ORDER BY i.answered_at DESC",
+                        (me["id"], me["id"], me["id"]))
+        other = None
+    else:
+        box = "received"
+        rows = db.query("SELECT i.*, p.* FROM pk_interests i JOIN pk_profiles p ON p.user_id = i.from_id "
+                        "WHERE i.to_id = ? ORDER BY CASE WHEN i.status = 'sent' THEN 0 ELSE 1 END, i.id DESC",
+                        (me["id"],))
+        other = "from_id"
+    items = []
+    for r in rows:
+        oid = r[other] if other else (r["to_id"] if r["from_id"] == me["id"] else r["from_id"])
+        items.append({"interest_id": r["id"], "status": r["status"], "note": r["note"], "uid": oid,
+                      "card": members.card(r)})
+    return render_template("match/interests.html", items=items, box=box)
+
+
+@bp.route("/interests/<int:iid>/<answer>", methods=["POST"])
+@login_required
+def answer_interest(iid, answer):
+    me = current_user()
+    i = db.query("SELECT * FROM pk_interests WHERE id = ? AND to_id = ?", (iid, me["id"]), one=True)
+    if not i or answer not in ("accept", "decline") or i["status"] != "sent":
+        abort(404)
+    status = "accepted" if answer == "accept" else "declined"
+    db.execute("UPDATE pk_interests SET status = ?, answered_at = ? WHERE id = ?", (status, db.now(), iid))
+    if status == "accepted":
+        sender = members.profile(i["from_id"])
+        mailer.send(sender["email"], "Good news: your interest was accepted", "accepted",
+                    link=url_for("profile.view", uid=me["id"], _external=True))
+        flash("Accepted! You are now connected. Contact details and chat open when one of you has Premium.")
+    else:
+        flash("Declined. They will not be told the reason.")
+    return redirect(url_for("match.interests"))
+
+
+@bp.route("/interests/<int:iid>/withdraw", methods=["POST"])
+@login_required
+def withdraw_interest(iid):
+    me = current_user()
+    db.execute("DELETE FROM pk_interests WHERE id = ? AND from_id = ? AND status = 'sent'", (iid, me["id"]))
+    flash("Interest withdrawn.")
+    return redirect(url_for("match.interests", box="sent"))
+
+
+# ---------- shortlist and visitors ----------
+@bp.route("/shortlist/<int:uid>", methods=["POST"])
+@login_required
+def toggle_shortlist(uid):
+    me = current_user()
+    if db.query("SELECT 1 AS x FROM pk_shortlist WHERE user_id = ? AND target_id = ?", (me["id"], uid), one=True):
+        db.execute("DELETE FROM pk_shortlist WHERE user_id = ? AND target_id = ?", (me["id"], uid))
+        flash("Removed from your shortlist.")
+    elif members.can_view(me, members.profile(uid)) and uid != me["id"]:
+        db.execute("INSERT INTO pk_shortlist (user_id, target_id, created_at) VALUES (?, ?, ?)",
+                   (me["id"], uid, db.now()))
+        flash("Added to your shortlist.")
+    return redirect(request.referrer or url_for("match.shortlist"))
+
+
+@bp.route("/shortlist")
+@login_required
+def shortlist():
+    me = current_user()
+    rows = db.query(f"SELECT p.*, u.plan, u.plan_until FROM pk_shortlist s JOIN pk_profiles p ON p.user_id = s.target_id "
+                    f"JOIN pk_users u ON u.id = p.user_id WHERE s.user_id = ? AND {members.VISIBLE} "
+                    f"ORDER BY s.created_at DESC", (me["id"], me["id"], me["id"]))
+    return render_template("match/list.html", title="My shortlist", cards=_cards(rows),
+                           empty="Tap 'Shortlist' on any profile to keep it here.")
+
+
+@bp.route("/visitors")
+@login_required
+def visitors():
+    me = current_user()
+    rows = db.query(f"SELECT p.*, u.plan, u.plan_until FROM pk_views v JOIN pk_profiles p ON p.user_id = v.viewer_id "
+                    f"JOIN pk_users u ON u.id = p.user_id WHERE v.viewed_id = ? AND {members.VISIBLE} "
+                    f"ORDER BY v.viewed_at DESC LIMIT 50", (me["id"], me["id"], me["id"]))
+    if not is_premium(me):
+        return render_template("match/list.html", title="Who viewed my profile", cards=[], locked=len(rows),
+                               empty="")
+    return render_template("match/list.html", title="Who viewed my profile", cards=_cards(rows),
+                           empty="Nobody yet. A complete profile with a photo gets many more visits.")
+
+
+# ---------- messages (only between members who both accepted) ----------
+@bp.route("/messages")
+@login_required
+def inbox():
+    me = current_user()
+    rows = db.query("SELECT i.from_id, i.to_id FROM pk_interests i WHERE (i.from_id = ? OR i.to_id = ?) "
+                    "AND i.status = 'accepted'", (me["id"], me["id"]))
+    threads = []
+    for r in rows:
+        oid = r["to_id"] if r["from_id"] == me["id"] else r["from_id"]
+        p = members.profile(oid)
+        if not p or members.blocked_either(me["id"], oid):
+            continue
+        last = db.query("SELECT body, created_at, from_id FROM pk_messages WHERE (from_id = ? AND to_id = ?) "
+                        "OR (from_id = ? AND to_id = ?) ORDER BY id DESC LIMIT 1", (me["id"], oid, oid, me["id"]), one=True)
+        unread = db.scalar("SELECT COUNT(*) AS n FROM pk_messages WHERE from_id = ? AND to_id = ? AND read_at IS NULL",
+                           (oid, me["id"])) or 0
+        threads.append({"uid": oid, "name": members.display_name(p), "last": last, "unread": unread,
+                        "open": members.can_talk(me, p)})
+    threads.sort(key=lambda t: str(t["last"]["created_at"]) if t["last"] else "", reverse=True)
+    return render_template("match/inbox.html", threads=threads)
+
+
+@bp.route("/messages/<int:uid>", methods=["GET", "POST"])
+@login_required
+def thread(uid):
+    me = current_user()
+    other = members.profile(uid)
+    if not other or not members.connected(me["id"], uid) or members.blocked_either(me["id"], uid):
+        abort(404)
+    if not members.can_talk(me, other):
+        flash("Chat opens when one of you has Premium. Upgrade to start the conversation.")
+        return redirect(url_for("billing.plans"))
+    if request.method == "POST":
+        body = (request.form.get("body") or "").strip()[:2000]
+        if security.too_many(f"msg:{me['id']}", 60, 3600):
+            flash("You are sending messages very fast. Please wait a little.")
+        elif body:
+            db.execute("INSERT INTO pk_messages (from_id, to_id, body, created_at) VALUES (?, ?, ?, ?)",
+                       (me["id"], uid, body, db.now()))
+        return redirect(url_for("match.thread", uid=uid))
+    db.execute("UPDATE pk_messages SET read_at = ? WHERE from_id = ? AND to_id = ? AND read_at IS NULL",
+               (db.now(), uid, me["id"]))
+    msgs = db.query("SELECT * FROM pk_messages WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?) "
+                    "ORDER BY id DESC LIMIT 200", (me["id"], uid, uid, me["id"]))[::-1]
+    return render_template("match/thread.html", other=other, msgs=msgs, name=members.display_name(other))
+
+
+# ---------- safety: block and report ----------
+@bp.route("/block/<int:uid>", methods=["POST"])
+@login_required
+def block(uid):
+    me = current_user()
+    if uid == me["id"]:
+        abort(400)
+    if request.form.get("undo"):
+        db.execute("DELETE FROM pk_blocks WHERE user_id = ? AND target_id = ?", (me["id"], uid))
+        flash("Unblocked.")
+        return redirect(url_for("match.blocked"))
+    if not db.query("SELECT 1 AS x FROM pk_blocks WHERE user_id = ? AND target_id = ?", (me["id"], uid), one=True):
+        db.execute("INSERT INTO pk_blocks (user_id, target_id, created_at) VALUES (?, ?, ?)", (me["id"], uid, db.now()))
+    flash("Blocked. You will not see each other, and they cannot contact you.")
+    return redirect(url_for("match.search"))
+
+
+@bp.route("/blocked")
+@login_required
+def blocked():
+    me = current_user()
+    rows = db.query("SELECT b.target_id, p.first_name, p.last_name FROM pk_blocks b "
+                    "LEFT JOIN pk_profiles p ON p.user_id = b.target_id WHERE b.user_id = ?", (me["id"],))
+    return render_template("match/blocked.html", rows=rows)
+
+
+@bp.route("/report/<int:uid>", methods=["GET", "POST"])
+@login_required
+def report(uid):
+    me = current_user()
+    target = members.profile(uid)
+    if not target or uid == me["id"]:
+        abort(404)
+    if request.method == "POST":
+        reason = request.form.get("reason")
+        if reason not in choices.REPORT_REASONS:
+            flash("Please choose a reason.")
+        elif security.too_many(f"report:{me['id']}", 10, 86400):
+            flash("Thank you, we already have your reports for today.")
+            return redirect(url_for("match.search"))
+        else:
+            db.execute("INSERT INTO pk_reports (reporter_id, target_id, reason, details, created_at) "
+                       "VALUES (?, ?, ?, ?, ?)", (me["id"], uid, reason,
+                                                  (request.form.get("details") or "").strip()[:1000], db.now()))
+            if request.form.get("also_block"):
+                if not members.blocked_either(me["id"], uid):
+                    db.execute("INSERT INTO pk_blocks (user_id, target_id, created_at) VALUES (?, ?, ?)",
+                               (me["id"], uid, db.now()))
+            flash("Thank you. Our team will look at this report. We never tell the member who reported them.")
+            return redirect(url_for("match.search"))
+    return render_template("match/report.html", target=target, name=members.display_name(target))

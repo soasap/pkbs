@@ -1,0 +1,13 @@
+{# Report a member to the team #}
+{% extends "base.html" %}{% block title %}Report{% endblock %}
+{% block content %}
+<form class="card" method="post" style="max-width:560px;margin:0 auto"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h1>Report {{ name }}</h1>
+  <p class="small muted">Our team reviews every report. The member is never told who reported them.</p>
+  <label for="reason">What is wrong?</label>
+  <select id="reason" name="reason" required><option value="">Choose</option>{% for r in C.REPORT_REASONS %}<option>{{ r }}</option>{% endfor %}</select>
+  <label for="details">Details (optional)</label><textarea id="details" name="details" maxlength="1000"></textarea>
+  <label class="check"><input type="checkbox" name="also_block" value="1" checked> Also block this member</label>
+  <div class="form-actions"><button class="btn danger">Send report</button></div>
+</form>
+{% endblock %}

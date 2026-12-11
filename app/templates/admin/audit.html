@@ -1,0 +1,9 @@
+{# Every admin action (Super Admin only) #}
+{% extends "base.html" %}{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1>Audit log</h1>{% include "admin/_nav.html" %}
+<div class="card" style="overflow-x:auto"><table class="table">
+<tr><th>When (UTC)</th><th>Who</th><th>What</th><th>Member</th><th>Details</th></tr>
+{% for r in rows %}<tr><td class="small">{{ r.created_at }}</td><td class="small">{{ r.actor_email or 'system' }}</td><td>{{ r.action }}</td><td>{{ ('PK' ~ (10000 + r.target_id)) if r.target_id else '' }}</td><td class="small">{{ r.details or '' }}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

@@ -1,0 +1,377 @@
+# PKBS Requirements
+
+**Pellichupulu · Kutumbalu · Bandhutvalu · Sambaralu**
+*Manasulu kalise vela: where families, relationships and celebrations come together*
+
+| | |
+|---|---|
+| Document | PKBS requirements, workflows and decisions (the one place we keep everything) |
+| Version | 1.7 · 10 December 2026 |
+| Owner | Suresh Kolluru |
+| Source file | `docs/REQUIREMENTS.md` (edit this) → `docs/PKBS_Requirements.pdf` (built from it) |
+
+---
+
+## 1. What PKBS is
+
+PKBS is a matrimonial site for Indian families. It starts in the **United States** for **all Indians**
+(every language, religion and community), and other countries come later. It works like the top
+Indian matrimonial sites, aiming to be better on three points: **trust** (every profile checked by a person),
+**privacy** (phone and photos stay hidden until the member chooses) and **family** (parents and
+relatives can run a profile).
+
+The name comes from the four parts of the theme picture:
+
+| Word | Meaning | Colour | On the site |
+|---|---|---|---|
+| Pellichupulu | Meeting for marriage | Maroon `#7d1f2c` | Matches, search, profiles |
+| Kutumbalu | Families | Green `#2f5a2a` | Profiles made by parents and relatives; family details |
+| Bandhutvalu | Relationships | Deep teal `#173f3f` | Interests, connections, chat |
+| Sambaralu | Celebrations | Orange-red `#b8441f` | The happy ending: families meet |
+
+## 2. Decisions so far
+
+| # | Decision | Status |
+|---|---|---|
+| D1 | Built on the Natle model: Flask, own login and security, Aiven MySQL, Render, Resend email, Stripe | Done |
+| D2 | Three roles: Member, Admin, Super Admin | Done |
+| D3 | Free + Premium, like the top sites. **No free trial.** | Done |
+| D4 | Contact details and chat open when both accept **and at least one of the two is Premium** | Done |
+| D5 | Free members: 5 interests a day (setting `FREE_INTERESTS_PER_DAY`) | Done |
+| D6 | Community / caste is free text for now | Waiting for Suresh's list |
+| D7 | Site ON/OFF switch in the database: table `pk_site_switch`, column `live` | Done |
+| D8 | Two databases: **test** (laptop) and **production** (Render) | Code done; Aiven setup next |
+| D9 | Test data: 1 Super Admin, 200 Admins over all 50 states + DC, 2000 members | Done |
+| D10 | Admins each look after an area (their home city and state), shown as a tab per state | Done |
+| D11 | Theme from the picture: maroon, green, teal, orange-red, gold, cream | Done |
+| D12 | All pictures are drawn by us (no stock photos), one per page and profile step | Done |
+| D13 | Logo: PKBS medallion with the four words turning around it | Done |
+| D14 | Home page laid out like the theme picture, with login on top of it | Done |
+| D15 | Calling and video between admins and members | Under analysis (section 9) |
+| D16 | Photo-style pictures made by an image service, drawings as fallback | Script ready; needs an API key |
+| D17 | Personal pictures from the member's own photo, seen only by them and admins | Proposal (7.2) |
+| D18 | Personal pictures are made once per member and kept for their whole membership | Decided |
+| D20 | Every page fits one screen: the home page never scrolls; long content gets its own page ("How it works") | Done |
+| D21 | Header: maroon velvet with gold line, mango-leaf toran below it, marigold and jasmine strands hanging at both sides | Done |
+| D19 | Personal pictures saved as files (one folder per member), only the path kept in the database | Decided; live storage choice open (O10) |
+
+## 3. People and roles
+
+| Role | Code | Can do |
+|---|---|---|
+| Visitor | none | Home, safety tips, plans, join, log in. Sees **no** profiles. |
+| Member | 1 | Own profile and photos, matches, search, interests, shortlist, chat (rules below), block, report, settings |
+| Admin | 2 | Check profiles and photos, handle reports, suspend and reactivate members, see admins by area |
+| Super Admin | 3 | Everything an Admin does, plus make or remove Admins, the audit log, and the site switch |
+
+A profile can be made **for**: myself, my son, my daughter, my brother, my sister, a relative or a friend.
+
+## 4. What the site must do
+
+### 4.1 Accounts
+- Join: who it is for, bride or groom, first name, date of birth (**18 or over**), email, password.
+- Password: at least 8 characters and not a common password. Stored only as a secure hash.
+- Email confirmation link. Profiles can't be sent for checking until the email is confirmed.
+- Log in: limited to 8 tries per email in 15 minutes, then wait.
+- Forgot password: emailed link, works **once** and for **1 hour** only.
+- Changing the password logs out every other device.
+
+### 4.2 Profile (8 steps + photos)
+1. **About the person**: for whom, names, height, marital status, children, mother tongue, religion, community
+2. **Where they live**: city, state, residency (citizen, green card, visa), grew up in
+3. **Education and career**: education, field, profession, employer, income
+4. **Family**: family type, values, parents' work, siblings
+5. **Lifestyle**: diet, smoking, drinking
+6. **Horoscope** (optional): star, rasi, manglik, birth time and place
+7. **In their own words**: about; phone numbers, emails and links are blocked here
+8. **Partner preferences**: age, height, marital status, religions, languages, states, education, diet
+9. **Photos**: up to 6; location data is removed; visible to all members, only to accepted members, or hidden
+
+Status path: **draft → pending → approved** (or **rejected** with a reason, then fix and resend).
+
+### 4.3 Matching and search
+- **Matches**: people who fit my wishes **and** whose wishes I fit (both ways).
+- **Search**: age, state, religion, language, community, education, diet, residency, with photo only.
+- **Go to PK number**: every member has a number such as PK10234.
+- Only approved, visible, active members of the other gender appear; blocked people never appear.
+- Premium members rank higher in search.
+
+### 4.4 Interests and connections
+- Send interest with a short note. Needs my own profile approved; free members get 5 a day.
+- One interest per pair and direction; never to yourself.
+- The receiver accepts or declines; the sender can withdraw while it is still waiting.
+- Accepted means **connected**: "accepted-only" photos open.
+
+### 4.5 Talking
+- After both accept and **at least one is Premium**, both see full name, phone, email and chat.
+- If neither is Premium, both see an invitation to upgrade; either one upgrading opens it for both.
+- Messages are only between connected members.
+
+### 4.6 Premium
+- Monthly or yearly through Stripe; prices to be decided (open item O4).
+- Gives: unlimited interests, "who viewed me", higher ranking, and opens talking for the pair.
+- Admins are treated as Premium so they can check everything.
+
+### 4.7 Safety
+- **Block**: both disappear for each other everywhere.
+- **Report** with a reason, optionally also blocking. Goes to the admin team.
+- Admin can suspend: the account stops and all its sessions end at once.
+- A visitor never sees profiles. Members see first name + initial until connected.
+
+### 4.8 Admin and Super Admin
+- Queues: profiles to check, photos to check, reports.
+- Members list: find by email, name or PK number; suspend or reactivate.
+- **Admins by area**: one tab per state, admins listed by city.
+- Super Admin: make or remove Admins, audit log of every admin action.
+
+### 4.9 Settings
+- Change password, hide profile (out of search, data kept), delete account (everything removed).
+
+### 4.10 Coming Soon switch
+- `UPDATE pk_site_switch SET live = TRUE;` opens the site within 30 seconds; `FALSE` shows Coming Soon.
+- While off: visitors see only Coming Soon; admins can still log in and test the full site.
+- A new database always starts OFF. The table holds exactly one row and only true/false.
+
+## 5. Data design
+
+Every link between tables is a real foreign key checked by the database. Rules (CHECK) stop impossible
+values: an unknown status, an interest to yourself, a second switch row, a height outside 120 to 230 cm.
+
+| Table | Holds | Linked to |
+|---|---|---|
+| `pk_users` | account, role, plan, login safety | parent of everything |
+| `pk_profiles` | the profile and partner wishes | one per user, deleted with the user |
+| `pk_photos` | photos and thumbnails | user, deleted with the user |
+| `pk_interests` | who sent interest to whom, status | both users, deleted with either |
+| `pk_messages` | chat between connected members | both users |
+| `pk_shortlist`, `pk_blocks`, `pk_views` | member lists | both users |
+| `pk_reports` | safety reports | kept; the user link is cleared if an account is deleted |
+| `pk_audit` | every admin action | kept; the user link is cleared if an account is deleted |
+| `pk_site_switch` | the one ON/OFF row | none |
+
+![Database map](3_database_map.png)
+
+## 6. Workflows
+
+### 6.1 The whole life cycle: every path
+![Full life cycle](5_full_lifecycle.png)
+
+### 6.2 One interest, from sent to talking
+![Interest states](6_interest_states.png)
+
+### 6.3 A member's journey, step by step
+![Member journey](1_member_journey.png)
+
+### 6.4 Who can see what
+![Who sees what](2_who_sees_what.png)
+
+### 6.5 What Admins and the Super Admin do
+![Admin work](7_admin_work.png)
+
+## 7. Look and feel
+
+- **Colours** from the theme picture: maroon, green, deep teal, orange-red on cream, with gold lines.
+- A thin four-colour band under the top menu on every page; the tagline in the footer.
+- **Logo**: PKBS in a maroon medallion; the four words turn slowly around it, each in its colour.
+- **Home page** follows the picture, inside a rich maroon-velvet card with gold glow, gold dots and
+  floating gold sparkles (the same richness as Natle's home page). Four corner pictures from the theme picture,
+  each with its word as a coloured badge: **Pellichupulu** (couple, top left), **Kutumbalu** (family, top right),
+  **Bandhutvalu** (family members together, bottom left), **Sambaralu** (jasmine and mangalsutra plate, bottom right).
+  In the middle: the turning logo, the four cloud badges, the tagline, and login with "Create a free profile".
+- **Pictures** (drawn by us, sharp at any size), one for each place:
+
+| Where | Picture |
+|---|---|
+| About the person | A young woman with jasmine |
+| In their own words | A young man |
+| Where they live | Traditional house with pillars, kolam, tulasi and coconut tree |
+| Education and career | A graduate with books and laptop |
+| Family | Grandparents and parents sitting together, talking |
+| Lifestyle | Trekking in the hills |
+| Horoscope | Rasi wheel with a lit diya |
+| Partner preferences | Couple exchanging garlands under a mandapam |
+| Photos | Picture frames and a camera |
+| Log in, join, forgot password | Couple, garlands, home; jasmine and banana-leaf corners |
+
+### 7.1 Photo-style pictures (plan)
+
+The drawings can be replaced by photo-style pictures made by an image service, using
+`scripts/make_photos.py`. The site shows the photo when it exists and the drawing when it does not.
+All pictures share one style (warm golden light, cream and gold, maroon, green, teal and orange-red silks,
+jasmine and marigolds) and show made-up people only, with no text or logos.
+
+| Picture | Shape | Where | What it shows |
+|---|---|---|---|
+| hero_couple | 3:4 | Home top left; Log in | Bride and groom in South Indian wedding clothes, smiling at each other |
+| hero_family | 3:4 | Home top right; My page | Three generations laughing together on a carved sofa |
+| basics | 3:4 | Step 1 About the person | Young woman in a maroon silk saree, jasmine in her hair |
+| about | 3:4 | Step 7 In their own words | Young man in a cream kurta with angavastram |
+| location | 4:3 | Step 2 Where they live | Traditional house: tiled roof, pillared veranda, kolam, tulasi, coconut trees |
+| career | 4:3 | Step 3 Education and career | Graduate in cap and gown in a library |
+| family | 4:3 | Step 4 Family | Family talking over tea in a courtyard, swing behind |
+| lifestyle | 4:3 | Step 5 Lifestyle | Young couple trekking on a mountain trail at sunrise |
+| horoscope | 1:1 | Step 6 Horoscope | Brass diya beside an astrology chart, marigolds |
+| partner | 4:3 | Step 8 Partner preferences; Join | Garland exchange under a mandapam |
+| photos | 1:1 | Photos page | Family photo album and a camera with jasmine |
+| location_city | 4:3 | Spare | American suburban home with rangoli and marigold garland |
+
+**Home page corners with the same people as the theme picture** (`--from-picture`): the theme picture is sent to
+Google's Gemini image model as a reference, and it makes four new scenes with those same people:
+**Pellichupulu** (the young woman offers coffee and sweets at the marriage meeting, parents watching),
+**Kutumbalu** (one whole family together at home), **Bandhutvalu** (the bride's and groom's fathers greet each
+other, the two mothers hold hands), **Sambaralu** (celebrating after the wedding with both families). About $0.16.
+
+Cost: about $0.04 a picture with Google Imagen 4 (about $0.50 for all 12), or about $0.20 each with
+OpenAI. Keys and the model name stay in `.env` (`IMAGE_PROVIDER`, `IMAGE_MODEL`, `GOOGLE_API_KEY`,
+`OPENAI_API_KEY`). Model names change often (OpenAI retired two image models in 2026), so the model is a setting.
+
+### 7.2 Proposed: "My PKBS pictures" (personal pictures, seen only by the member)
+
+**Idea (Suresh, 10 Dec 2026):** after a member joins and logs in, PKBS makes pictures of **them** from their
+own photo, in the theme style: on the home page as the bride or groom, in front of a traditional house, as a
+graduate, with family, trekking. Each page shows the member's own picture instead of the general one.
+**Only that member (when logged in), Admins and the Super Admin can see them. Visitors and other members never can.**
+
+How it would work:
+1. **During registration**, on the photos step, the member ticks a clear consent box: their photo is sent to the
+   image service to make their own set of pictures, nobody else but admins can see them, and they can delete
+   them any time.
+2. As soon as an admin **approves** the main photo, PKBS calls the image API in the background and makes the
+   **whole set at once**: one picture with the member's own face for every area of the site (home page, each
+   profile step, photos page, My page). Making them only after approval means we never pay for fake or
+   unsuitable photos.
+3. Wherever the member goes on the site, that area shows **them**: themselves as the bride or groom on the home
+   page, in front of a traditional house on "Where they live", as a graduate on "Education", with family on
+   "Family", trekking on "Lifestyle", and so on.
+4. **Storage: files in a folder, the path in the database.** Each picture is saved as a file, one folder per member:
+   `member_pictures/<member id>/<scene>.jpg` (for example `member_pictures/10234/pellichupulu.jpg`). The database keeps
+   only the path, in a new table `pk_my_pictures`, so admins can preview every picture a member has in one place.
+5. Pages use: the member's own picture, else the photo-style picture, else the drawing.
+6. **Made once, kept for life.** The set is made one time, when the profile is approved, and kept for the member's
+   whole time on PKBS. It is never remade on each visit, so each member costs us only once. A new set is made only
+   if the member replaces their main photo and an admin approves it (how often to allow this is still to decide).
+   The member can "Delete all" at any time; the set is also deleted with the account.
+
+Table `pk_my_pictures` (one row per picture):
+
+| Column | Holds |
+|---|---|
+| `id` | number |
+| `user_id` | the member; linked to `pk_users`, deleted with the account (and the files are removed too) |
+| `scene` | pellichupulu, kutumbalu, bandhutvalu, sambaralu, location, career, lifestyle ... (one of each per member) |
+| `file_path` | where the file is, e.g. `member_pictures/10234/pellichupulu.jpg` |
+| `source_photo_id` | which approved main photo it was made from |
+| `model`, `cost_cents`, `created_at` | which image model made it, what it cost, when |
+
+Rules: the folder is **private**, never under `static/`, so nobody can open a picture by guessing its address. Every
+picture is served through a checked page (member themselves, Admin or Super Admin only), as in 7.2 above.
+Admins get a "Member pictures" page that shows the whole set for one member.
+
+**Where the folder lives on the live site**: Render wipes a service's own disk on every deploy and restart, so
+pictures saved there would disappear. Two choices:
+
+| Choice | Cost | Note |
+|---|---|---|
+| Render persistent disk mounted at `member_pictures/` | about $0.25 per GB a month, needs a paid instance | Simplest; one server only |
+| Cloud file storage (Cloudflare R2, Amazon S3, Google Cloud Storage) | Small; R2 has a free tier | Path in the database becomes the file's key in the bucket; grows without limit |
+
+About 8 pictures × 200 KB = 1.6 MB per member, so 2,000 members ≈ 3.2 GB. On the laptop it is just a folder
+(kept out of Git).
+
+Points to decide:
+
+| Point | Note |
+|---|---|
+| Cost | About 8 pictures × $0.04 to $0.20 ≈ $0.30 to $1.60 per member. For 2,000 members: about $650 to $3,200. A good **Premium perk**, or one free set per member |
+| "Different ages" | Showing someone younger or older can feel odd; suggest the same age in different scenes, with an optional "our wedding day" picture |
+| Privacy | The photo goes to an outside service: say so in the Privacy page, and pick a service that does not train on our pictures |
+| Safety | Only the member's own photo, only after admin approval; pictures of other people cannot be uploaded for this |
+| Service rules | Each image service has rules about editing photos of real people; check before building |
+| Who sees them | The member (when logged in), Admins and the Super Admin. Never visitors, never other members, never in search or matches |
+| No downloading | Admins and the Super Admin can only **view** them: no download button, no "save image", no dragging; shown with a faint "PKBS · admin view" mark; the page tells the browser not to keep a copy. Every admin view is written in the audit log. Note: no website can fully stop a screenshot or a phone camera, so the mark and the log are what make misuse traceable |
+
+Status: **proposal**, waiting for Suresh's go-ahead (open item O9).
+
+## 8. Where it runs
+
+| Part | Laptop (development) | Production |
+|---|---|---|
+| Code | `C:\kolluru\suresh_vc_workspace\pkbs`, venv `pkb_env` | GitHub `soasap/pkbs` → Render |
+| Database | **Test** database (`DATABASE_URL_TEST`) or the local file | **Production** database (`DATABASE_URL`) on Aiven |
+| Site switch | ON (to try everything) | OFF until launch day |
+| Test data | Yes (`scripts/seed_demo.py`) | **Never**: the script refuses |
+
+![Where it runs](4_where_it_runs.png)
+
+## 9. Calling and video (analysis, not decided)
+
+Goal: admins can call members, and connected members can talk by voice or video, **without anyone
+showing their own phone number**. Prices checked on 10 December 2026.
+
+| Option | What it gives | Cost | Good | Watch out |
+|---|---|---|---|---|
+| **Jitsi Meet** (open source, run by us) | Video and voice inside the PKBS page, no phone numbers | Free software; we pay for a small server | No numbers shared; we control it | Someone must run and update the server |
+| **Jitsi as a Service** (JaaS, by 8x8) | Same Jitsi video, hosted for us | Free for unlimited minutes on up to 25 endpoints, then paid packages | Easiest way to put video in the site | Price above the free part not listed publicly |
+| **Twilio** (pay as you go) | A PKBS phone number; admins call members from the browser; masked calls between members | Number $1.15/month; calls to US phones about 1.4¢/minute; browser leg 0.4¢/minute; recording 0.25¢/minute | Real phone calls, numbers stay hidden, can record for safety | Costs grow with minutes; needs development |
+| **Google Voice** (free Basic plan, US) | Each admin gets a free US number for calls and texts | Free; paid plans $10 or $20 per month per person | Zero cost to start | Meant for personal use; 200 separate Google accounts to manage; no link to the site |
+| **WhatsApp / WhatsApp Business app** | Free voice and video calls | Free | Everyone already has it | Shows phone numbers; needs one phone per admin; nothing in the site |
+
+**Rough example (Twilio)**: 10,000 minutes a month of admin calls to members' phones is about
+10,000 × (1.4¢ + 0.4¢) ≈ **$180 a month**, plus $1.15 for the number.
+
+**Suggestion for discussion**
+
+1. **Members ↔ members**: video and voice inside PKBS with Jitsi, opened only for a connected pair that can
+   talk (same rule as chat). No numbers are ever shared. Start on the JaaS free part; move to our own
+   Jitsi server when we grow.
+2. **Admins → members**: start with one PKBS Twilio number and browser calling from the admin
+   pages, so admins never use their own phones and every call is logged. Google Voice is the
+   zero-cost stop-gap for a few admins while we build it.
+3. Decide after a month of real numbers.
+
+## 10. Project rules (security)
+
+- Secrets (keys, passwords, database addresses) live only in `.env`, Render and GitHub secrets, never in chat or in Git.
+- Test and seed scripts never touch the production database; live scripts ask for `--live` and typing YES.
+- Render never gets `DATABASE_URL_TEST`. Check `git status` before every push.
+- Test data uses `example.com` emails only.
+- Photos have location data removed and are shown only through a permission check.
+
+## 11. Go-live checklist
+
+1. Test on the laptop with test data until it feels right.
+2. Create the **pkbs** (production) and **pkbs_test** databases in Aiven, each with its own user.
+3. Run `scripts/init_db.py --live` (switch starts OFF), push to GitHub, create the Render service.
+4. Point the PKBS domain at Render; certificate issued.
+5. Join on the live site, run `scripts/create_super_admin.py <email> --live`.
+6. Add Resend and Stripe keys on Render.
+7. Live site shows Coming Soon; admins test it signed in.
+8. Launch day: `UPDATE pk_site_switch SET live = TRUE;`
+
+## 12. Open items
+
+| # | Item | Who |
+|---|---|---|
+| O1 | Community / caste list | Suresh |
+| O2 | Exact PKBS domain | Suresh |
+| O3 | Calling and video choice (section 9) | Suresh + Kasi |
+| O4 | Premium prices (monthly, yearly) | Suresh |
+| O5 | Aiven production and test databases | Suresh (Kasi guides) |
+| O6 | Photo-style pictures: get a Google AI Studio key, run `scripts/make_photos.py` | Suresh (script ready) |
+| O7 | Cream background: keep or change | Suresh |
+| O8 | Other countries after the US | Later |
+| O9 | "My PKBS pictures" (7.2): go ahead? free set or Premium perk? | Suresh |
+| O10 | Where member picture files live on the live site: Render disk or cloud storage | Suresh + Kasi |
+
+## 13. Change log
+
+| Version | Date | What changed |
+|---|---|---|
+| 1.7 | 10 Dec 2026 | One-screen home page, "How it works" page, maroon header with toran and hanging garlands |
+| 1.6 | 10 Dec 2026 | Member pictures: files in a folder per member, path in `pk_my_pictures`, admin preview, live storage options |
+| 1.5 | 10 Dec 2026 | Personal pictures are made once per member and kept for life (7.2, D18) |
+| 1.4 | 10 Dec 2026 | Four home scenes made from the theme picture's people (Pellichupulu, Kutumbalu, Bandhutvalu, Sambaralu) |
+| 1.3 | 10 Dec 2026 | Home page: four corner pictures with word badges, rich maroon and gold card like Natle |
+| 1.2 | 10 Dec 2026 | Added the proposal for personal pictures made from the member's own photo, seen by the member and admins only (7.2) |
+| 1.1 | 10 Dec 2026 | Added the photo-style picture plan (7.1) and the script that makes them |
+| 1.0 | 10 Dec 2026 | First full version: requirements, decisions, data design, 7 workflow diagrams, theme, pictures, calling analysis, go-live list |

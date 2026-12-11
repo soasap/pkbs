@@ -1,0 +1,105 @@
+"""PKBS: a matrimonial site for Indian families in the United States (more countries later).
+
+Laptop:  python wsgi.py           Render:  gunicorn wsgi:app
+Settings come from .env (laptop) or Render's Environment page; see .env.example.
+"""
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+from flask import Flask, render_template, request
+
+ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
+
+
+def _db_url() -> str:
+    url = os.getenv("DATABASE_URL", "")
+    on_server = bool(os.getenv("RENDER") or os.getenv("GITHUB_ACTIONS"))
+    if not on_server and os.getenv("DATABASE_URL_TEST"):
+        url = os.environ["DATABASE_URL_TEST"]          # laptop: always the test database
+    return url or "sqlite:///" + str(ROOT / "pkbs_local.db")
+
+
+def create_app(test_config: dict | None = None) -> Flask:
+    app = Flask(__name__)
+    on_render = bool(os.getenv("RENDER"))
+    app.config.update(
+        SECRET_KEY=os.getenv("SECRET_KEY") or os.urandom(32),
+        DB_URL=_db_url(),
+        SITE_URL=os.getenv("SITE_URL", "http://127.0.0.1:5000").rstrip("/"),
+        SITE_NAME=os.getenv("SITE_NAME", "PKBS"),
+        MAX_CONTENT_LENGTH=8 * 1024 * 1024,          # photo uploads
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=on_render,
+        PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 14,
+        FREE_INTERESTS_PER_DAY=int(os.getenv("FREE_INTERESTS_PER_DAY", "5")),
+        TESTING=False,
+    )
+    if test_config:
+        app.config.update(test_config)
+
+    from app import db
+    from app.services import security, site_switch
+
+    app.teardown_appcontext(db.close)
+    security.init_app(app)
+    site_switch.init_app(app)          # Coming Soon page until pk_site_switch.live = TRUE
+
+    from app.blueprints.admin import bp as admin_bp
+    from app.blueprints.auth import bp as auth_bp
+    from app.blueprints.billing import bp as billing_bp
+    from app.blueprints.main import bp as main_bp
+    from app.blueprints.match import bp as match_bp
+    from app.blueprints.profile import bp as profile_bp
+
+    app.register_blueprint(main_bp)
+    app.register_blueprint(auth_bp, url_prefix="/account")
+    app.register_blueprint(profile_bp, url_prefix="/profile")
+    app.register_blueprint(match_bp)
+    app.register_blueprint(admin_bp, url_prefix="/admin")
+    app.register_blueprint(billing_bp, url_prefix="/plans")
+
+    from app.services import choices
+
+    from flask import url_for
+
+    def art(name: str) -> str:
+        """A page picture: the photo (img/photos/<name>.jpg, made by scripts/make_photos.py) when it exists,
+        otherwise the drawn picture (img/art/<name>.svg, made by scripts/make_art.py)."""
+        if (Path(app.static_folder) / "img" / "photos" / f"{name}.jpg").exists():
+            return url_for("static", filename=f"img/photos/{name}.jpg")
+        return url_for("static", filename=f"img/art/{name}.svg")
+
+    @app.context_processor
+    def _globals():
+        return {"C": choices, "site_name": app.config["SITE_NAME"], "art": art}
+
+    @app.errorhandler(403)
+    def _403(_):
+        return render_template("pages/error.html", code=403, title="This page is private",
+                               message="You don't have permission to open this page."), 403
+
+    @app.errorhandler(404)
+    def _404(_):
+        return render_template("pages/error.html", code=404, title="Page not found",
+                               message="This page may have moved, or the link has a typo."), 404
+
+    @app.errorhandler(413)
+    def _413(_):
+        return render_template("pages/error.html", code=413, title="That file is too big",
+                               message="Please choose a photo smaller than 8 MB."), 413
+
+    @app.errorhandler(500)
+    def _500(e):
+        app.logger.error("Server error on %s %s", request.method, request.path,
+                         exc_info=getattr(e, "original_exception", e))
+        return render_template("pages/error.html", code=500, title="Something went wrong",
+                               message="We have noted it and will fix it soon. Please try again in a moment."), 500
+
+    with app.app_context():
+        if app.config["DB_URL"].startswith("sqlite"):
+            db.create_schema()          # SQLite (tests and quick local runs) builds itself
+
+    return app

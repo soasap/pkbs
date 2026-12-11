@@ -1,0 +1,140 @@
+{#
+  Coming Soon page.
+  Shown for every address while COMING_SOON=1 (see app/__init__.py).
+  Stands alone: it does not use base.html, so no menus or login links appear.
+  Colours and the four words come from the PKBS theme picture:
+    పెళ్ళిచూపులు (maroon)  కుటుంబాలు (green)  బంధుత్వాలు (deep teal)  సంబరాలు (orange-red)
+#}
+<!doctype html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PKBS · Coming soon</title>
+<meta name="description" content="PKBS: పెళ్ళిచూపులు, కుటుంబాలు, బంధుత్వాలు, సంబరాలు. Where families, relationships and celebrations come together. Coming soon.">
+<link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ramabhadra&family=Mandali&family=Cormorant+Garamond:wght@600;700&family=Montserrat:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  /* ---- Theme colours (from the picture) ---- */
+  :root {
+    --cream: #fbf5ea;
+    --cream-2: #f3e6cf;
+    --gold: #c9a15a;
+    --ink: #4a2a22;
+    --maroon: #7d1f2c;
+    --green: #2f5a2a;
+    --teal: #173f3f;
+    --orange: #b8441f;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(ellipse at 15% 0%, #fff9ee 0%, transparent 55%),
+      radial-gradient(ellipse at 85% 100%, #f1dfbf 0%, transparent 60%),
+      var(--cream);
+    color: var(--ink);
+    font-family: "Montserrat", system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 28px 16px 24px;
+    overflow-x: hidden;
+  }
+
+  /* ---- Name at the top ---- */
+  .brand { text-align: center; }
+  .brand h1 {
+    font-family: "Cormorant Garamond", Georgia, serif;
+    font-size: clamp(44px, 9vw, 68px); letter-spacing: .14em;
+    color: var(--maroon); line-height: 1;
+  }
+  .brand .sub {
+    margin-top: 6px; font-size: 12px; letter-spacing: .3em;
+    text-transform: uppercase; color: #8b6b4a;
+  }
+
+  /* ---- The four clouds, set round a gold ring like the picture ---- */
+  .ring {
+    position: relative; width: min(560px, 100%); aspect-ratio: 1 / .9;
+    margin: 18px auto 0;
+  }
+  .ring::before {                     /* the thin gold circle behind the clouds */
+    content: ""; position: absolute; inset: 18% 22%;
+    border: 1.5px solid var(--gold); border-radius: 50%; opacity: .7;
+  }
+  .cloud {
+    position: absolute; width: 46%; aspect-ratio: 200 / 140;
+    display: grid; place-items: center; text-align: center;
+    filter: drop-shadow(0 8px 14px rgba(74, 42, 34, .22));
+    transition: transform .25s ease;
+  }
+  .cloud:hover { transform: translateY(-4px) scale(1.03); }
+  .cloud svg.shape { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cloud .in { position: relative; padding-top: 14%; color: #fff; }
+  .cloud .in svg { width: 30px; height: 30px; stroke: #fff; fill: none; stroke-width: 1.6;
+                   stroke-linecap: round; stroke-linejoin: round; }
+  .cloud .word { display: block; font-family: "Ramabhadra", sans-serif;
+                 font-size: clamp(20px, 4.6vw, 32px); line-height: 1.25; }
+  .c1 { top: 0;    left: 27%; color: var(--maroon); }
+  .c2 { top: 34%;  left: 0;   color: var(--green); }
+  .c3 { top: 34%;  right: 0;  color: var(--teal); }
+  .c4 { bottom: 0; left: 27%; color: var(--orange); }
+
+  /* ---- Turning logo (partials/logo.html) ---- */
+  .pk-logo { display: block; margin: 0 auto; }
+  .pk-logo .pk-turn { transform-origin: 150px 150px; animation: pk-turn 40s linear infinite; }
+  @keyframes pk-turn { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .pk-logo .pk-turn { animation: none; } }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* ---- Tagline ---- */
+  .tag { text-align: center; margin-top: 22px; }
+  .tag .te { font-family: "Mandali", sans-serif; font-size: clamp(22px, 5vw, 30px); color: var(--ink); }
+  .divider { display: flex; align-items: center; gap: 12px; justify-content: center; margin: 10px auto; }
+  .divider span { width: 110px; height: 1px; background: var(--gold); }
+  .divider b { color: var(--maroon); font-size: 14px; }
+  .tag .en { font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: #6d5240; line-height: 1.9; }
+
+  /* ---- Coming soon ---- */
+  .soon {
+    margin-top: 26px; padding: 12px 30px; border-radius: 999px;
+    background: linear-gradient(135deg, var(--maroon), #9c2f3c);
+    color: #fff3dc; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; font-size: 14px;
+    box-shadow: 0 6px 16px rgba(125, 31, 44, .3);
+  }
+  .note { margin-top: 14px; max-width: 460px; text-align: center; font-size: 14px; line-height: 1.6; color: #6d5240; }
+  footer { margin-top: auto; padding-top: 30px; font-size: 12px; color: #9a8068; }
+
+  /* ---- Phones: two-by-two grid instead of the ring ---- */
+  @media (max-width: 520px) {
+    .ring { aspect-ratio: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ring::before { display: none; }
+    .cloud { position: relative; inset: auto; width: 100%; }
+    .cloud .in svg { width: 24px; height: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="brand">
+  {% with size=210 %}{% include "partials/logo.html" %}{% endwith %}
+  <h1 class="sr">PKBS</h1>
+  <p class="sub">Indian matrimony · USA</p>
+</header>
+
+{% include "partials/clouds.html" %}
+
+<section class="tag">
+  <p class="te">మనసులు కలిసే వేళ…</p>
+  <div class="divider"><span></span><b>&#10084;</b><span></span></div>
+  <p class="en">Where families, relationships<br>&amp; celebrations come together</p>
+</section>
+
+<div class="soon">Coming soon</div>
+<p class="note">A trusted matrimonial home for Indian families across the United States. We are getting everything ready for you.</p>
+
+<footer>&copy; {{ year }} PKBS</footer>
+
+</body>
+</html>

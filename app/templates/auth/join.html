@@ -1,0 +1,32 @@
+{# Sign-up: just the basics; the rest of the profile comes step by step after #}
+{% extends "base.html" %}{% block title %}Join{% endblock %}
+{% block body_class %}themed{% endblock %}
+{% block content %}
+<div class="card" style="max-width:520px;margin:0 auto">
+  <img class="card-art" src="{{ art('partner') }}" alt="A couple exchanging garlands">
+  <h1>Create a free profile</h1>
+  <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="created_for">This profile is for</label>
+    <select id="created_for" name="created_for">{% for o in C.CREATED_FOR %}<option {{ 'selected' if form.get('created_for') == o }}>{{ o }}</option>{% endfor %}</select>
+    <label for="gender">The person is a</label>
+    <select id="gender" name="gender" required>
+      <option value="">Choose</option>
+      <option value="Woman" {{ 'selected' if form.get('gender') == 'Woman' }}>Woman (looking for a groom)</option>
+      <option value="Man" {{ 'selected' if form.get('gender') == 'Man' }}>Man (looking for a bride)</option>
+    </select>
+    <label for="first_name">First name of the person</label>
+    <input id="first_name" type="text" name="first_name" value="{{ form.get('first_name', '') }}" maxlength="50" required>
+    <label for="birth_date">Their date of birth</label>
+    <input id="birth_date" type="date" name="birth_date" value="{{ form.get('birth_date', '') }}" required>
+    <label for="email">Email</label>
+    <input id="email" type="email" name="email" value="{{ form.get('email', '') }}" autocomplete="email" required>
+    <label for="password">Password (at least 8 characters)</label>
+    <input id="password" type="password" name="password" minlength="8" autocomplete="new-password" required>
+    <label for="confirm">Password again</label>
+    <input id="confirm" type="password" name="confirm" minlength="8" autocomplete="new-password" required>
+    <label class="check"><input type="checkbox" name="agree" value="1" required> I am 18 or over and accept the <a href="{{ url_for('main.terms') }}">Terms</a> and <a href="{{ url_for('main.privacy') }}">Privacy Policy</a>.</label>
+    <div class="form-actions"><button class="btn">Create profile</button></div>
+  </form>
+  <p class="small" style="margin-top:12px">Already a member? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+</div>
+{% endblock %}

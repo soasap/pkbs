@@ -1,0 +1,18 @@
+{# Approve or remove new photos #}
+{% extends "base.html" %}{% block title %}Photos to check{% endblock %}
+{% block content %}
+<h1>Photos to check</h1>{% include "admin/_nav.html" %}
+{% if not rows %}<div class="card muted">All checked.</div>{% endif %}
+<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">
+{% for r in rows %}
+  <div class="card" style="padding:8px">
+    <img src="{{ url_for('admin.photo', pid=r.id) }}" alt="Photo to check" style="border-radius:8px;aspect-ratio:4/5;object-fit:cover">
+    <p class="small"><a href="{{ url_for('profile.view', uid=r.user_id) }}">{{ r.first_name }}</a> ({{ r.gender }})</p>
+    <div class="row">
+      <form method="post" action="{{ url_for('admin.decide_photo', pid=r.id, decision='approve') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small">OK</button></form>
+      <form method="post" action="{{ url_for('admin.decide_photo', pid=r.id, decision='reject') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">Remove</button></form>
+    </div>
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+# Secrets and local settings: never commit
+.env
+*.pem
+
+# Local database and Python files
+pkbs_local.db
+__pycache__/
+*.py[cod]
+.pytest_cache/
+pkb_env/
+venv/
+.venv/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+member_pictures/

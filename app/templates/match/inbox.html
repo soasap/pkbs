@@ -1,0 +1,14 @@
+{# My conversations #}
+{% extends "base.html" %}{% block title %}Messages{% endblock %}
+{% block content %}
+<h1>Messages</h1>
+{% if not threads %}<div class="card muted">When someone accepts your interest (or you accept theirs), you can chat here.</div>{% endif %}
+<div class="stack">
+{% for t in threads %}
+  <a class="card row" style="justify-content:space-between;text-decoration:none;color:inherit" href="{{ url_for('match.thread', uid=t.uid) if t.open else url_for('billing.plans') }}">
+    <div><b>{{ t.name }}</b><div class="small muted">{% if t.last %}{{ t.last.body[:80] }}{% else %}Say hello{% endif %}</div></div>
+    <div>{% if not t.open %}<span class="pill">Premium</span>{% elif t.unread %}<span class="pill ok">{{ t.unread }} new</span>{% endif %}</div>
+  </a>
+{% endfor %}
+</div>
+{% endblock %}

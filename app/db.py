@@ -1,0 +1,319 @@
+"""Database access for PKBS.
+
+One small layer that works with MySQL on Aiven (live and test) and with SQLite (automatic tests on the
+laptop and in GitHub). Every query uses placeholders, written as ?; the layer turns them into %s for
+MySQL. Text from visitors never becomes part of the SQL itself.
+"""
+import os
+import sqlite3
+from datetime import date, datetime, timezone
+
+from flask import current_app, g
+
+ROLE_MEMBER, ROLE_ADMIN, ROLE_SUPER = 1, 2, 3
+
+# SQLite: store dates and times as plain text (the same format MySQL shows).
+sqlite3.register_adapter(datetime, lambda v: v.isoformat(sep=" "))
+sqlite3.register_adapter(date, lambda v: v.isoformat())
+sqlite3.register_converter("DATE", lambda b: date.fromisoformat(b.decode()[:10]))
+
+
+def _is_mysql() -> bool:
+    return current_app.config["DB_URL"].startswith("mysql")
+
+
+def _connect():
+    url = current_app.config["DB_URL"]
+    if url.startswith("sqlite"):
+        path = url.split("///", 1)[1] if "///" in url else ":memory:"
+        if path == ":memory:":
+            # One shared in-memory database per app, so tests see their own data.
+            conn = current_app.extensions.setdefault("pkbs_memdb", None)
+            if conn is None:
+                conn = sqlite3.connect(":memory:", check_same_thread=False, detect_types=sqlite3.PARSE_DECLTYPES)
+                conn.row_factory = sqlite3.Row
+                conn.execute("PRAGMA foreign_keys = ON")
+                current_app.extensions["pkbs_memdb"] = conn
+            return conn
+        conn = sqlite3.connect(path, detect_types=sqlite3.PARSE_DECLTYPES)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")      # SQLite checks links only when asked
+        return conn
+    import pymysql  # live and test MySQL
+
+    # mysql://user:password@host:port/name
+    rest = url.split("://", 1)[1]
+    creds, hostpart = rest.rsplit("@", 1)
+    user, password = creds.split(":", 1)
+    hostport, name = hostpart.split("/", 1)
+    host, port = (hostport.split(":") + ["3306"])[:2]
+    args = dict(host=host, port=int(port), user=user, password=password, database=name.split("?")[0],
+                charset="utf8mb4", cursorclass=pymysql.cursors.DictCursor, autocommit=False, connect_timeout=10)
+    ca = os.getenv("DB_SSL_CA")
+    if ca:
+        args["ssl"] = {"ca": ca}
+    return pymysql.connect(**args)
+
+
+def conn():
+    if "pkbs_db" not in g:
+        g.pkbs_db = _connect()
+    return g.pkbs_db
+
+
+def close(_exc=None):
+    c = g.pop("pkbs_db", None)
+    if c is not None and not current_app.config["DB_URL"].startswith("sqlite:///:memory:") \
+            and current_app.config["DB_URL"] != "sqlite://":
+        c.close()
+
+
+def _sql(q: str) -> str:
+    return q.replace("?", "%s") if _is_mysql() else q
+
+
+def _row(r):
+    return dict(r) if r is not None else None
+
+
+def query(q, params=(), one=False):
+    c = conn()
+    cur = c.cursor()
+    cur.execute(_sql(q), tuple(params))
+    if one:
+        return _row(cur.fetchone())
+    return [_row(r) for r in cur.fetchall()]
+
+
+def scalar(q, params=()):
+    r = query(q, params, one=True)
+    return next(iter(r.values())) if r else None
+
+
+def execute(q, params=()):
+    c = conn()
+    cur = c.cursor()
+    cur.execute(_sql(q), tuple(params))
+    c.commit()
+    return cur.lastrowid
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+
+
+# ---------- schema ----------
+# How the tables fit together (every arrow is a real foreign key, checked by the database):
+#
+#   pk_users ─┬─ pk_profiles   (one profile per account; deleted with the account)
+#             ├─ pk_photos     (up to 6 per member; deleted with the account)
+#             ├─ pk_interests  (from → to; one per pair and direction; never to yourself)
+#             ├─ pk_messages   (only between members who accepted; deleted with either account)
+#             ├─ pk_shortlist, pk_blocks, pk_views   (member → member lists)
+#             ├─ pk_reports    (kept for safety records; the member link is cleared if an account is deleted)
+#             └─ pk_audit      (admin actions; kept, member link cleared on delete)
+#
+#   pk_site_switch  (exactly one row; live = FALSE shows Coming Soon, TRUE opens the site)
+#
+# {ID} is the auto-numbered key, {REF} the matching type for links to it, {BLOB} the photo bytes.
+# Times are stored in UTC. CHECK rules stop impossible values (unknown status, interest to yourself ...).
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS pk_users (
+  id {ID},
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  role SMALLINT NOT NULL DEFAULT 1 CHECK (role IN (1, 2, 3)),
+  email_verified SMALLINT NOT NULL DEFAULT 0 CHECK (email_verified IN (0, 1)),
+  is_active SMALLINT NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  session_version INTEGER NOT NULL DEFAULT 1,
+  plan VARCHAR(20) NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'premium')),
+  plan_until DATETIME NULL,
+  stripe_customer VARCHAR(64) NULL,
+  created_at DATETIME NOT NULL,
+  last_login_at DATETIME NULL
+);
+CREATE TABLE IF NOT EXISTS pk_profiles (
+  user_id {REF} NOT NULL PRIMARY KEY,
+  status VARCHAR(12) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'pending', 'approved', 'rejected')),
+  reject_reason VARCHAR(300) NULL,
+  hidden SMALLINT NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
+  created_for VARCHAR(20) NULL,
+  first_name VARCHAR(50) NULL,
+  last_name VARCHAR(50) NULL,
+  gender VARCHAR(10) NOT NULL CHECK (gender IN ('Woman', 'Man')),
+  looking_for VARCHAR(10) NOT NULL CHECK (looking_for IN ('Woman', 'Man')),
+  birth_date DATE NOT NULL,
+  height_cm SMALLINT NULL CHECK (height_cm IS NULL OR height_cm BETWEEN 120 AND 230),
+  marital_status VARCHAR(20) NULL,
+  has_children VARCHAR(30) NULL,
+  mother_tongue VARCHAR(30) NULL,
+  religion VARCHAR(30) NULL,
+  community VARCHAR(80) NULL,
+  community_no_bar SMALLINT NOT NULL DEFAULT 0,
+  city VARCHAR(80) NULL,
+  state VARCHAR(30) NULL,
+  country VARCHAR(40) NOT NULL DEFAULT 'United States',
+  residency VARCHAR(30) NULL,
+  grew_up_in VARCHAR(40) NULL,
+  education VARCHAR(40) NULL,
+  education_field VARCHAR(80) NULL,
+  profession VARCHAR(80) NULL,
+  employer VARCHAR(80) NULL,
+  income VARCHAR(30) NULL,
+  diet VARCHAR(20) NULL,
+  smoke VARCHAR(12) NULL,
+  drink VARCHAR(12) NULL,
+  family_type VARCHAR(20) NULL,
+  family_values VARCHAR(20) NULL,
+  father_occupation VARCHAR(80) NULL,
+  mother_occupation VARCHAR(80) NULL,
+  siblings VARCHAR(120) NULL,
+  about TEXT NULL,
+  star VARCHAR(30) NULL,
+  rasi VARCHAR(30) NULL,
+  manglik VARCHAR(12) NULL,
+  birth_time VARCHAR(10) NULL,
+  birth_place VARCHAR(80) NULL,
+  phone VARCHAR(30) NULL,
+  phone_verified SMALLINT NOT NULL DEFAULT 0,
+  id_verified SMALLINT NOT NULL DEFAULT 0,
+  photo_visibility VARCHAR(12) NOT NULL DEFAULT 'members' CHECK (photo_visibility IN ('members', 'accepted', 'hidden')),
+  pref_age_min SMALLINT NULL,
+  pref_age_max SMALLINT NULL,
+  pref_height_min SMALLINT NULL,
+  pref_height_max SMALLINT NULL,
+  pref_marital VARCHAR(120) NULL,
+  pref_religions VARCHAR(200) NULL,
+  pref_tongues VARCHAR(300) NULL,
+  pref_states VARCHAR(600) NULL,
+  pref_education VARCHAR(40) NULL,
+  pref_diet VARCHAR(20) NULL,
+  updated_at DATETIME NULL,
+  approved_at DATETIME NULL,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS pk_photos (
+  id {ID},
+  user_id {REF} NOT NULL,
+  data {BLOB} NOT NULL,
+  thumb {BLOB} NOT NULL,
+  status VARCHAR(12) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  is_main SMALLINT NOT NULL DEFAULT 0 CHECK (is_main IN (0, 1)),
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS pk_interests (
+  id {ID},
+  from_id {REF} NOT NULL,
+  to_id {REF} NOT NULL,
+  status VARCHAR(10) NOT NULL DEFAULT 'sent' CHECK (status IN ('sent', 'accepted', 'declined')),
+  note VARCHAR(300) NULL,
+  created_at DATETIME NOT NULL,
+  answered_at DATETIME NULL,
+  UNIQUE (from_id, to_id),
+  CHECK (from_id <> to_id),
+  FOREIGN KEY (from_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (to_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS pk_messages (
+  id {ID},
+  from_id {REF} NOT NULL,
+  to_id {REF} NOT NULL,
+  body VARCHAR(2000) NOT NULL,
+  created_at DATETIME NOT NULL,
+  read_at DATETIME NULL,
+  CHECK (from_id <> to_id),
+  FOREIGN KEY (from_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (to_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS pk_shortlist (
+  user_id {REF} NOT NULL,
+  target_id {REF} NOT NULL,
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (user_id, target_id),
+  CHECK (user_id <> target_id),
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (target_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS pk_blocks (
+  user_id {REF} NOT NULL,
+  target_id {REF} NOT NULL,
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (user_id, target_id),
+  CHECK (user_id <> target_id),
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (target_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS pk_views (
+  viewer_id {REF} NOT NULL,
+  viewed_id {REF} NOT NULL,
+  viewed_at DATETIME NOT NULL,
+  PRIMARY KEY (viewer_id, viewed_id),
+  FOREIGN KEY (viewer_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (viewed_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS pk_reports (
+  id {ID},
+  reporter_id {REF} NULL,
+  target_id {REF} NULL,
+  reason VARCHAR(40) NOT NULL,
+  details VARCHAR(1000) NULL,
+  status VARCHAR(12) NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'action', 'dismissed')),
+  created_at DATETIME NOT NULL,
+  handled_by {REF} NULL,
+  handled_at DATETIME NULL,
+  FOREIGN KEY (reporter_id) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (target_id) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (handled_by) REFERENCES pk_users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS pk_audit (
+  id {ID},
+  actor_id {REF} NULL,
+  target_id {REF} NULL,
+  action VARCHAR(50) NOT NULL,
+  details VARCHAR(500) NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (actor_id) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (target_id) REFERENCES pk_users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS pk_site_switch (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+  live BOOLEAN NOT NULL DEFAULT FALSE CHECK (live IN (0, 1))
+);
+"""
+# Indexes for the searches and lists the site runs most often.
+INDEXES = [
+    "CREATE INDEX pk_idx_prof_search ON pk_profiles (status, hidden, gender, birth_date)",
+    "CREATE INDEX pk_idx_prof_place ON pk_profiles (state, religion, mother_tongue)",
+    "CREATE INDEX pk_idx_photos_user ON pk_photos (user_id, status)",
+    "CREATE INDEX pk_idx_int_to ON pk_interests (to_id, status)",
+    "CREATE INDEX pk_idx_int_from ON pk_interests (from_id, created_at)",
+    "CREATE INDEX pk_idx_msg_pair ON pk_messages (from_id, to_id, id)",
+    "CREATE INDEX pk_idx_msg_unread ON pk_messages (to_id, read_at)",
+    "CREATE INDEX pk_idx_views_viewed ON pk_views (viewed_id, viewed_at)",
+    "CREATE INDEX pk_idx_reports_status ON pk_reports (status, created_at)",
+    "CREATE INDEX pk_idx_audit_time ON pk_audit (created_at)",
+]
+
+
+def create_schema():
+    mysql = _is_mysql()
+    ddl = SCHEMA.replace("{ID}", "BIGINT AUTO_INCREMENT PRIMARY KEY" if mysql else "INTEGER PRIMARY KEY AUTOINCREMENT")
+    ddl = ddl.replace("{REF}", "BIGINT" if mysql else "INTEGER")
+    ddl = ddl.replace("{BLOB}", "MEDIUMBLOB" if mysql else "BLOB")
+    c = conn()
+    cur = c.cursor()
+    for stmt in [s.strip() for s in ddl.split(";") if s.strip()]:
+        if mysql:
+            stmt += " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+        cur.execute(stmt)
+    for stmt in INDEXES:
+        try:
+            cur.execute(stmt)
+        except Exception:
+            pass  # already there
+    # The one switch row. A new database starts with live = FALSE (Coming Soon page).
+    cur.execute("SELECT id FROM pk_site_switch WHERE id = 1")
+    if not cur.fetchone():
+        cur.execute("INSERT INTO pk_site_switch (id, live) VALUES (1, FALSE)")
+    c.commit()

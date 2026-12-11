@@ -1,0 +1,36 @@
+{# Draws one profile step from the field list in app/services/forms.py #}
+{% extends "base.html" %}{% block title %}My profile{% endblock %}
+{% block content %}
+{% include "profile/_tabs.html" %}
+<form class="card" method="post" style="max-width:760px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="step-head"><h1>{{ steps[step][0] }}</h1><img class="step-art" src="{{ art(step) }}" alt=""></div>
+  {% for col, label, kind, options, required in steps[step][1] %}
+    {% set val = p[col] %}
+    {% if kind == 'check' %}
+      <label class="check"><input type="checkbox" name="{{ col }}" value="1" {{ 'checked' if val }}> {{ label }}</label>
+    {% else %}
+      <label for="{{ col }}">{{ label }}{% if required %} *{% endif %}</label>
+      {% if kind == 'select' %}
+        <select id="{{ col }}" name="{{ col }}"><option value="">Choose</option>{% for o in options %}<option {{ 'selected' if val == o }}>{{ o }}</option>{% endfor %}</select>
+      {% elif kind == 'multi' %}
+        {% set picked = (val or '').split('|') %}
+        <select id="{{ col }}" name="{{ col }}" multiple>{% for o in options %}<option {{ 'selected' if o in picked }}>{{ o }}</option>{% endfor %}</select>
+        <span class="small muted">Hold Ctrl (or Cmd) to pick several. Pick none for "any".</span>
+      {% elif kind == 'height' %}
+        <select id="{{ col }}" name="{{ col }}"><option value="">Choose</option>{% for h in C.HEIGHTS %}<option value="{{ h }}" {{ 'selected' if val == h }}>{{ C.height_label(h) }}</option>{% endfor %}</select>
+      {% elif kind == 'textarea' %}
+        <textarea id="{{ col }}" name="{{ col }}" maxlength="2000">{{ val or '' }}</textarea>
+      {% elif kind == 'number' %}
+        <input id="{{ col }}" type="number" name="{{ col }}" min="18" max="90" value="{{ val or '' }}">
+      {% else %}
+        <input id="{{ col }}" type="text" name="{{ col }}" value="{{ val or '' }}" maxlength="80">
+      {% endif %}
+    {% endif %}
+  {% endfor %}
+  <div class="form-actions">
+    <button class="btn" name="go" value="next">Save and continue</button>
+    <button class="btn line" name="go" value="stay">Save</button>
+    <a class="btn line" href="{{ url_for('main.dashboard') }}">Back to my page</a>
+  </div>
+</form>
+{% endblock %}

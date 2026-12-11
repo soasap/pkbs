@@ -1,0 +1,16 @@
+{# Open reports from members #}
+{% extends "base.html" %}{% block title %}Reports{% endblock %}
+{% block content %}
+<h1>Reports</h1>{% include "admin/_nav.html" %}
+{% if not rows %}<div class="card muted">No open reports.</div>{% endif %}
+{% for r in rows %}
+<div class="card" style="margin-bottom:12px">
+  <p><b>{{ r.reason }}</b> about {% if r.target_id %}<a href="{{ url_for('profile.view', uid=r.target_id) }}">{{ r.first_name }} {{ r.last_name }}</a>{% endif %} ({{ r.ref }}) · {{ r.count }} report{{ '' if r.count == 1 else 's' }} in total</p>
+  {% if r.details %}<p class="small">{{ r.details }}</p>{% endif %}
+  <div class="row">
+    <form method="post" action="{{ url_for('admin.decide_report', rid=r.id, decision='suspend') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small danger">Suspend member</button></form>
+    <form method="post" action="{{ url_for('admin.decide_report', rid=r.id, decision='dismiss') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">Dismiss</button></form>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

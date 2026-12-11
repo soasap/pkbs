@@ -1,0 +1,9 @@
+# PKBS: only what the site uses.
+Flask>=3.1
+gunicorn>=23.0
+PyMySQL>=1.1
+cryptography>=44        # needed by PyMySQL for Aiven's MySQL 8 login
+python-dotenv>=1.0
+Pillow>=11.0            # photo checks and resizing
+stripe>=11.0            # Premium plans
+pytest>=8.0             # tests

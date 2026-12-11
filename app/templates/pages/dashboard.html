@@ -1,0 +1,51 @@
+{# The member's home: profile status, what to do next, counts and suggestions #}
+{% extends "base.html" %}{% block title %}My page{% endblock %}
+{% block content %}
+<div class="two">
+  <aside class="stack">
+    <div class="card">
+      <div class="step-head"><h2>Hello{% if p.first_name %}, {{ p.first_name }}{% endif %}</h2><img class="step-art" src="{{ art('hero_family') }}" alt=""></div>
+      <p class="small muted">Profile number {{ ref }}</p>
+      {% set st = {'draft': ('warn','Not sent yet'), 'pending': ('warn','Waiting for check'), 'approved': ('ok','Live'), 'rejected': ('bad','Needs a change')}[p.status] %}
+      <p>Status: <span class="pill {{ st[0] }}">{{ st[1] }}</span>{% if p.hidden %} <span class="pill">Hidden</span>{% endif %}</p>
+      <p class="small">Profile {{ score }}% complete</p>
+      <div class="bar"><span style="width:{{ score }}%"></span></div>
+      {% if p.status == 'rejected' and p.reject_reason %}<p class="small" style="margin-top:10px"><b>From our team:</b> {{ p.reject_reason }}</p>{% endif %}
+      {% if not me.email_verified %}
+        <form method="post" action="{{ url_for('auth.resend_verify') }}" style="margin-top:12px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <p class="small">Please confirm your email (check your inbox).</p>
+          <button class="btn small line">Send the email again</button>
+        </form>
+      {% endif %}
+      {% if p.status in ('draft', 'rejected') %}
+        <form method="post" action="{{ url_for('profile.submit') }}" style="margin-top:12px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn" {% if missing %}disabled title="Finish the missing parts first"{% endif %}>Send my profile for checking</button>
+        </form>
+        {% if missing %}<p class="small muted">Still needed: {{ missing|join(', ')|replace('_', ' ') }}.</p>{% endif %}
+      {% endif %}
+    </div>
+    <div class="card small">
+      <b>Edit my profile</b>
+      <ul style="padding-left:18px;margin:6px 0 0">
+        {% for s in order %}<li><a href="{{ url_for('profile.edit', step=s) }}">{{ steps[s][0] if s in steps else 'Photos' }}</a></li>{% endfor %}
+        <li><a href="{{ url_for('profile.view', uid=me.id) }}">See my profile as others see it</a></li>
+      </ul>
+    </div>
+  </aside>
+  <section class="stack">
+    <div class="grid">
+      <a class="card" href="{{ url_for('match.interests') }}"><h3>{{ counts.new_interests }}</h3><p class="small muted">New interests</p></a>
+      <a class="card" href="{{ url_for('match.interests', box='accepted') }}"><h3>{{ counts.accepted }}</h3><p class="small muted">Connected</p></a>
+      <a class="card" href="{{ url_for('match.inbox') }}"><h3>{{ counts.unread }}</h3><p class="small muted">Unread messages</p></a>
+      <a class="card" href="{{ url_for('match.visitors') }}"><h3>{{ counts.visitors }}</h3><p class="small muted">Profile views</p></a>
+    </div>
+    {% if not has_photo %}<div class="card"><b>Add a photo.</b> Profiles with a photo get many more interests. <a href="{{ url_for('profile.my_photos') }}">Add one now</a>.</div>{% endif %}
+    <div>
+      <h2>Suggested for you</h2>
+      {% if p.status != 'approved' %}<p class="muted">Matches appear here once your profile is live.</p>
+      {% elif not suggestions %}<p class="muted">No mutual matches yet. Try widening your <a href="{{ url_for('profile.edit', step='partner') }}">partner preferences</a>, or <a href="{{ url_for('match.search') }}">search</a>.</p>
+      {% else %}<div class="grid">{% for c in suggestions %}{% include "partials/card.html" %}{% endfor %}</div>{% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

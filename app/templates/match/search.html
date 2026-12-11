@@ -1,0 +1,24 @@
+{# Search with filters #}
+{% extends "base.html" %}{% block title %}Search{% endblock %}
+{% block content %}
+<div class="two">
+  <form class="card" method="get">
+    <h2>Search</h2>
+    <label>Age from / to</label>
+    <div class="row"><input type="number" name="age_min" min="18" max="90" value="{{ f.age_min or '' }}" style="width:45%" aria-label="Age from"><input type="number" name="age_max" min="18" max="90" value="{{ f.age_max or '' }}" style="width:45%" aria-label="Age to"></div>
+    {% for key, label, opts in [('religion','Religion',C.RELIGIONS),('mother_tongue','Mother tongue',C.TONGUES),('state','State',C.US_STATES),('marital_status','Marital status',C.MARITAL),('education_min','Education at least',C.EDUCATION),('diet','Diet',C.DIET),('residency','Residency',C.RESIDENCY)] %}
+      <label for="f_{{ key }}">{{ label }}</label><select id="f_{{ key }}" name="{{ key }}"><option value="">Any</option>{% for o in opts %}<option {{ 'selected' if f[key] == o }}>{{ o }}</option>{% endfor %}</select>
+    {% endfor %}
+    <label for="f_comm">Community</label><input id="f_comm" type="text" name="community" value="{{ f.community or '' }}" maxlength="40">
+    <label class="check"><input type="checkbox" name="with_photo" value="1" {{ 'checked' if f.with_photo }}> With photo only</label>
+    <label for="f_sort">Sort</label><select id="f_sort" name="sort"><option value="">Recently active</option><option value="newest" {{ 'selected' if f.sort == 'newest' }}>Newest profiles</option></select>
+    <div class="form-actions"><button class="btn">Search</button><a class="btn line" href="{{ url_for('match.search') }}">Clear</a></div>
+  </form>
+  <section>
+    <form method="get" action="{{ url_for('match.go_to_ref') }}" class="row" style="margin-bottom:12px"><label for="ref" class="small">Profile number</label><input id="ref" type="text" name="ref" placeholder="PK10042" style="max-width:180px"><button class="btn small line">Open</button></form>
+    <p class="muted">{{ total }} profile{{ '' if total == 1 else 's' }} found</p>
+    <div class="grid">{% for c in cards %}{% include "partials/card.html" %}{% endfor %}</div>
+    {% if pages > 1 %}<p class="row" style="margin-top:16px">{% for n in range(1, pages + 1) %}{% set args = dict(f, page=n) %}<a class="btn small {{ '' if n == page else 'line' }}" href="{{ url_for('match.search', **args) }}">{{ n }}</a>{% endfor %}</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

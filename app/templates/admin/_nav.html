@@ -1,0 +1,6 @@
+{# Admin menu #}
+<nav class="tabs">
+  <a href="{{ url_for('admin.dashboard') }}">Overview</a><a href="{{ url_for('admin.profiles') }}">Profiles to check</a>
+  <a href="{{ url_for('admin.photos') }}">Photos to check</a><a href="{{ url_for('admin.reports') }}">Reports</a>
+  <a href="{{ url_for('admin.member_list') }}">Members</a><a href="{{ url_for('admin.team') }}">Admins by area</a>{% if me.role >= ROLE_SUPER %}<a href="{{ url_for('admin.audit') }}">Audit log</a>{% endif %}
+</nav>

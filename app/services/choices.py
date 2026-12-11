@@ -1,0 +1,47 @@
+"""Lists used in forms and filters. Change them here and every page follows."""
+
+CREATED_FOR = ["Myself", "My son", "My daughter", "My brother", "My sister", "My relative", "My friend"]
+GENDERS = ["Woman", "Man"]
+MARITAL = ["Never married", "Divorced", "Widowed", "Awaiting divorce", "Annulled"]
+CHILDREN = ["No", "Yes, living with me", "Yes, not living with me"]
+TONGUES = ["Assamese", "Bengali", "English", "Gujarati", "Hindi", "Kannada", "Kashmiri", "Konkani", "Malayalam",
+           "Marathi", "Marwari", "Odia", "Punjabi", "Rajasthani", "Sindhi", "Tamil", "Telugu", "Tulu", "Urdu", "Other"]
+RELIGIONS = ["Hindu", "Muslim", "Christian", "Sikh", "Jain", "Buddhist", "Parsi", "Jewish", "Spiritual",
+             "No religion", "Other"]
+US_STATES = ["Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware",
+             "District of Columbia", "Florida", "Georgia", "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa",
+             "Kansas", "Kentucky", "Louisiana", "Maine", "Maryland", "Massachusetts", "Michigan", "Minnesota",
+             "Mississippi", "Missouri", "Montana", "Nebraska", "Nevada", "New Hampshire", "New Jersey",
+             "New Mexico", "New York", "North Carolina", "North Dakota", "Ohio", "Oklahoma", "Oregon",
+             "Pennsylvania", "Rhode Island", "South Carolina", "South Dakota", "Tennessee", "Texas", "Utah",
+             "Vermont", "Virginia", "Washington", "West Virginia", "Wisconsin", "Wyoming"]
+RESIDENCY = ["US citizen", "Green card", "H-1B / work visa", "Student visa", "Dependent visa", "Other"]
+GREW_UP = ["United States", "India", "Canada", "United Kingdom", "Other"]
+EDUCATION = ["High school", "Diploma", "Bachelor's", "Master's", "Doctorate", "Professional (MD, JD, CA ...)"]
+EDU_RANK = {e: i for i, e in enumerate(EDUCATION)}
+INCOME = ["Prefer not to say", "Under $50k", "$50k to $100k", "$100k to $150k", "$150k to $200k",
+          "$200k to $300k", "Over $300k"]
+DIET = ["Vegetarian", "Eggetarian", "Non-vegetarian", "Vegan", "Jain"]
+YES_NO_SOMETIMES = ["No", "Occasionally", "Yes"]
+FAMILY_TYPE = ["Nuclear", "Joint", "Other"]
+FAMILY_VALUES = ["Traditional", "Moderate", "Liberal"]
+STARS = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha",
+         "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha",
+         "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha",
+         "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"]
+RASIS = ["Mesha (Aries)", "Vrishabha (Taurus)", "Mithuna (Gemini)", "Karka (Cancer)", "Simha (Leo)",
+         "Kanya (Virgo)", "Tula (Libra)", "Vrischika (Scorpio)", "Dhanu (Sagittarius)", "Makara (Capricorn)",
+         "Kumbha (Aquarius)", "Meena (Pisces)"]
+MANGLIK = ["No", "Yes", "Partial", "Don't know"]
+PHOTO_VISIBILITY = {"members": "All logged-in members", "accepted": "Only people whose interest I accepted",
+                    "hidden": "Nobody (hidden)"}
+REPORT_REASONS = ["Fake profile", "Asking for money", "Rude or abusive", "Already married", "Inappropriate photos",
+                  "Underage", "Other"]
+HEIGHTS = list(range(137, 214))       # centimetres, 4'6" to 7'0"
+
+
+def height_label(cm) -> str:
+    if not cm:
+        return ""
+    inches = round(int(cm) / 2.54)
+    return f"{inches // 12}'{inches % 12}\" ({cm} cm)"

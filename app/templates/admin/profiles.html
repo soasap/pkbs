@@ -1,0 +1,19 @@
+{# Approve or send back new and changed profiles #}
+{% extends "base.html" %}{% block title %}Profiles to check{% endblock %}
+{% block content %}
+<h1>Profiles to check</h1>{% include "admin/_nav.html" %}
+{% if not rows %}<div class="card muted">All checked.</div>{% endif %}
+{% for r in rows %}
+<div class="card" style="margin-bottom:12px">
+  <p><b><a href="{{ url_for('profile.view', uid=r.user_id) }}">{{ r.first_name }} {{ r.last_name }}</a></b> · {{ r.ref }} · {{ r.gender }}, {{ r.age }} · {{ r.city }}, {{ r.state }}
+    {% if not r.email_verified %}<span class="pill warn">Email not confirmed</span>{% endif %}</p>
+  <p class="small muted">{{ r.profession }} · {{ r.education }} · {{ r.religion }} · {{ r.mother_tongue }}</p>
+  <p class="small" style="white-space:pre-line">{{ r.about }}</p>
+  <div class="row">
+    <form method="post" action="{{ url_for('admin.decide_profile', uid=r.user_id, decision='approve') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small">Approve</button></form>
+    <form method="post" action="{{ url_for('admin.decide_profile', uid=r.user_id, decision='reject') }}" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="text" name="reason" placeholder="What should they change?" maxlength="300" style="min-width:260px" aria-label="Reason"><button class="btn small line">Send back</button></form>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

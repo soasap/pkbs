@@ -1,0 +1,24 @@
+{# Find members; suspend, reactivate, make or remove Admins #}
+{% extends "base.html" %}{% block title %}Members{% endblock %}
+{% block content %}
+<h1>Members</h1>{% include "admin/_nav.html" %}
+<form method="get" class="row" style="margin-bottom:12px"><input type="text" name="q" value="{{ q }}" placeholder="Email, name or PK number" style="max-width:320px" aria-label="Find member"><button class="btn small">Find</button></form>
+<div class="card" style="overflow-x:auto">
+<table class="table">
+  <tr><th>No.</th><th>Name</th><th>Email</th><th>Role</th><th>Profile</th><th>Plan</th><th></th></tr>
+  {% for r in rows %}
+  <tr>
+    <td>{{ r.ref }}</td><td><a href="{{ url_for('profile.view', uid=r.id) }}">{{ r.first_name or '' }} {{ r.last_name or '' }}</a></td>
+    <td class="small">{{ r.email }}</td><td>{{ {1:'Member',2:'Admin',3:'Super Admin'}[r.role] }}</td>
+    <td>{{ r.status or '' }}{% if not r.is_active %} <span class="pill bad">Suspended</span>{% endif %}</td><td>{{ r.plan }}</td>
+    <td class="row">
+      {% if r.role < me.role and r.id != me.id %}
+        <form method="post" action="{{ url_for('admin.member_action', uid=r.id, action='reactivate' if not r.is_active else 'suspend') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">{{ 'Reactivate' if not r.is_active else 'Suspend' }}</button></form>
+        {% if me.role >= ROLE_SUPER %}<form method="post" action="{{ url_for('admin.member_action', uid=r.id, action='remove_admin' if r.role == 2 else 'make_admin') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">{{ 'Remove Admin' if r.role == 2 else 'Make Admin' }}</button></form>{% endif %}
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

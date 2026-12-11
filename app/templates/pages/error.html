@@ -1,0 +1,14 @@
+{# Friendly page for 403, 404, 413 and 500 errors #}
+{% extends "base.html" %}{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:520px;margin:40px auto;text-align:center">
+  <svg viewBox="0 0 120 120" width="110" style="margin:0 auto 10px" aria-hidden="true">
+    <circle cx="60" cy="60" r="54" fill="none" stroke="#c9973b" stroke-width="3" stroke-dasharray="6 6"/>
+    <path d="M60 30c10 14 22 18 22 32a22 22 0 0 1-44 0c0-14 12-18 22-32z" fill="#8a1538" opacity=".85"/>
+  </svg>
+  <p class="small muted">Error {{ code }}</p>
+  <h1>{{ title }}</h1>
+  <p class="muted">{{ message }}</p>
+  <a class="btn" href="{{ url_for('main.home') }}">Back to {{ site_name }}</a>
+</div>
+{% endblock %}
