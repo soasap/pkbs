@@ -1,0 +1,4 @@
+{# A personal email a matchmaker (or the Super Admin) writes to one family from the profile page. #}
+{% extends "emails/_base.html" %}{% block body %}<p style="font-size:15px;line-height:1.6;white-space:pre-line">{{ message }}</p>
+<p style="font-size:14px;line-height:1.5;margin-top:22px;color:#5e0d26">With warm wishes,<br><b>{{ sender }}</b><br>పెళ్ళి పెద్ద · Matchmaker, {{ site_name }}</p>
+<p style="font-size:12px;color:#8a6d4a">You can reply to this email; it reaches the PKBS team.</p>{% endblock %}

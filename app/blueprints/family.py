@@ -1,0 +1,279 @@
+"""The family features nobody else has (requirements D48 to D54).
+
+  Home-visit seal     matchmaker marks the home visit done; a gold seal shows on the profile (D48)
+  Parents' login      a second password the member gives to mother and father: they can look and shortlist only (D49)
+  Pellichupulu        the matchmaker fixes the first meeting of two connected families (D50)
+  References          two elders who know the family; the matchmaker calls them and confirms (D51)
+  Photo blur          see app/blueprints/profile.py photo_blur (D52)
+  Wedding services    directory of priests, caterers, halls ... in the US (D53)
+  Meetups             matchmakers hold family gatherings in each state at festival times (D54)
+"""
+from datetime import datetime
+
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+
+from app import db
+from app.services import choices as C, mailer, members, security
+from app.services.security import current_user, login_required, role_required
+
+bp = Blueprint("family", __name__)
+
+VENDOR_KINDS = ["Priest", "Caterer", "Hall", "Decorator", "Photographer", "Mehendi", "Music", "Other"]
+
+# Pages a parents' login may open. Everything else (messages, interests, profile edits, settings, payments) is closed.
+FAMILY_OPEN = {"main.home", "main.dashboard", "main.how", "main.safety", "main.privacy", "main.terms", "main.healthz",
+               "match.matches", "match.search", "match.go_to_ref", "match.shortlist", "match.toggle_shortlist",
+               "profile.view", "profile.photo", "profile.photo_blur", "auth.logout", "static",
+               "family.services", "family.meetups", "family.rsvp", "family.leave_family"}
+
+
+@bp.before_app_request
+def _parents_login_limits():
+    """A parents' login can look and shortlist, nothing more."""
+    if session.get("family") and request.endpoint and request.endpoint not in FAMILY_OPEN:
+        flash("Parents' login can look at profiles and shortlist. Please ask your son or daughter for the rest.")
+        return redirect(url_for("main.dashboard"))
+
+
+def _log(member_id: int, kind: str, body: str) -> None:
+    me = current_user()
+    db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, ?, ?, ?, ?)",
+               (member_id, me["id"] if me else None, kind, body[:4000], db.now()))
+
+
+def _when(text: str):
+    try:
+        return datetime.fromisoformat((text or "").strip()).replace(second=0, microsecond=0)
+    except ValueError:
+        return None
+
+
+# ---------- D48: home visit done -> seal ----------
+@bp.route("/visit/<int:uid>", methods=["POST"])
+@role_required(db.ROLE_ADMIN)
+def mark_visit(uid):
+    if not members.profile(uid):
+        abort(404)
+    note = (request.form.get("note") or "").strip()[:3000]
+    db.execute("UPDATE pk_profiles SET visited_at = ?, visited_by = ? WHERE user_id = ?", (db.now(), current_user()["id"], uid))
+    _log(uid, "visit", "Home visit done. " + (note or "Family met in person; details checked."))
+    security.audit("home_visit", uid)
+    flash("Home visit saved. The 'Visited at home' seal now shows on the profile.")
+    return redirect(url_for("profile.view", uid=uid) + "#log")
+
+
+# ---------- D49: parents' login ----------
+@bp.route("/parents", methods=["POST"])
+@login_required
+def parents_login():
+    """Settings: set or remove the parents' password. Parents sign in with the member's email and this password."""
+    me = current_user()
+    if session.get("family") or me["role"] != db.ROLE_MEMBER:
+        abort(403)
+    if request.form.get("action") == "remove":
+        db.execute("UPDATE pk_users SET family_hash = NULL, session_version = session_version + 1 WHERE id = ?", (me["id"],))
+        security.login_user(db.query("SELECT * FROM pk_users WHERE id = ?", (me["id"],), one=True))
+        flash("Parents' login removed.")
+    else:
+        new = request.form.get("family_password", "")
+        if security.password_problem(new):
+            flash(security.password_problem(new))
+        elif security.check_password(me["password_hash"], new):
+            flash("Please choose a different password from your own.")
+        else:
+            db.execute("UPDATE pk_users SET family_hash = ? WHERE id = ?", (security.hash_password(new), me["id"]))
+            flash("Parents' login is on. They sign in with your email and this password; they can look and shortlist.")
+    return redirect(url_for("auth.settings"))
+
+
+@bp.route("/parents/leave", methods=["POST"])
+def leave_family():
+    security.logout_user()
+    return redirect(url_for("main.home"))
+
+
+# ---------- D50: pellichupulu arranged by the matchmakers ----------
+def connections_of(uid: int) -> list:
+    """People this member is connected with (interest accepted), for the 'arrange pellichupulu' list."""
+    return db.query("SELECT p.user_id, p.first_name, p.last_name FROM pk_interests i JOIN pk_profiles p "
+                    "ON p.user_id = CASE WHEN i.from_id = ? THEN i.to_id ELSE i.from_id END "
+                    "WHERE i.status = 'accepted' AND (i.from_id = ? OR i.to_id = ?)", (uid, uid, uid))
+
+
+def meetings_of(uid: int, upcoming_only: bool = False) -> list:
+    rows = db.query("SELECT m.*, pa.first_name AS a_name, pb.first_name AS b_name FROM pk_meetings m "
+                    "LEFT JOIN pk_profiles pa ON pa.user_id = m.a_id LEFT JOIN pk_profiles pb ON pb.user_id = m.b_id "
+                    "WHERE (m.a_id = ? OR m.b_id = ?)" + (" AND m.status = 'planned'" if upcoming_only else "") +
+                    " ORDER BY m.meet_at", (uid, uid))
+    for r in rows:
+        r["other"] = r["b_name"] if r["a_id"] == uid else r["a_name"]
+        r["other_id"] = r["b_id"] if r["a_id"] == uid else r["a_id"]
+    return rows
+
+
+@bp.route("/meeting/<int:uid>", methods=["POST"])
+@role_required(db.ROLE_ADMIN)
+def arrange_meeting(uid):
+    other = int(request.form.get("other") or 0)
+    when = _when(request.form.get("meet_at"))
+    place = (request.form.get("place") or "").strip()[:200]
+    if other not in [c["user_id"] for c in connections_of(uid)] or not when or not place:
+        flash("Choose a connected family, a date and time, and a place.")
+        return redirect(url_for("profile.view", uid=uid) + "#meet")
+    note = (request.form.get("note") or "").strip()[:500]
+    db.execute("INSERT INTO pk_meetings (a_id, b_id, arranged_by, meet_at, place, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+               (uid, other, current_user()["id"], when, place, note or None, db.now()))
+    nice = when.strftime("%A %d %B %Y, %I:%M %p")
+    for a, b in ((uid, other), (other, uid)):
+        pa, pb = members.profile(a), members.profile(b)
+        _log(a, "note", f"Pellichupulu arranged with {pb['first_name']} ({members.ref(b)}) on {nice} at {place}.")
+        mailer.send(pa["email"], "Your pellichupulu is arranged", "personal", sender="PKBS",
+                    message=f"Namaste! The first meeting with {members.display_name(pb)}'s family is fixed for "
+                            f"{nice} at {place}.\n{note}\nYour matchmaker will be with you. Please reply if the time "
+                            "does not suit you.")
+    security.audit("meeting_arranged", uid)
+    flash("Pellichupulu arranged. Both families got an email, and it is in both logs.")
+    return redirect(url_for("profile.view", uid=uid) + "#meet")
+
+
+@bp.route("/meeting/<int:mid>/<status>", methods=["POST"])
+@role_required(db.ROLE_ADMIN)
+def meeting_status(mid, status):
+    m = db.query("SELECT * FROM pk_meetings WHERE id = ?", (mid,), one=True)
+    if not m or status not in ("done", "cancelled"):
+        abort(404)
+    db.execute("UPDATE pk_meetings SET status = ? WHERE id = ?", (status, mid))
+    for u in (m["a_id"], m["b_id"]):
+        _log(u, "note", f"Pellichupulu on {(m['meet_at'] if isinstance(m['meet_at'], str) else m['meet_at'].isoformat())[:16]} marked {status}.")
+    flash(f"Meeting marked {status}.")
+    return redirect(request.referrer or url_for("admin.my_work"))
+
+
+# ---------- D51: references ----------
+@bp.route("/references", methods=["GET", "POST"])
+@login_required
+def references():
+    me = current_user()
+    if me["role"] != db.ROLE_MEMBER:
+        abort(404)
+    rows = db.query("SELECT * FROM pk_references WHERE member_id = ? ORDER BY id", (me["id"],))
+    if request.method == "POST":
+        if request.form.get("delete", "").isdigit():
+            db.execute("DELETE FROM pk_references WHERE id = ? AND member_id = ?", (int(request.form["delete"]), me["id"]))
+            flash("Reference removed.")
+        elif len(rows) >= 2:
+            flash("Two references are enough.")
+        else:
+            name = (request.form.get("name") or "").strip()[:80]
+            phone = (request.form.get("phone") or "").strip()[:30]
+            if not name or not phone:
+                flash("Please give the name and phone number.")
+            else:
+                db.execute("INSERT INTO pk_references (member_id, name, relation, phone, city, created_at) "
+                           "VALUES (?, ?, ?, ?, ?, ?)", (me["id"], name, (request.form.get("relation") or "")[:40] or None,
+                                                         phone, (request.form.get("city") or "").strip()[:80] or None, db.now()))
+                flash("Thank you. Your matchmaker will call them.")
+        return redirect(url_for("family.references"))
+    return render_template("family/references.html", rows=rows)
+
+
+@bp.route("/references/<int:rid>/<decision>", methods=["POST"])
+@role_required(db.ROLE_ADMIN)
+def check_reference(rid, decision):
+    r = db.query("SELECT * FROM pk_references WHERE id = ?", (rid,), one=True)
+    if not r or decision not in ("confirmed", "not_reached"):
+        abort(404)
+    db.execute("UPDATE pk_references SET status = ?, checked_by = ?, checked_at = ? WHERE id = ?",
+               (decision, current_user()["id"], db.now(), rid))
+    _log(r["member_id"], "call", f"Reference {r['name']} ({r['relation'] or 'elder'}): "
+                                 + ("talked to them, confirmed." if decision == "confirmed" else "could not reach."))
+    flash("Reference updated.")
+    return redirect(url_for("profile.view", uid=r["member_id"]) + "#refs")
+
+
+# ---------- D53: wedding services ----------
+@bp.route("/services", methods=["GET", "POST"])
+@login_required
+def services():
+    me = current_user()
+    if request.method == "POST":
+        if me["role"] < db.ROLE_ADMIN:
+            abort(403)
+        if request.form.get("delete", "").isdigit():
+            db.execute("DELETE FROM pk_vendors WHERE id = ?", (int(request.form["delete"]),))
+            flash("Removed.")
+        else:
+            kind, name = request.form.get("kind"), (request.form.get("name") or "").strip()[:120]
+            if kind not in VENDOR_KINDS or not name:
+                flash("Please choose the kind and give the name.")
+            else:
+                db.execute("INSERT INTO pk_vendors (kind, name, city, state, phone, website, note, added_by, created_at) "
+                           "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                           (kind, name, (request.form.get("city") or "").strip()[:80] or None,
+                            request.form.get("state") if request.form.get("state") in C.US_STATES else None,
+                            (request.form.get("phone") or "").strip()[:30] or None,
+                            (request.form.get("website") or "").strip()[:200] or None,
+                            (request.form.get("note") or "").strip()[:300] or None, me["id"], db.now()))
+                flash("Added to wedding services.")
+        return redirect(url_for("family.services"))
+    state = request.args.get("state") or ""
+    kind = request.args.get("kind") or ""
+    where, params = ["1 = 1"], []
+    if state in C.US_STATES:
+        where.append("state = ?"); params.append(state)
+    if kind in VENDOR_KINDS:
+        where.append("kind = ?"); params.append(kind)
+    rows = db.query("SELECT * FROM pk_vendors WHERE " + " AND ".join(where) + " ORDER BY state, kind, name LIMIT 300", params)
+    return render_template("family/services.html", rows=rows, kinds=VENDOR_KINDS, state=state, kind=kind)
+
+
+# ---------- D54: meetups ----------
+@bp.route("/meetups", methods=["GET", "POST"])
+@login_required
+def meetups():
+    me = current_user()
+    if request.method == "POST":
+        if me["role"] < db.ROLE_ADMIN:
+            abort(403)
+        if request.form.get("delete", "").isdigit():
+            db.execute("DELETE FROM pk_events WHERE id = ?", (int(request.form["delete"]),))
+            flash("Meetup removed.")
+        else:
+            title = (request.form.get("title") or "").strip()[:120]
+            when = _when(request.form.get("starts_at"))
+            state = request.form.get("state")
+            if not title or not when or state not in C.US_STATES:
+                flash("Please give a title, a date and time, and the state.")
+            else:
+                db.execute("INSERT INTO pk_events (title, state, city, place, starts_at, note, created_by, created_at) "
+                           "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                           (title, state, (request.form.get("city") or "").strip()[:80] or None,
+                            (request.form.get("place") or "").strip()[:200] or None, when,
+                            (request.form.get("note") or "").strip()[:500] or None, me["id"], db.now()))
+                flash("Meetup added. Members in that state see it first.")
+        return redirect(url_for("family.meetups"))
+    mine = db.scalar("SELECT state FROM pk_profiles WHERE user_id = ?", (me["id"],)) or ""
+    rows = db.query("SELECT e.*, (SELECT COUNT(*) FROM pk_event_rsvps r WHERE r.event_id = e.id) AS families, "
+                    "(SELECT COALESCE(SUM(r.people), 0) FROM pk_event_rsvps r WHERE r.event_id = e.id) AS people, "
+                    "(SELECT 1 FROM pk_event_rsvps r WHERE r.event_id = e.id AND r.user_id = ?) AS going "
+                    "FROM pk_events e WHERE e.starts_at >= ? ORDER BY CASE WHEN e.state = ? THEN 0 ELSE 1 END, e.starts_at",
+                    (me["id"], db.now().replace(hour=0, minute=0), mine))
+    return render_template("family/meetups.html", rows=rows, my_state=mine)
+
+
+@bp.route("/meetups/<int:eid>/rsvp", methods=["POST"])
+@login_required
+def rsvp(eid):
+    me = current_user()
+    if not db.query("SELECT 1 AS x FROM pk_events WHERE id = ?", (eid,), one=True):
+        abort(404)
+    if db.query("SELECT 1 AS x FROM pk_event_rsvps WHERE event_id = ? AND user_id = ?", (eid, me["id"]), one=True):
+        db.execute("DELETE FROM pk_event_rsvps WHERE event_id = ? AND user_id = ?", (eid, me["id"]))
+        flash("You are no longer on the list.")
+    else:
+        people = request.form.get("people", "1")
+        people = int(people) if people.isdigit() and 1 <= int(people) <= 10 else 1
+        db.execute("INSERT INTO pk_event_rsvps (event_id, user_id, people, created_at) VALUES (?, ?, ?, ?)",
+                   (eid, me["id"], people, db.now()))
+        flash("See you there! Your family is on the list.")
+    return redirect(url_for("family.meetups"))

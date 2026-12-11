@@ -138,6 +138,7 @@ CREATE TABLE IF NOT EXISTS pk_users (
   admin_id {REF} NULL,
   can_geo SMALLINT NOT NULL DEFAULT 0 CHECK (can_geo IN (0, 1)),
   returned_from {REF} NULL,
+  family_hash VARCHAR(255) NULL,
   FOREIGN KEY (admin_id) REFERENCES pk_users(id) ON DELETE SET NULL
 );
 CREATE TABLE IF NOT EXISTS pk_profiles (
@@ -232,6 +233,8 @@ CREATE TABLE IF NOT EXISTS pk_profiles (
   pref_manglik VARCHAR(20) NULL,
   pref_physical VARCHAR(20) NULL,
   pref_about VARCHAR(1000) NULL,
+  visited_at DATETIME NULL,
+  visited_by {REF} NULL,
   updated_at DATETIME NULL,
   approved_at DATETIME NULL,
   FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
@@ -377,6 +380,69 @@ CREATE TABLE IF NOT EXISTS pk_member_log (
   FOREIGN KEY (author_id) REFERENCES pk_users(id) ON DELETE SET NULL,
   FOREIGN KEY (resolved_by) REFERENCES pk_users(id) ON DELETE SET NULL
 );
+CREATE TABLE IF NOT EXISTS pk_references (
+  id {ID},
+  member_id {REF} NOT NULL,
+  name VARCHAR(80) NOT NULL,
+  relation VARCHAR(40) NULL,
+  phone VARCHAR(30) NULL,
+  city VARCHAR(80) NULL,
+  status VARCHAR(12) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'not_reached')),
+  checked_by {REF} NULL,
+  checked_at DATETIME NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (member_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (checked_by) REFERENCES pk_users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS pk_meetings (
+  id {ID},
+  a_id {REF} NOT NULL,
+  b_id {REF} NOT NULL,
+  arranged_by {REF} NULL,
+  meet_at DATETIME NOT NULL,
+  place VARCHAR(200) NOT NULL,
+  status VARCHAR(10) NOT NULL DEFAULT 'planned' CHECK (status IN ('planned', 'done', 'cancelled')),
+  note VARCHAR(500) NULL,
+  created_at DATETIME NOT NULL,
+  CHECK (a_id <> b_id),
+  FOREIGN KEY (a_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (b_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (arranged_by) REFERENCES pk_users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS pk_vendors (
+  id {ID},
+  kind VARCHAR(20) NOT NULL CHECK (kind IN ('Priest', 'Caterer', 'Hall', 'Decorator', 'Photographer', 'Mehendi', 'Music', 'Other')),
+  name VARCHAR(120) NOT NULL,
+  city VARCHAR(80) NULL,
+  state VARCHAR(30) NULL,
+  phone VARCHAR(30) NULL,
+  website VARCHAR(200) NULL,
+  note VARCHAR(300) NULL,
+  added_by {REF} NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (added_by) REFERENCES pk_users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS pk_events (
+  id {ID},
+  title VARCHAR(120) NOT NULL,
+  state VARCHAR(30) NOT NULL,
+  city VARCHAR(80) NULL,
+  place VARCHAR(200) NULL,
+  starts_at DATETIME NOT NULL,
+  note VARCHAR(500) NULL,
+  created_by {REF} NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (created_by) REFERENCES pk_users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS pk_event_rsvps (
+  event_id {REF} NOT NULL,
+  user_id {REF} NOT NULL,
+  people SMALLINT NOT NULL DEFAULT 1 CHECK (people BETWEEN 1 AND 10),
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (event_id, user_id),
+  FOREIGN KEY (event_id) REFERENCES pk_events(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS pk_site_switch (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
   live BOOLEAN NOT NULL DEFAULT FALSE CHECK (live IN (0, 1))
@@ -384,7 +450,8 @@ CREATE TABLE IF NOT EXISTS pk_site_switch (
 """
 # Columns added after the first release. create_schema() adds any that an older database is missing,
 # so a laptop or live database never has to be rebuilt by hand.
-ADDED_COLUMNS = [("pk_profiles", c, t + " NULL") for c, t in [
+ADDED_COLUMNS = [("pk_users", "family_hash", "VARCHAR(255) NULL"), ("pk_profiles", "visited_at", "DATETIME NULL"),
+                 ("pk_profiles", "visited_by", "BIGINT NULL")] + [("pk_profiles", c, t + " NULL") for c, t in [
     ("sub_caste", "VARCHAR(80)"),
     ("gothram", "VARCHAR(60)"),
     ("physical_status", "VARCHAR(30)"),
@@ -444,6 +511,11 @@ INDEXES = [
     "CREATE INDEX pk_idx_calls_caller ON pk_calls (caller_id, created_at)",
     "CREATE INDEX pk_idx_member_log ON pk_member_log (member_id, created_at)",
     "CREATE INDEX pk_idx_member_log_open ON pk_member_log (kind, resolved_at)",
+    "CREATE INDEX pk_idx_refs_member ON pk_references (member_id)",
+    "CREATE INDEX pk_idx_meet_a ON pk_meetings (a_id, meet_at)",
+    "CREATE INDEX pk_idx_meet_b ON pk_meetings (b_id, meet_at)",
+    "CREATE INDEX pk_idx_vendors_place ON pk_vendors (state, kind)",
+    "CREATE INDEX pk_idx_events_time ON pk_events (state, starts_at)",
 ]
 
 

@@ -1,0 +1,11 @@
+{# Inside a tick-box (bulk) form: write one email and send it to every ticked person, from PKBS <contact@pkbs.com>.
+   Each email is also saved in that person's customer log. #}
+<details class="email-box bulk-email">
+  <summary class="btn small gold">✉️ Email the ticked people</summary>
+  <div class="stack" style="margin-top:8px; display:flex; flex-direction:column; gap:8px">
+    <span class="small muted">From <b>PKBS &lt;contact@pkbs.com&gt;</b> to each ticked person's inbox.</span>
+    <input type="text" name="subject" maxlength="150" placeholder="Subject">
+    <textarea name="message" maxlength="4000" style="min-height:90px" placeholder="Namaste! ..."></textarea>
+    <div class="row"><button class="btn small" name="action" value="email">Send to the ticked people</button></div>
+  </div>
+</details>

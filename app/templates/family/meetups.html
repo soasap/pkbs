@@ -1,0 +1,30 @@
+{# D54: family meetups our matchmakers hold in each state at festival times. Members say who is coming. #}
+{% extends "base.html" %}{% block title %}Meetups{% endblock %}
+{% block content %}
+<h1>Family meetups</h1>
+<p class="muted">Our {{ PEDDALU }} bring families together at festival times. {% if my_state %}Meetups in {{ my_state }} come first.{% endif %}</p>
+<div class="fam-grid">
+  {% for e in rows %}<div class="card fam-card">
+    <span class="k">{{ e.state }}{{ ' · ' ~ e.city if e.city }}</span><h3>{{ e.title }}</h3>
+    <p class="small">📅 {{ (e.starts_at|string)[:16]|replace('T', ' ') }}{% if e.place %}<br>📍 {{ e.place }}{% endif %}</p>
+    {% if e.note %}<p class="small">{{ e.note }}</p>{% endif %}
+    <p class="small muted">{{ e.families }} famil{{ 'y' if e.families == 1 else 'ies' }} · {{ e.people }} people coming</p>
+    {% if me.role == 1 %}<form method="post" action="{{ url_for('family.rsvp', eid=e.id) }}" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if e.going %}<span class="pill ok">You are coming</span><button class="btn tiny line">Can't come</button>
+      {% else %}<select name="people" aria-label="How many people">{% for n in range(1, 11) %}<option>{{ n }}</option>{% endfor %}</select><button class="btn tiny">We'll come</button>{% endif %}</form>{% endif %}
+    {% if me.role >= ROLE_ADMIN %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny line" name="delete" value="{{ e.id }}">Remove</button></form>{% endif %}
+  </div>{% else %}<p class="muted">No meetups planned yet.</p>{% endfor %}
+</div>
+{% if me.role >= ROLE_ADMIN %}
+<form class="card stack" method="post" style="margin-top:16px;max-width:620px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>Plan a meetup</h2>
+  <label>Title<input type="text" name="title" maxlength="120" required placeholder="Sankranti family get-together"></label>
+  <label>Date and time<input type="datetime-local" name="starts_at" required></label>
+  <label>State<select name="state" required>{% for s in C.US_STATES %}<option>{{ s }}</option>{% endfor %}</select></label>
+  <label>City<input type="text" name="city" maxlength="80"></label>
+  <label>Place<input type="text" name="place" maxlength="200" placeholder="Temple hall, park..."></label>
+  <label>Note<input type="text" name="note" maxlength="500"></label>
+  <button class="btn small">Add meetup</button>
+</form>
+{% endif %}
+{% endblock %}

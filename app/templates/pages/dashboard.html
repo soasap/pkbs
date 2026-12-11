@@ -39,6 +39,9 @@
           {% if done %}<i class="ok" aria-label="done">&#10003;</i>{% else %}<i class="todo" aria-label="to do"></i>{% endif %}
         </a>
       {% endfor %}
+      <a href="{{ url_for('family.references') }}" style="--c: var(--teal)">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c0-3 3-6 6-6s6 3 6 6M10 20c0-3 3-6 6-6s6 3 6 6"/></svg></span>
+        <span class="lbl">References (two family elders)</span></a>
       <a class="see" href="{{ url_for('profile.view', uid=me.id) }}" style="--c: var(--gold, #c9a15a)">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
         <span class="lbl">See my profile as others see it</span></a>
@@ -51,6 +54,8 @@
       <a class="card" href="{{ url_for('match.inbox') }}"><h3>{{ counts.unread }}</h3><p class="small muted">Unread messages</p></a>
       <a class="card" href="{{ url_for('match.visitors') }}"><h3>{{ counts.visitors }}</h3><p class="small muted">Profile views</p></a>
     </div>
+    {% if meetings %}<div class="card meet-card"><b>💐 Your pellichupulu</b>
+      {% for m in meetings %}<div>{{ (m.meet_at|string)[:16] }} · with <a href="{{ url_for('profile.view', uid=m.other_id) }}">{{ m.other }}</a>'s family · {{ m.place }}</div>{% endfor %}</div>{% endif %}
     {% if not has_photo %}<div class="card"><b>Add a photo.</b> Profiles with a photo get many more interests. <a href="{{ url_for('profile.my_photos') }}">Add one now</a>.</div>{% endif %}
     <div>
       <h2>Suggested for you</h2>

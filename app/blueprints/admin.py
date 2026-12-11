@@ -304,6 +304,8 @@ def bulk():
     """Ticked people + one action: suspend, reactivate; Super Admin also make/remove Pelli Pedda, give/take geo."""
     me = current_user()
     action = request.form.get("action", "")
+    if action == "email":
+        return _bulk_email(me)
     done = 0
     for raw in request.form.getlist("ids")[:200]:
         if raw.isdigit() and _apply(me, int(raw), action, quiet=True):
@@ -657,3 +659,48 @@ def my_work():
                            removed=removed, work=work, top=top, todo=todo, months=months, mtop=mtop, team=team,
                            series=SERIES, leaders=leaders, start=start, last=last,
                            f_from=start.strftime("%Y-%m"), f_to=last.strftime("%Y-%m"))
+
+
+# ---------- personal emails, from PKBS <contact@pkbs.com> (matchmakers and the Super Admin) ----------
+def _send_personal(me, uid: int, subject: str, message: str) -> bool:
+    """Emails one person and writes it into their private log. Matchmakers email customers;
+    the Super Admin can also email matchmakers. Never yourself."""
+    target = db.query("SELECT email, role FROM pk_users WHERE id = ?", (uid,), one=True)
+    if not target or uid == me["id"] or (target["role"] >= db.ROLE_ADMIN and me["role"] < db.ROLE_SUPER):
+        return False
+    sender = db.scalar("SELECT first_name FROM pk_profiles WHERE user_id = ?", (me["id"],)) or "PKBS team"
+    mailer.send(target["email"], subject, "personal", message=message, sender=sender)
+    db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, ?, 'note', ?, ?)",
+               (uid, me["id"], f"Email sent: {subject}\n\n{message}"[:4000], db.now()))
+    security.audit("email_sent", uid, subject)
+    return True
+
+
+def _email_fields():
+    return (request.form.get("subject") or "").strip()[:150], (request.form.get("message") or "").strip()[:4000]
+
+
+@bp.route("/email/<int:uid>", methods=["POST"])
+@role_required(db.ROLE_ADMIN)
+def email_member(uid):
+    """Send email button on a profile."""
+    subject, message = _email_fields()
+    if not subject or not message:
+        flash("Please write a subject and a message.")
+        return redirect(url_for("profile.view", uid=uid) + "#email")
+    if not _send_personal(current_user(), uid, subject, message):
+        abort(404)
+    flash("Email sent from PKBS. It is also in the customer log.")
+    return redirect(url_for("profile.view", uid=uid) + "#log")
+
+
+def _bulk_email(me):
+    """Tick boxes + "Email the ticked people" on Customers and Matchmakers."""
+    subject, message = _email_fields()
+    ids = [int(x) for x in request.form.getlist("ids")[:200] if x.isdigit()]
+    if not subject or not message or not ids:
+        flash("Tick at least one person and write a subject and a message.")
+        return redirect(request.referrer or url_for("admin.customers"))
+    done = sum(1 for uid in ids if _send_personal(me, uid, subject, message))
+    flash(f"Email sent to {done} of {len(ids)} people.")
+    return redirect(request.referrer or url_for("admin.customers"))

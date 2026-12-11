@@ -53,6 +53,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     from app.blueprints.main import bp as main_bp
     from app.blueprints.match import bp as match_bp
     from app.blueprints.profile import bp as profile_bp
+    from app.blueprints.family import bp as family_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp, url_prefix="/account")
@@ -60,6 +61,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(match_bp)
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(billing_bp, url_prefix="/plans")
+    app.register_blueprint(family_bp, url_prefix="/family")
 
     from app.services import choices, forms
 

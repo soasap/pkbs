@@ -507,3 +507,29 @@ a.todo-card:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(90,
 .mc-col:hover .mc-stack { transform: scaleY(1.03); }
 .mc-stack span { display: block; min-height: 2px; }
 .mc-col i { font-style: normal; font-size: .78rem; color: #8a6d4a; white-space: nowrap; }
+
+/* Profile page (matchmakers): "Send email" opens a small compose box */
+.email-box summary { list-style: none; cursor: pointer; display: inline-flex; width: max-content; }
+.email-box summary::-webkit-details-marker { display: none; }
+.email-box[open] summary { margin-bottom: 10px; }
+.bulk-email { flex-basis: 100%; padding: 10px 12px; margin: 4px 0 0; }
+.bulk-email:not([open]) { padding: 0; border: 0; box-shadow: none; background: none; flex-basis: auto; }
+
+/* Family features: home-visit seal, blurred photo, meetups, services, references */
+.seal { display: inline-flex; align-items: center; gap: 10px; margin: 4px 0 10px; padding: 8px 16px 8px 10px; border-radius: 999px;
+        background: linear-gradient(135deg, #f7e2a8, #d9ad55); color: #5a1420; border: 2px solid #b8872f;
+        box-shadow: 0 3px 10px rgba(185, 135, 47, .35); }
+.seal-ico { width: 34px; height: 34px; border-radius: 50%; background: #7d1f2c; display: grid; place-items: center; font-size: 18px; }
+.seal small { color: #6b3a1a; }
+.pcard .visited { display: inline-block; margin-left: 6px; font-size: .72rem; font-weight: 700; color: #7a5a14;
+                  background: #f7e2a8; border-radius: 999px; padding: 1px 8px; }
+img.blurred { filter: saturate(.9); }
+.meet-card { border-left: 5px solid #b8441f; }
+.family-bar { background: #e2eedf; border-color: #2f5a2a; }
+.fam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.fam-card h3 { margin: 0 0 4px; }
+.fam-card .k { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #b8441f; }
+aside .card.stack > b, aside .card.stack > span.small, aside .card.stack > div.small { display: block; }
+aside .card.stack > b { margin-bottom: 4px; }
+.badges { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; clear: both; width: 100%; }
+.badges .seal { margin: 0; }

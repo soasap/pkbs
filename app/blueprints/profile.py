@@ -122,6 +122,28 @@ def photo(photo_id, size="thumb"):
     return resp
 
 
+@bp.route("/photo/<int:photo_id>/blur")
+@login_required
+def photo_blur(photo_id):
+    """D52: before an interest is accepted, 'accepted-only' photos show softly blurred instead of not at all."""
+    import io
+    from PIL import Image, ImageFilter
+    me = current_user()
+    ph = db.query("SELECT user_id, status, thumb FROM pk_photos WHERE id = ?", (photo_id,), one=True)
+    if not ph or ph["status"] != "approved":
+        abort(404)
+    owner = members.profile(ph["user_id"])
+    if not members.can_view(me, owner) or owner["photo_visibility"] != "accepted":
+        abort(404)
+    img = Image.open(io.BytesIO(bytes(ph["thumb"]))).convert("RGB")
+    img = img.resize((max(1, img.width // 8), max(1, img.height // 8))).resize(img.size).filter(ImageFilter.GaussianBlur(10))
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=70)
+    resp = Response(out.getvalue(), mimetype="image/jpeg")
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
+
 # ---------- view a profile ----------
 @bp.route("/<int:uid>")
 @login_required
@@ -142,10 +164,20 @@ def view(uid):
     # Full name only after both accept; before that, first name and initial.
     name = f"{p['first_name'] or ''} {p['last_name'] or ''}".strip() if contact else members.display_name(p)
     # The private customer log: only matchmakers and the Super Admin, never the customer.
-    log = None
+    log = staff = None
+    from app.blueprints import family
     if me["role"] >= db.ROLE_ADMIN and me["id"] != uid:
         from app.blueprints.admin import LOG_KINDS, member_log
         log = {"rows": member_log(uid), "kinds": LOG_KINDS}
+        staff = {"connections": family.connections_of(uid), "meetings": family.meetings_of(uid),
+                 "refs": db.query("SELECT * FROM pk_references WHERE member_id = ? ORDER BY id", (uid,))}
+    blurred = None
+    if not show_photos and p["photo_visibility"] == "accepted":
+        blurred = members.main_photo_id(uid)
+    visited_by = db.scalar("SELECT first_name FROM pk_profiles WHERE user_id = ?", (p["visited_by"],)) \
+        if p.get("visited_by") else None
+    refs_ok = db.scalar("SELECT COUNT(*) AS n FROM pk_references WHERE member_id = ? AND status = 'confirmed'", (uid,)) or 0
     return render_template("profile/view.html", p=p, pics=pics, show_photos=show_photos, interest=interest,
                            contact=contact, shortlisted=shortlisted, age=members.age(p), name=name,
-                           ref=members.ref(uid), mine=(me["id"] == uid), log=log)
+                           ref=members.ref(uid), mine=(me["id"] == uid), log=log, staff=staff,
+                           blurred=blurred, visited_by=visited_by, refs_ok=refs_ok)

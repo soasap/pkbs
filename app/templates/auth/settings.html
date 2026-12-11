@@ -17,6 +17,17 @@
     <button class="btn small line">{{ 'Show my profile again' if hidden else 'Hide my profile' }}</button>
     <p class="small" style="margin-top:14px"><a href="{{ url_for('match.blocked') }}">People I blocked</a> · <a href="{{ url_for('match.shortlist') }}">My shortlist</a> · <a href="{{ url_for('billing.plans') }}">My plan</a></p>
   </form>
+  {% if me.role == 1 %}
+  <form class="card" method="post" action="{{ url_for('family.parents_login') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h3>Parents' login</h3>
+    <p class="small muted">Give your mother and father their own password. They sign in with your email and that password,
+      and can look at profiles and shortlist. They cannot send messages or interests, or change your profile.</p>
+    {% if me.family_hash %}<p class="small"><span class="pill ok">On</span></p>{% endif %}
+    <label>Parents' password</label><input type="password" name="family_password" minlength="8">
+    <div class="form-actions"><button class="btn small">{{ 'Change parents\' password' if me.family_hash else 'Turn on parents\' login' }}</button>
+      {% if me.family_hash %}<button class="btn small line" name="action" value="remove">Turn off</button>{% endif %}</div>
+  </form>
+  {% endif %}
   <form class="card" method="post" onsubmit="return confirm('Delete your account and profile for good?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete">
     <h3>Delete my account</h3>
     <p class="small muted">This removes your profile, photos, interests and messages. It cannot be undone.</p>

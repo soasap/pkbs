@@ -8,6 +8,8 @@
       {% if pics %}
         <img src="{{ url_for('profile.photo', photo_id=pics[0].id, size='full') }}" alt="Photo of {{ name }}" style="border-radius:10px;aspect-ratio:4/5;object-fit:cover">
         <div class="row" style="margin-top:8px">{% for ph in pics[1:] %}<a href="{{ url_for('profile.photo', photo_id=ph.id, size='full') }}"><img src="{{ url_for('profile.photo', photo_id=ph.id) }}" alt="More photos of {{ name }}" style="width:64px;height:80px;object-fit:cover;border-radius:8px"></a>{% endfor %}</div>
+      {% elif blurred %}
+        <img class="blurred" src="{{ url_for('profile.photo_blur', photo_id=blurred) }}" alt="Photo of {{ name }}, blurred until an interest is accepted" style="border-radius:10px;aspect-ratio:4/5;object-fit:cover;width:100%">
       {% else %}
         <div class="pcard"><div class="ph"><span class="ini">{{ name[:1] }}</span></div></div>
         <p class="small muted" style="margin-top:8px">{% if p.photo_visibility == 'accepted' %}Photos are shown after they accept your interest.{% else %}No photos to show.{% endif %}</p>
@@ -19,6 +21,49 @@
       <b>Call {{ name }}</b><span class="small muted">Opens in a new tab. They see a "Join call" bar on PKBS.</span>
       <div class="row"><button class="btn small" name="kind" value="voice">📞 Voice call</button><button class="btn small gold" name="kind" value="video">🎥 Video call</button></div>
     </form>
+    {% if staff %}
+    <form class="card stack" method="post" action="{{ url_for('family.mark_visit', uid=p.user_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <b>🏠 Home visit</b>{% if p.visited_at %}<span class="small ok">Done on {{ (p.visited_at|string)[:10] }}{{ ' by ' ~ visited_by if visited_by }}</span>{% endif %}
+      <textarea name="note" maxlength="3000" style="min-height:60px" placeholder="Who you met, what you checked (ID seen, job, community...)"></textarea>
+      <button class="btn small gold">{{ 'Save another visit' if p.visited_at else 'Mark home visit done' }}</button>
+    </form>
+    <div class="card stack" id="meet">
+      <b>💐 Pellichupulu</b>
+      {% for m in staff.meetings %}<div class="small">{{ (m.meet_at|string)[:16] }} with <a href="{{ url_for('profile.view', uid=m.other_id) }}">{{ m.other }}</a> · {{ m.place }} <span class="pill {{ 'ok' if m.status == 'done' else ('bad' if m.status == 'cancelled' else 'warn') }}">{{ m.status }}</span>
+        {% if m.status == 'planned' %}<form method="post" action="{{ url_for('family.meeting_status', mid=m.id, status='done') }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny">Done</button></form><form method="post" action="{{ url_for('family.meeting_status', mid=m.id, status='cancelled') }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny line">Cancel</button></form>{% endif %}</div>{% endfor %}
+      {% if staff.connections %}
+      <form method="post" action="{{ url_for('family.arrange_meeting', uid=p.user_id) }}" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <select name="other" aria-label="With which family">{% for c in staff.connections %}<option value="{{ c.user_id }}">{{ c.first_name }} {{ (c.last_name or '')[:1] }}</option>{% endfor %}</select>
+        <input type="datetime-local" name="meet_at" aria-label="Date and time">
+        <input type="text" name="place" maxlength="200" placeholder="Place (temple, home, restaurant...)">
+        <input type="text" name="note" maxlength="500" placeholder="Note for both families (optional)">
+        <button class="btn small">Arrange and email both families</button>
+      </form>
+      {% else %}<span class="small muted">Arranged once they are connected with someone (both accepted).</span>{% endif %}
+    </div>
+    <div class="card stack" id="refs">
+      <b>👥 References</b>
+      {% for r in staff.refs %}<div class="small"><b>{{ r.name }}</b>{{ ' (' ~ r.relation ~ ')' if r.relation }} · {{ r.phone }}{{ ' · ' ~ r.city if r.city }}
+        <span class="pill {{ 'ok' if r.status == 'confirmed' else ('bad' if r.status == 'not_reached' else 'warn') }}">{{ r.status|replace('_', ' ') }}</span>
+        {% if r.status != 'confirmed' %}<form method="post" action="{{ url_for('family.check_reference', rid=r.id, decision='confirmed') }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny">Confirmed</button></form>
+        <form method="post" action="{{ url_for('family.check_reference', rid=r.id, decision='not_reached') }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny line">Not reached</button></form>{% endif %}</div>
+      {% else %}<span class="small muted">The family has not added references yet.</span>{% endfor %}
+    </div>
+    {% endif %}
+    <details class="card email-box" id="email">
+    <summary class="btn small">✉️ Send email</summary>
+    <form class="stack" method="post" action="{{ url_for('admin.email_member', uid=p.user_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <span class="small muted">From <b>PKBS &lt;contact@pkbs.com&gt;</b> straight to their inbox; also saved in the customer log.</span>
+      <label for="em-subject" class="sr-only">Subject</label>
+      <input id="em-subject" type="text" name="subject" maxlength="150" required placeholder="Subject, e.g. Your home visit on Saturday">
+      <label for="em-message" class="sr-only">Message</label>
+      <textarea id="em-message" name="message" maxlength="4000" required style="min-height:90px" placeholder="Namaste! ..."></textarea>
+      <div class="row"><button class="btn small gold">Send</button></div>
+    </form>
+    </details>
     {% endif %}
     {% if not mine %}
     <div class="card stack">
@@ -43,6 +88,11 @@
   </aside>
   <section class="card">
     <h1>{{ name }}</h1>
+    {% if p.visited_at or refs_ok %}<div class="badges">{% endif %}
+    {% if p.visited_at %}<div class="seal" title="A PKBS matchmaker visited this family at home and checked the details in person">
+      <span class="seal-ico">🏠</span><span><b>Visited at home</b><br><small>by {{ PEDDA }}{{ ' ' ~ visited_by if visited_by }} · {{ (p.visited_at|string)[:10] }}</small></span></div>{% endif %}
+    {% if refs_ok %}<span class="pill ok">✓ {{ refs_ok }} reference{{ 's' if refs_ok > 1 }} confirmed</span>{% endif %}
+    {% if p.visited_at or refs_ok %}</div>{% endif %}
     <p class="muted">{{ ref }}{% if me.role >= ROLE_ADMIN and not mine %} · Account: {% if not p.is_active %}<span class="pill bad">Deactivated</span>{% else %}<span class="pill ok">Active</span>{% endif %}{% if p.hidden %} <span class="pill">Hidden</span>{% endif %}{% endif %}{% if p.id_verified %} · <span class="pill ok">ID verified</span>{% endif %}{% if p.email_verified %} · <span class="pill ok">Email verified</span>{% endif %}</p>
     <div class="facts">
       <div><b>Age</b>{{ age }}</div><div><b>Height</b>{{ C.height_label(p.height_cm) }}</div>

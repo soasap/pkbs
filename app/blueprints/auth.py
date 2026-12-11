@@ -134,13 +134,19 @@ def login():
             flash("Too many tries. Please wait 15 minutes and try again.")
             return render_template("auth/login.html"), 429
         user = db.query("SELECT * FROM pk_users WHERE email = ?", (email,), one=True)
-        if not user or not security.check_password(user["password_hash"], request.form.get("password", "")):
+        typed = request.form.get("password", "")
+        parents = bool(user and user.get("family_hash") and not security.check_password(user["password_hash"], typed)
+                       and security.check_password(user["family_hash"], typed))      # parents' login (D49)
+        if not user or not (parents or security.check_password(user["password_hash"], typed)):
             flash("The email or password is not right.")
             return render_template("auth/login.html"), 401
         if not user["is_active"]:
             flash("This account is suspended. Please contact us if you think this is a mistake.")
             return render_template("auth/login.html"), 403
         security.login_user(user)
+        if parents:
+            session["family"] = True
+            flash("Welcome! This is the parents' login: you can look at profiles and shortlist.")
         geo.record(user["id"], "login")
         return redirect(_safe_next(request.args.get("next", "")))
     return render_template("auth/login.html")

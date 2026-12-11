@@ -269,6 +269,10 @@ flowchart LR
     CL --> AU
     CM --> LOG[Customer log on the profile<br/>visit · call · note · concern<br/>customer never sees it]:::act
     LOG -- Ask Super Admin to validate --> VQ[To validate queue]:::sup
+    CM --> HVS[Mark home visit done<br/>gold seal on profile]:::act
+    CM --> ARR[Arrange pellichupulu<br/>email both families]:::act
+    CM --> RC[Call references<br/>confirmed / not reached]:::act
+    AD --> EV[Plan meetups<br/>add wedding services]:::act
     VQ --> AU
     CL -. Join call bar .-> M
     MY --> BK
@@ -390,4 +394,9 @@ flowchart TD
     SET --> DEL[Delete account<br/>reason · private history kept]:::stop
     MY --> OUT[Log out]:::set --> HOME
     RING([Matchmaker calling:<br/>Join call bar on every page]):::talk -. join .-> CALL[Voice / video call<br/>in a new tab, no numbers]:::talk
+    MY --> REF[References<br/>two family elders]:::set
+    MY --> PC[Pellichupulu card<br/>arranged by matchmaker]:::talk
+    SET --> PAR[Parents' login<br/>look and shortlist only]:::set
+    HOME -. logged in .-> MEET[Meetups by state<br/>say how many are coming]:::find
+    HOME -. logged in .-> SERV[Wedding services<br/>priests, caterers, halls]:::find
 ```

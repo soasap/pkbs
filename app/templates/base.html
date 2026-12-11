@@ -41,6 +41,7 @@
         </form>
       {% else %}
         {{ nav(url_for('main.how'), 'How it works') }}
+      {% if me %}{{ nav(url_for('family.meetups'), 'Meetups') }}{{ nav(url_for('family.services'), 'Wedding services') }}{% endif %}
         {{ nav(url_for('main.safety'), 'Safety') }}
         {{ nav(url_for('billing.plans'), 'Plans') }}
         {{ nav(url_for('auth.login'), 'Log in') }}
@@ -53,6 +54,7 @@
 <main id="main">
   <div class="wrap">
     {% for m in get_flashed_messages() %}<div class="flash" role="status">{{ m }}</div>{% endfor %}
+    {% if session.get('family') %}<div class="flash family-bar">👪 Parents' login: you can look at profiles and shortlist.</div>{% endif %}
     {% if ringing %}<div class="ringing" role="alert"><span class="bell" aria-hidden="true">📞</span>
       <span><b>{{ PEDDA }}{{ ' ' ~ ringing.caller_name if ringing.caller_name }}</b> is calling you ({{ ringing.kind }} call).</span>
       <a class="btn gold small" href="{{ url_for('main.join_call', cid=ringing.id) }}" target="_blank" rel="noopener">Join call</a></div>{% endif %}
@@ -66,6 +68,7 @@
     <p class="tagline" lang="te">మనసులు కలిసే వేళ…</p>
     <nav class="foot-nav" aria-label="More">
       {{ nav(url_for('main.how'), 'How it works') }}
+      {% if me %}{{ nav(url_for('family.meetups'), 'Meetups') }}{{ nav(url_for('family.services'), 'Wedding services') }}{% endif %}
       {{ nav(url_for('main.safety'), 'Safety tips') }}
       {{ nav(url_for('billing.plans'), 'Plans') }}
       {{ nav(url_for('main.terms'), 'Terms') }}

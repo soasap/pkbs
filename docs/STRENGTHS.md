@@ -40,6 +40,8 @@ requirements. Update both when a strength is added.)
 - Phone, email and full name open **only after both sides accept** and one has Premium.
 - Phone numbers, emails and links are blocked in every text box on the profile.
 - Block and report in one click; reports go to the matchmakers.
+- **Emails come from PKBS (contact@pkbs.com)**, never from a matchmaker's own address: a matchmaker presses
+  "Send email" on a profile, or ticks several people and emails them at once. Every email is saved in the customer log.
 
 ## 6. Privacy that families can trust
 - A member can hide their profile at any time; matchmakers still look after them.
@@ -59,3 +61,12 @@ requirements. Update both when a strength is added.)
 - Free to join, build a profile, see matches and send interests.
 - Premium for 3, 6 or 12 months at about half the price of the big sites (proposal: $49, $79, $129),
   **with the home visit included**.
+
+## 9. Only at PKBS (built)
+1. **"Visited at home" seal:** a gold seal on the profile saying which పెళ్ళి పెద్ద visited the family and when; a badge on every card.
+2. **Parents' login:** with the member's permission, mother and father sign in with their own password to look and shortlist.
+3. **Pellichupulu arranged by us:** the matchmaker fixes the first meeting (day, time, place) and emails both families.
+4. **References:** two elders who know the family; the matchmaker calls them and confirms. Others see "references confirmed".
+5. **Gentle photo privacy:** photos stay softly blurred until an interest is accepted, a comfort for girls' families.
+6. **After the wedding:** a directory of priests, caterers, halls and more across the US.
+7. **Meetups by state:** family gatherings at festival times, planned by our matchmakers; families say how many are coming.

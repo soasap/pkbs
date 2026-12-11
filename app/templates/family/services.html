@@ -1,0 +1,34 @@
+{# D53: wedding services in the US (priests, caterers, halls ...). Members look; matchmakers and the Super Admin add. #}
+{% extends "base.html" %}{% block title %}Wedding services{% endblock %}
+{% block content %}
+<h1>Wedding services</h1>
+<p class="muted">After the families say yes: priests, caterers, halls and more, gathered by our {{ PEDDALU }} across the US.</p>
+<form class="card row" method="get" style="gap:12px;align-items:flex-end">
+  <label class="small">State<select name="state"><option value="">All states</option>{% for s in C.US_STATES %}<option {{ 'selected' if s == state }}>{{ s }}</option>{% endfor %}</select></label>
+  <label class="small">Kind<select name="kind"><option value="">All</option>{% for k in kinds %}<option {{ 'selected' if k == kind }}>{{ k }}</option>{% endfor %}</select></label>
+  <button class="btn small">Show</button>
+</form>
+<div class="fam-grid" style="margin-top:14px">
+  {% for v in rows %}<div class="card fam-card">
+    <span class="k">{{ v.kind }}</span><h3>{{ v.name }}</h3>
+    <p class="small muted">{{ v.city or '' }}{{ ', ' if v.city and v.state }}{{ v.state or '' }}</p>
+    {% if v.phone %}<p class="small">📞 {{ v.phone }}</p>{% endif %}
+    {% if v.website %}<p class="small"><a href="{{ v.website if v.website.startswith('http') else 'https://' ~ v.website }}" target="_blank" rel="noopener nofollow">Website</a></p>{% endif %}
+    {% if v.note %}<p class="small">{{ v.note }}</p>{% endif %}
+    {% if me.role >= ROLE_ADMIN %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny line" name="delete" value="{{ v.id }}">Remove</button></form>{% endif %}
+  </div>{% else %}<p class="muted">Nothing listed here yet.</p>{% endfor %}
+</div>
+{% if me.role >= ROLE_ADMIN %}
+<form class="card stack" method="post" style="margin-top:16px;max-width:620px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>Add a service</h2>
+  <label>Kind<select name="kind">{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
+  <label>Name<input type="text" name="name" maxlength="120" required></label>
+  <label>City<input type="text" name="city" maxlength="80"></label>
+  <label>State<select name="state"><option value="">Choose</option>{% for s in C.US_STATES %}<option>{{ s }}</option>{% endfor %}</select></label>
+  <label>Phone<input type="text" name="phone" maxlength="30"></label>
+  <label>Website<input type="text" name="website" maxlength="200"></label>
+  <label>Note<input type="text" name="note" maxlength="300" placeholder="e.g. Telugu weddings, vegetarian menus"></label>
+  <button class="btn small">Add</button>
+</form>
+{% endif %}
+{% endblock %}

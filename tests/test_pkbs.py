@@ -653,3 +653,126 @@ def test_matchmaker_my_work_page(client):
     assert "Work of" in client.get(f"/admin/my-work?admin={mm}").get_data(as_text=True)
     allp = client.get("/admin/my-work?from=2026-01&to=2026-12").get_data(as_text=True)
     assert "Matchmakers at work" in allp and "Month by month" in allp and "Most active matchmakers" in allp
+
+
+def test_matchmaker_sends_email_from_profile(client):
+    """A matchmaker or the Super Admin emails a customer from the profile; it is sent and kept in the customer log."""
+    m = make_live_member(client, "bride@example.com", first="Lakshmi")
+    join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
+    login(client, "mm@example.com")
+    assert b"Send email" in client.get(f"/profile/{m}").data
+    mailer.SENT.clear()
+    post(client, f"/admin/email/{m}", {"subject": "Your home visit", "message": "We will visit on Saturday at 10."})
+    assert mailer.SENT and mailer.SENT[-1]["to"] == "bride@example.com" and "Saturday at 10" in mailer.SENT[-1]["html"]
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_member_log WHERE member_id = ? AND body LIKE 'Email sent:%'", (m,)) == 1
+    logout(client)
+    login(client, "bride@example.com")                       # members cannot send these
+    mailer.SENT.clear()
+    post(client, f"/admin/email/{m}", {"subject": "x", "message": "y"})
+    assert not mailer.SENT
+
+
+def test_bulk_email_to_ticked_people(client):
+    """The Super Admin ticks matchmakers (or customers) and emails them all at once; matchmakers cannot email matchmakers."""
+    a = make_live_member(client, "a@example.com", first="Anu")
+    join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
+    mm = db.scalar("SELECT id FROM pk_users WHERE email = 'mm@example.com'")
+    join(client, "boss@example.com"); logout(client); make_role("boss@example.com", db.ROLE_SUPER)
+    login(client, "boss@example.com")
+    mailer.SENT.clear()
+    post(client, "/admin/bulk", {"action": "email", "ids": [str(mm), str(a)], "subject": "Meeting", "message": "Call at 6."})
+    assert sorted(e["to"] for e in mailer.SENT) == ["a@example.com", "mm@example.com"]
+    logout(client)
+    join(client, "mm2@example.com"); logout(client); make_role("mm2@example.com", db.ROLE_ADMIN)
+    login(client, "mm2@example.com")
+    mailer.SENT.clear()
+    post(client, "/admin/bulk", {"action": "email", "ids": [str(mm), str(a)], "subject": "Hi", "message": "Hello"})
+    assert [e["to"] for e in mailer.SENT] == ["a@example.com"]
+
+
+def _connect(a, b):
+    db.execute("INSERT INTO pk_interests (from_id, to_id, status, created_at) VALUES (?, ?, 'accepted', ?)", (a, b, db.now()))
+
+
+def test_family_features_seal_meeting_references(client):
+    """D48 seal, D50 pellichupulu, D51 references: matchmaker side and member side."""
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    m = make_live_member(client, "m@example.com", "Man", "Kiran")
+    _connect(w, m)
+    login(client, "w@example.com")                                  # member adds references (max 2)
+    for n in ("Uncle Rao", "Aunt Lata", "Third"):
+        post(client, "/family/references", {"name": n, "relation": "Uncle", "phone": "7045551234", "city": "Plano"})
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_references WHERE member_id = ?", (w,)) == 2
+    logout(client)
+    join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
+    login(client, "mm@example.com")
+    post(client, f"/family/visit/{w}", {"note": "Met both parents. License seen."})
+    rid = db.scalar("SELECT MIN(id) AS n FROM pk_references WHERE member_id = ?", (w,))
+    post(client, f"/family/references/{rid}/confirmed")
+    mailer.SENT.clear()
+    post(client, f"/family/meeting/{w}", {"other": str(m), "meet_at": "2027-01-10T11:00", "place": "Balaji Temple, Charlotte"})
+    assert sorted(e["to"] for e in mailer.SENT) == ["m@example.com", "w@example.com"]
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_meetings") == 1
+    logout(client)
+    login(client, "m@example.com")                                  # the other family sees seal + meeting
+    page = client.get(f"/profile/{w}").get_data(as_text=True)
+    assert "Visited at home" in page and "1 reference confirmed" in page and "7045551234" not in page
+    assert "Balaji Temple" in client.get("/dashboard").get_data(as_text=True)
+
+
+def test_parents_login_can_only_look_and_shortlist(client):
+    """D49: parents sign in with the member's email and a second password; they can look and shortlist only."""
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    m = make_live_member(client, "m@example.com", "Man", "Kiran")
+    login(client, "w@example.com")
+    post(client, "/family/parents", {"family_password": "parents2026!"})
+    assert db.scalar("SELECT family_hash FROM pk_users WHERE id = ?", (w,))
+    logout(client)
+    post(client, "/account/login", {"email": "w@example.com", "password": "parents2026!"})
+    assert "Parents' login" in client.get("/dashboard").get_data(as_text=True)
+    assert client.get(f"/profile/{m}").status_code == 200
+    post(client, f"/shortlist/{m}")
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_shortlist WHERE user_id = ?", (w,)) == 1
+    assert client.get("/account/settings").status_code == 302                # closed for parents
+    assert client.get("/messages").status_code == 302
+    post(client, f"/interest/{m}")
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_interests") == 0
+
+
+def test_blurred_photo_before_acceptance(client):
+    """D52: 'accepted only' photos show blurred to others until the interest is accepted."""
+    from io import BytesIO
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    make_live_member(client, "m@example.com", "Man", "Kiran")
+    login(client, "w@example.com")
+    post(client, "/profile/photos", {"action": "upload", "photo": (BytesIO(jpeg_bytes()), "me.jpg")},
+         content_type="multipart/form-data")
+    logout(client)
+    pid = db.scalar("SELECT id FROM pk_photos WHERE user_id = ?", (w,))
+    db.execute("UPDATE pk_photos SET status = 'approved' WHERE id = ?", (pid,))
+    db.execute("UPDATE pk_profiles SET photo_visibility = 'accepted' WHERE user_id = ?", (w,))
+    login(client, "m@example.com")
+    assert client.get(f"/profile/photo/{pid}").status_code == 404
+    assert f"/profile/photo/{pid}/blur" in client.get(f"/profile/{w}").get_data(as_text=True)
+    r = client.get(f"/profile/photo/{pid}/blur")
+    assert r.status_code == 200 and r.mimetype == "image/jpeg"
+
+
+def test_services_and_meetups(client):
+    """D53 wedding services and D54 meetups: matchmakers add, members see and say they are coming."""
+    w = make_live_member(client, "w@example.com", "Woman", "Wren", state="Texas")
+    join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
+    login(client, "mm@example.com")
+    post(client, "/family/services", {"kind": "Priest", "name": "Sri Sharma garu", "state": "Texas", "phone": "2145550000"})
+    post(client, "/family/meetups", {"title": "Sankranti get-together", "starts_at": "2030-01-14T17:00", "state": "Texas",
+                                     "place": "Hindu Temple of Dallas"})
+    logout(client)
+    login(client, "w@example.com")
+    assert "Sri Sharma garu" in client.get("/family/services?state=Texas").get_data(as_text=True)
+    post(client, "/family/services", {"kind": "Priest", "name": "Fake"})                   # members cannot add
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_vendors") == 1
+    eid = db.scalar("SELECT id FROM pk_events")
+    post(client, f"/family/meetups/{eid}/rsvp", {"people": "4"})
+    page = client.get("/family/meetups").get_data(as_text=True)
+    assert "Sankranti get-together" in page and "4 people coming" in page and "You are coming" in page
+    assert w

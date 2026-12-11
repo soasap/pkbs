@@ -1,6 +1,6 @@
 ## Appendix A. Database design (generated from app/db.py)
 
-15 tables. Names on the left of an arrow point to the table on the right. **PK** = primary key, **FK** = link to another table, **composite** = a key made of two columns. Types are MySQL (Aiven); the laptop's SQLite uses the matching types.
+20 tables. Names on the left of an arrow point to the table on the right. **PK** = primary key, **FK** = link to another table, **composite** = a key made of two columns. Types are MySQL (Aiven); the laptop's SQLite uses the matching types.
 
 ![Database diagram](8_database_er.png)
 
@@ -30,6 +30,7 @@ Every account: members, matchmakers and the Super Admin. Login, role, plan, assi
 | `admin_id` | BIGINT | NULL |  | FK → pk_users |  |
 | `can_geo` | SMALLINT | NOT NULL | 0 |  | can_geo IN (0, 1) |
 | `returned_from` | BIGINT | NULL |  |  |  |
+| `family_hash` | VARCHAR(255) | NULL |  |  |  |
 
 ### pk_profiles
 
@@ -96,6 +97,44 @@ The matrimonial profile (one per account) and the partner wishes.
 | `pref_states` | VARCHAR(600) | NULL |  |  |  |
 | `pref_education` | VARCHAR(40) | NULL |  |  |  |
 | `pref_diet` | VARCHAR(20) | NULL |  |  |  |
+| `sub_caste` | VARCHAR(80) | NULL |  |  |  |
+| `gothram` | VARCHAR(60) | NULL |  |  |  |
+| `physical_status` | VARCHAR(30) | NULL |  |  |  |
+| `weight` | VARCHAR(20) | NULL |  |  |  |
+| `body_type` | VARCHAR(20) | NULL |  |  |  |
+| `blood_group` | VARCHAR(5) | NULL |  |  |  |
+| `citizenship` | VARCHAR(40) | NULL |  |  |  |
+| `native_state` | VARCHAR(40) | NULL |  |  |  |
+| `native_place` | VARCHAR(80) | NULL |  |  |  |
+| `zip_code` | VARCHAR(10) | NULL |  |  |  |
+| `college` | VARCHAR(120) | NULL |  |  |  |
+| `employed_in` | VARCHAR(40) | NULL |  |  |  |
+| `work_city` | VARCHAR(80) | NULL |  |  |  |
+| `family_status` | VARCHAR(30) | NULL |  |  |  |
+| `family_location` | VARCHAR(80) | NULL |  |  |  |
+| `brothers` | VARCHAR(3) | NULL |  |  |  |
+| `brothers_married` | VARCHAR(3) | NULL |  |  |  |
+| `sisters` | VARCHAR(3) | NULL |  |  |  |
+| `sisters_married` | VARCHAR(3) | NULL |  |  |  |
+| `about_family` | VARCHAR(1000) | NULL |  |  |  |
+| `hobbies` | VARCHAR(600) | NULL |  |  |  |
+| `languages_known` | VARCHAR(300) | NULL |  |  |  |
+| `horoscope_match` | VARCHAR(20) | NULL |  |  |  |
+| `contact_person` | VARCHAR(60) | NULL |  |  |  |
+| `contact_relation` | VARCHAR(20) | NULL |  |  |  |
+| `alt_phone` | VARCHAR(30) | NULL |  |  |  |
+| `call_time` | VARCHAR(40) | NULL |  |  |  |
+| `pref_community` | VARCHAR(200) | NULL |  |  |  |
+| `pref_residency` | VARCHAR(200) | NULL |  |  |  |
+| `pref_profession` | VARCHAR(200) | NULL |  |  |  |
+| `pref_income` | VARCHAR(30) | NULL |  |  |  |
+| `pref_smoke` | VARCHAR(20) | NULL |  |  |  |
+| `pref_drink` | VARCHAR(20) | NULL |  |  |  |
+| `pref_manglik` | VARCHAR(20) | NULL |  |  |  |
+| `pref_physical` | VARCHAR(20) | NULL |  |  |  |
+| `pref_about` | VARCHAR(1000) | NULL |  |  |  |
+| `visited_at` | DATETIME | NULL |  |  |  |
+| `visited_by` | BIGINT | NULL |  |  |  |
 | `updated_at` | DATETIME | NULL |  |  |  |
 | `approved_at` | DATETIME | NULL |  |  |  |
 
@@ -320,6 +359,103 @@ Private customer log: what matchmakers saw on visits and calls, concerns, and re
 | `created_at` | DATETIME | NOT NULL |  |  |  |
 | `resolved_at` | DATETIME | NULL |  |  |  |
 | `resolved_by` | BIGINT | NULL |  | FK → pk_users |  |
+
+### pk_references
+
+Two elders who know the family; the matchmaker calls them and confirms (phones seen only by matchmakers).
+
+**Primary key:** id  
+**Links:** `member_id` → `pk_users.id` (on delete: cascade); `checked_by` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_refs_member (member_id)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `member_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `name` | VARCHAR(80) | NOT NULL |  |  |  |
+| `relation` | VARCHAR(40) | NULL |  |  |  |
+| `phone` | VARCHAR(30) | NULL |  |  |  |
+| `city` | VARCHAR(80) | NULL |  |  |  |
+| `status` | VARCHAR(12) | NOT NULL | 'pending' |  | status IN ('pending', 'confirmed', 'not_reached') |
+| `checked_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `checked_at` | DATETIME | NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_meetings
+
+Pellichupulu (first meetings) the matchmaker arranged between two connected families.
+
+**Primary key:** id  
+**Links:** `a_id` → `pk_users.id` (on delete: cascade); `b_id` → `pk_users.id` (on delete: cascade); `arranged_by` → `pk_users.id` (on delete: set null)  
+**Table rules:** `(a_id <> b_id)`  
+**Indexes:** pk_idx_meet_a (a_id, meet_at); pk_idx_meet_b (b_id, meet_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `a_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `b_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `arranged_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `meet_at` | DATETIME | NOT NULL |  |  |  |
+| `place` | VARCHAR(200) | NOT NULL |  |  |  |
+| `status` | VARCHAR(10) | NOT NULL | 'planned' |  | status IN ('planned', 'done', 'cancelled') |
+| `note` | VARCHAR(500) | NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_vendors
+
+Wedding services directory: priests, caterers, halls and more, by state.
+
+**Primary key:** id  
+**Links:** `added_by` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_vendors_place (state, kind)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `kind` | VARCHAR(20) | NOT NULL |  |  | kind IN ('Priest', 'Caterer', 'Hall', 'Decorator', 'Photographer', 'Mehendi', 'Music', 'Other') |
+| `name` | VARCHAR(120) | NOT NULL |  |  |  |
+| `city` | VARCHAR(80) | NULL |  |  |  |
+| `state` | VARCHAR(30) | NULL |  |  |  |
+| `phone` | VARCHAR(30) | NULL |  |  |  |
+| `website` | VARCHAR(200) | NULL |  |  |  |
+| `note` | VARCHAR(300) | NULL |  |  |  |
+| `added_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_events
+
+Family meetups by state, planned by matchmakers.
+
+**Primary key:** id  
+**Links:** `created_by` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_events_time (state, starts_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `title` | VARCHAR(120) | NOT NULL |  |  |  |
+| `state` | VARCHAR(30) | NOT NULL |  |  |  |
+| `city` | VARCHAR(80) | NULL |  |  |  |
+| `place` | VARCHAR(200) | NULL |  |  |  |
+| `starts_at` | DATETIME | NOT NULL |  |  |  |
+| `note` | VARCHAR(500) | NULL |  |  |  |
+| `created_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_event_rsvps
+
+Which family is coming to which meetup, and how many people.
+
+**Primary key:** event_id, user_id (composite)  
+**Links:** `event_id` → `pk_events.id` (on delete: cascade); `user_id` → `pk_users.id` (on delete: cascade)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `event_id` | BIGINT | NOT NULL |  | PK, FK → pk_events |  |
+| `user_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
+| `people` | SMALLINT | NOT NULL | 1 |  | people BETWEEN 1 AND 10 |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
 
 ### pk_site_switch
 

@@ -1,0 +1,26 @@
+{# D51: the member names two elders who know the family; their matchmaker calls them and confirms.
+   Reference phone numbers are seen only by matchmakers, never by other members. #}
+{% extends "base.html" %}{% block title %}References{% endblock %}
+{% block content %}
+<h1>References</h1>
+<p class="muted">Two elders who know your family well (an uncle, a family friend, a temple elder). Your {{ PEDDA }} will call them.
+  Other members only see "references confirmed", never their names or numbers.</p>
+<div class="fam-grid">
+  {% for r in rows %}<div class="card fam-card">
+    <span class="k">{{ r.relation or 'Elder' }}</span><h3>{{ r.name }}</h3>
+    <p class="small">{{ r.phone }}{{ ' · ' ~ r.city if r.city }}</p>
+    <span class="pill {{ 'ok' if r.status == 'confirmed' else ('bad' if r.status == 'not_reached' else 'warn') }}">{{ {'pending': 'Waiting for a call', 'confirmed': 'Confirmed', 'not_reached': 'Could not reach'}[r.status] }}</span>
+    <form method="post" style="margin-top:10px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny line" name="delete" value="{{ r.id }}">Remove</button></form>
+  </div>{% endfor %}
+  {% if rows|length < 2 %}
+  <form class="card stack" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h3>Add a reference</h3>
+    <label>Name<input type="text" name="name" maxlength="80" required></label>
+    <label>How they know you<select name="relation"><option>Uncle</option><option>Aunt</option><option>Family friend</option><option>Temple elder</option><option>Teacher</option><option>Neighbour</option><option>Other</option></select></label>
+    <label>Phone<input type="text" name="phone" maxlength="30" required></label>
+    <label>City<input type="text" name="city" maxlength="80"></label>
+    <button class="btn small">Add</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
