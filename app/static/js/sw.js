@@ -1,7 +1,8 @@
-/* PKBS app on the phone (D62). Keeps the look (CSS, icons) for fast opening.
+/* PKBS app on the phone (D62). Keeps a copy of the look (CSS, icons) for when there is no internet;
+   with internet it always takes the newest from the server, so changes show at once.
    Pages always come fresh from the server, so private data is never stored on the phone.
    When there is no internet, a small "You are offline" page shows instead. */
-const CACHE = "pkbs-v1";
+const CACHE = "pkbs-v2";
 const KEEP = ["/static/css/pkbs.css", "/static/img/favicon.svg", "/static/img/app-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -18,7 +19,11 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin === location.origin && url.pathname.startsWith("/static/")) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
+    e.respondWith(fetch(req).then((res) => {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put(req, copy));
+      return res;
+    }).catch(() => caches.match(req)));
     return;
   }
   if (req.mode === "navigate") {

@@ -121,13 +121,15 @@
       <div><b>Education</b>{{ p.education or '' }}{% if p.education_field %}, {{ p.education_field }}{% endif %}</div><div><b>Profession</b>{{ p.profession or '' }}</div>
       <div><b>Income</b>{{ p.income or '' }}</div><div><b>Diet</b>{{ p.diet or '' }}</div>
       <div><b>Family</b>{{ p.family_type or '' }}{% if p.family_values %}, {{ p.family_values }}{% endif %}</div><div><b>Grew up in</b>{{ p.grew_up_in or '' }}</div>
+      {# "2: Elder (married), Younger" from the rows saved on the Family step #}
+      {% macro sibs(n, detail, married) %}{% if n %}{{ n }}{% if detail and detail.replace('|', '').replace(':', '') %}: {% for r in detail.split('|') %}{% set a = r.split(':') %}{{ a[0] or '?' }}{{ ' (married)' if a[1] == 'Married' }}{{ ', ' if not loop.last }}{% endfor %}{% elif married %} ({{ married }} married){% endif %}{% endif %}{% endmacro %}
       {% set more = [('Sub-caste', p.sub_caste), ('Gothram', p.gothram), ('Physical status', p.physical_status),
                      ('Weight', p.weight), ('Body type', p.body_type), ('Blood group', p.blood_group),
                      ('Citizenship', p.citizenship), ('Native place', (p.native_place or '') ~ (', ' if p.native_place and p.native_state else '') ~ (p.native_state or '')),
                      ('College', p.college), ('Employed in', p.employed_in), ('Works in', p.work_city),
-                     ('Family status', p.family_status), ('Family lives in', p.family_location),
-                     ('Brothers', (p.brothers ~ (' (' ~ p.brothers_married ~ ' married)' if p.brothers_married else '')) if p.brothers else ''),
-                     ('Sisters', (p.sisters ~ (' (' ~ p.sisters_married ~ ' married)' if p.sisters_married else '')) if p.sisters else ''),
+                     ('Family status', p.family_status), ('Family lives in', p.family_location), ('Father\'s caste', p.father_caste), ('Mother\'s caste', p.mother_caste),
+                     ('Brothers', sibs(p.brothers, p.brothers_detail, p.brothers_married)),
+                     ('Sisters', sibs(p.sisters, p.sisters_detail, p.sisters_married)),
                      ('Smokes', p.smoke), ('Drinks', p.drink), ('Languages', (p.languages_known or '').replace('|', ', ')),
                      ('Horoscope match', p.horoscope_match)] %}
       {% for label, v in more if v %}<div><b>{{ label }}</b>{{ v }}</div>{% endfor %}
@@ -135,7 +137,7 @@
     {% if p.hobbies %}<h2 style="margin-top:18px">Hobbies and interests</h2><p class="row">{% for h in p.hobbies.split('|') %}<span class="pill">{{ h }}</span>{% endfor %}</p>{% endif %}
     {% if p.about_family %}<h2 style="margin-top:18px">About our family</h2><p style="white-space:pre-line">{{ p.about_family }}</p>{% endif %}
     {% if p.pref_about %}<h2 style="margin-top:18px">What we are looking for</h2><p style="white-space:pre-line">{{ p.pref_about }}</p>{% endif %}
-    {% if p.about %}<h2 class="with-art" style="margin-top:18px"><img src="{{ art('about') }}" alt="">About</h2><p style="white-space:pre-line">{{ p.about }}</p>{% endif %}
+    {% if p.about %}<h2 class="with-art" style="margin-top:18px"><img src="{{ art('about', p.gender) }}" alt="">About</h2><p style="white-space:pre-line">{{ p.about }}</p>{% endif %}
     {% if p.star or p.rasi or p.manglik %}<h2 class="with-art"><img src="{{ art('horoscope') }}" alt="">Horoscope</h2><div class="facts"><div><b>Star</b>{{ p.star or '' }}</div><div><b>Rasi</b>{{ p.rasi or '' }}</div><div><b>Manglik</b>{{ p.manglik or '' }}</div><div><b>Born</b>{{ p.birth_time or '' }} {{ p.birth_place or '' }}</div></div>{% endif %}
     <h2 style="margin-top:18px">Contact</h2>
     {% if contact %}<p>Email: {{ p.email }}{% if p.phone %}<br>Phone: {{ p.phone }}{% endif %}

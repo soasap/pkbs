@@ -13,10 +13,11 @@
   <div class="fld"><label>Business name *</label><input type="text" name="name" maxlength="120" required value="{{ f.get('name', '') }}"></div>
   <div class="fld"><label>Your name</label><input type="text" name="contact_name" maxlength="80" value="{{ f.get('contact_name', '') }}"></div>
   <div class="fld"><label>Email *</label><input type="email" name="email" maxlength="255" required value="{{ f.get('email', '') }}"></div>
+  {# left: State then City, one under the other; right: Phone, Website #}
+  <div class="fld"><label>State *</label><select name="state" autocomplete="pkbs-no-autofill" required><option value="">Choose</option>{% for s in C.US_STATES %}<option {{ 'selected' if f.get('state') == s }}>{{ s }}</option>{% endfor %}</select></div>
   <div class="fld"><label>Phone *</label><input type="text" name="phone" maxlength="30" required value="{{ f.get('phone', '') }}"></div>
+  <div class="fld"><label>City</label><input type="text" name="city" autocomplete="pkbs-no-autofill" maxlength="80" value="{{ f.get('city', '') }}"></div>
   <div class="fld"><label>Website</label><input type="text" name="website" maxlength="200" value="{{ f.get('website', '') }}"></div>
-  <div class="fld"><label>City</label><input type="text" name="city" maxlength="80" value="{{ f.get('city', '') }}"></div>
-  <div class="fld"><label>State *</label><select name="state" required><option value="">Choose</option>{% for s in C.US_STATES %}<option {{ 'selected' if f.get('state') == s }}>{{ s }}</option>{% endfor %}</select></div>
   <div class="fld"><label>Price range</label><select name="price_range"><option value="">Choose</option>{% for p in prices %}<option>{{ p }}</option>{% endfor %}</select></div>
   <div class="fld wide"><label>About your business</label><textarea name="about" maxlength="1000" style="min-height:90px" placeholder="What you do, languages, cuisines, areas you serve...">{{ f.get('about', '') }}</textarea></div>
   <div class="fld wide"><button class="btn gold">Send for approval</button></div>

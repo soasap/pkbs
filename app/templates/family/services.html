@@ -6,7 +6,7 @@
 <p class="muted">After the families say yes: priests, caterers, halls and more across the US. <b>✓ Verified</b> means a PKBS
   matchmaker visited the business. <a href="{{ url_for('family.vendor_join') }}">Run a wedding business? List it here.</a></p>
 <form class="card row" method="get" style="gap:12px;align-items:flex-end">
-  <label class="small">State<select name="state"><option value="">All states</option>{% for s in C.US_STATES %}<option {{ 'selected' if s == state }}>{{ s }}</option>{% endfor %}</select></label>
+  <label class="small">State<select name="state" autocomplete="pkbs-no-autofill"><option value="">All states</option>{% for s in C.US_STATES %}<option {{ 'selected' if s == state }}>{{ s }}</option>{% endfor %}</select></label>
   <label class="small">Kind<select name="kind"><option value="">All</option>{% for k in kinds %}<option {{ 'selected' if k == kind }}>{{ k }}</option>{% endfor %}</select></label>
   <button class="btn small">Show</button>
 </form>
@@ -36,8 +36,8 @@
   <h2>Add a service</h2>
   <label>Kind<select name="kind">{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
   <label>Name<input type="text" name="name" maxlength="120" required></label>
-  <label>City<input type="text" name="city" maxlength="80"></label>
-  <label>State<select name="state"><option value="">Choose</option>{% for s in C.US_STATES %}<option>{{ s }}</option>{% endfor %}</select></label>
+  <label>State<select name="state" autocomplete="pkbs-no-autofill"><option value="">Choose</option>{% for s in C.US_STATES %}<option>{{ s }}</option>{% endfor %}</select></label>
+  <label>City<input type="text" name="city" autocomplete="pkbs-no-autofill" maxlength="80"></label>
   <label>Phone<input type="text" name="phone" maxlength="30"></label>
   <label>Website<input type="text" name="website" maxlength="200"></label>
   <label>Price range<select name="price_range"><option value="">Choose</option>{% for p in prices %}<option>{{ p }}</option>{% endfor %}</select></label>

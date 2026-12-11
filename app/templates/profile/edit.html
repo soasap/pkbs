@@ -1,38 +1,150 @@
-{# Draws one profile step from the field list in app/services/forms.py #}
+{# Profile form: draws one step from the field list in app/services/forms.py.
+   Layout: rows of two fields (left, right) from forms.layout(); long fields get a row of their own.
+   Special kinds:
+     caste     list + "Other" (opens a box to type the caste)
+     cstate    states of the country chosen in another field (India or United States)
+     siblings  how many, then a row for each: Elder / Younger, Married / Not married
+   Working status: profession, employer, work city and income are hidden for "Not working" and "Student".
+   Country / state / city boxes have the browser's address autofill switched off (it filled wrong values). #}
 {% extends "base.html" %}{% block title %}My profile{% endblock %}
+
+{% macro options_for(list, val, first='Choose') %}<option value="">{{ first }}</option>{% for o in list %}<option {{ 'selected' if val == o }}>{{ o }}</option>{% endfor %}{% endmacro %}
+
+{% macro field(col, label, kind, options, required) %}
+  {% set val = p[col] %}
+  {% set nofill = 'autocomplete=pkbs-no-autofill' if col in place_fields else '' %}
+  {% set work = col in work_fields %}
+  <div class="fld"{% if work %} data-work{% if p.employed_in in C.NOT_WORKING %} hidden{% endif %}{% endif %}>
+  {% if kind == 'check' %}
+    <label class="check"><input type="checkbox" name="{{ col }}" value="1" {{ 'checked' if val }}> {{ label }}</label>
+  {% else %}
+    <label for="{{ col }}">{{ label }}{% if required or col == 'profession' %} *{% endif %}</label>
+    {% if kind == 'select' %}
+      <select id="{{ col }}" name="{{ col }}" {{ nofill }} {{ 'required' if required }}>{{ options_for(options, val) }}</select>
+    {% elif kind == 'caste' %}
+      {% set other = val and val not in options %}
+      <div class="caste-pick">
+        <select id="{{ col }}" name="{{ col }}" data-other="{{ col }}_other" {{ 'required' if required }}>
+          {{ options_for(options, val) }}<option value="{{ C.CASTE_OTHER }}" {{ 'selected' if other }}>Other</option>
+        </select>
+        <input type="text" id="{{ col }}_other" name="{{ col }}_other" placeholder="Type the caste" maxlength="{{ limits.get(col, 80) }}"
+               value="{{ val if other else '' }}" {{ '' if other else 'hidden' }}>
+      </div>
+    {% elif kind == 'cstate' %}
+      <select id="{{ col }}" name="{{ col }}" data-country="{{ options }}" {{ nofill }} {{ 'required' if required }}>
+        <option value="">Choose the country first</option>
+        {% for country, states in C.STATES_BY_COUNTRY.items() %}
+          <optgroup label="{{ country }}">{% for st in states %}<option {{ 'selected' if val == st and p[options] == country }}>{{ st }}</option>{% endfor %}</optgroup>
+        {% endfor %}
+      </select>
+    {% elif kind == 'siblings' %}
+      {% set saved = (p[col ~ '_detail'] or '').split('|') %}
+      {% set count = val[0]|int if val else 0 %}
+      <select id="{{ col }}" name="{{ col }}" data-sibs="{{ col }}_rows">{{ options_for(options, val) }}</select>
+      <table class="sibs" id="{{ col }}_rows">
+        {% for i in range(1, C.SIB_MAX + 1) %}
+          {% set r = (saved[i - 1] if saved|length >= i else ':').split(':') %}
+          <tr data-n="{{ i }}" {{ '' if count >= i else 'hidden' }}>
+            <td>{{ 'Brother' if col == 'brothers' else 'Sister' }} {{ i }}</td>
+            <td><select name="{{ col }}_age_{{ i }}" aria-label="Elder or younger">{{ options_for(C.SIB_AGE, r[0], 'Elder / younger') }}</select></td>
+            <td><select name="{{ col }}_mar_{{ i }}" aria-label="Married or not">{{ options_for(C.SIB_MARRIED, r[1], 'Married?') }}</select></td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% elif kind == 'multi' %}
+      {% set picked = (val or '').split('|') %}
+      <select id="{{ col }}" name="{{ col }}" multiple>{% for o in options %}<option {{ 'selected' if o in picked }}>{{ o }}</option>{% endfor %}</select>
+      <span class="small muted">Hold Ctrl (or Cmd) to pick several. Pick none for "any".</span>
+    {% elif kind == 'height' %}
+      <select id="{{ col }}" name="{{ col }}" {{ 'required' if required }}><option value="">Choose</option>{% for h in C.HEIGHTS %}<option value="{{ h }}" {{ 'selected' if val == h }}>{{ C.height_label(h) }}</option>{% endfor %}</select>
+    {% elif kind == 'textarea' %}
+      <textarea id="{{ col }}" name="{{ col }}" maxlength="{{ limits.get(col, 2000) }}">{{ val or '' }}</textarea>
+    {% elif kind == 'number' %}
+      <input id="{{ col }}" type="number" name="{{ col }}" min="18" max="90" value="{{ val or '' }}">
+    {% else %}
+      <input id="{{ col }}" type="text" name="{{ col }}" {{ nofill }} value="{{ val or '' }}" maxlength="{{ limits.get(col, 80) }}">
+    {% endif %}
+  {% endif %}
+  </div>
+{% endmacro %}
+
 {% block content %}
 {% include "profile/_tabs.html" %}
-<form class="card" method="post" style="max-width:900px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <div class="step-head"><h1>{{ steps[step][0] }}</h1><img class="step-art" src="{{ art(step) }}" alt=""></div>
-  <div class="fields">
-  {% for col, label, kind, options, required in steps[step][1] %}
-    {% set val = p[col] %}
-    {% if kind == 'check' %}
-      <div class="fld wide"><label class="check"><input type="checkbox" name="{{ col }}" value="1" {{ 'checked' if val }}> {{ label }}</label></div>
-    {% else %}
-      <div class="fld {{ 'wide' if kind in ('textarea', 'multi') }}"><label for="{{ col }}">{{ label }}{% if required %} *{% endif %}</label>
-      {% if kind == 'select' %}
-        <select id="{{ col }}" name="{{ col }}"><option value="">Choose</option>{% for o in options %}<option {{ 'selected' if val == o }}>{{ o }}</option>{% endfor %}</select>
-      {% elif kind == 'multi' %}
-        {% set picked = (val or '').split('|') %}
-        <select id="{{ col }}" name="{{ col }}" multiple>{% for o in options %}<option {{ 'selected' if o in picked }}>{{ o }}</option>{% endfor %}</select>
-        <span class="small muted">Hold Ctrl (or Cmd) to pick several. Pick none for "any".</span>
-      {% elif kind == 'height' %}
-        <select id="{{ col }}" name="{{ col }}"><option value="">Choose</option>{% for h in C.HEIGHTS %}<option value="{{ h }}" {{ 'selected' if val == h }}>{{ C.height_label(h) }}</option>{% endfor %}</select>
-      {% elif kind == 'textarea' %}
-        <textarea id="{{ col }}" name="{{ col }}" maxlength="{{ limits.get(col, 2000) }}">{{ val or '' }}</textarea>
-      {% elif kind == 'number' %}
-        <input id="{{ col }}" type="number" name="{{ col }}" min="18" max="90" value="{{ val or '' }}">
-      {% else %}
-        <input id="{{ col }}" type="text" name="{{ col }}" value="{{ val or '' }}" maxlength="{{ limits.get(col, 80) }}">
-      {% endif %}</div>
-    {% endif %}
+<form class="card profile-form" method="post" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  {# Picture: on the one-person steps, my own main photo (or a man's / woman's picture) with a link to change it #}
+  <div class="step-head"><h1>{{ steps[step][0] }}</h1>
+    {% if step in ('basics', 'about') %}
+      <figure class="step-me">
+        <img class="step-art" src="{{ url_for('profile.photo', photo_id=my_photo) if my_photo else art(step, p.gender) }}" alt="{{ 'My photo' if my_photo else '' }}">
+        <a class="small" href="{{ url_for('profile.my_photos') }}">{{ '📷 Change my picture' if my_photo else '📷 Add my picture' }}</a>
+      </figure>
+    {% else %}<img class="step-art" src="{{ art(step) }}" alt="">{% endif %}
+  </div>
+
+  {# The fields, row by row: left and right #}
+  <div class="rows">
+  {% for row in rows %}
+    {% set all_work = row | map(attribute=0) | select('in', work_fields) | list | length == row | length %}
+    <div class="frow {{ 'wide' if row|length == 1 and row[0][2] in wide_kinds }}"{% if all_work %} data-work{% if p.employed_in in C.NOT_WORKING %} hidden{% endif %}{% endif %}>
+      {% for f in row %}{{ field(*f) }}{% endfor %}
+    </div>
   {% endfor %}
   </div>
+
   <div class="form-actions">
     <button class="btn" name="go" value="next">Save and continue</button>
     <button class="btn line" name="go" value="stay">Save</button>
     <a class="btn line" href="{{ url_for('main.dashboard') }}">Back to my page</a>
   </div>
 </form>
+
+<script>
+(function () {
+  /* Working status: hide profession, employer, work city and income for "Not working" and "Student" */
+  var ws = document.getElementById("employed_in");
+  if (ws) ws.addEventListener("change", function () {
+    var off = ws.value === "Not working" || ws.value === "Student";
+    document.querySelectorAll("[data-work]").forEach(function (el) { el.hidden = off; });
+  });
+
+  /* Caste: "Other" opens a box to type it in */
+  document.querySelectorAll("select[data-other]").forEach(function (sel) {
+    var box = document.getElementById(sel.dataset.other);
+    function show(focus) {
+      var on = sel.value === "Other";
+      box.hidden = !on; box.required = on;
+      if (on && focus) box.focus();
+    }
+    sel.addEventListener("change", function () { show(true); });
+    show(false);
+  });
+
+  /* State: only the states of the chosen country */
+  document.querySelectorAll("select[data-country]").forEach(function (st) {
+    var country = document.getElementById(st.dataset.country);
+    function only() {
+      st.querySelectorAll("optgroup").forEach(function (g) {
+        var on = g.label === country.value;
+        g.hidden = !on; g.disabled = !on;
+      });
+      st.options[0].text = country.value ? "Choose" : "Choose the country first";
+      var pick = st.selectedOptions[0];
+      if (pick && pick.parentNode.tagName === "OPTGROUP" && pick.parentNode.label !== country.value) st.value = "";
+    }
+    country.addEventListener("change", only);
+    only();
+  });
+
+  /* Brothers / sisters: one row for each */
+  document.querySelectorAll("select[data-sibs]").forEach(function (sel) {
+    var rows = document.querySelectorAll("#" + sel.dataset.sibs + " tr");
+    sel.addEventListener("change", function () {
+      var n = parseInt(sel.value, 10) || 0;
+      rows.forEach(function (r) { r.hidden = parseInt(r.dataset.n, 10) > n; });
+    });
+  });
+})();
+</script>
 {% endblock %}

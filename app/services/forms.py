@@ -18,46 +18,51 @@ STEPS = {
         ("has_children", "Children", "select", C.CHILDREN, False),
         ("mother_tongue", "Mother tongue", "select", C.TONGUES, True),
         ("religion", "Religion", "select", C.RELIGIONS, True),
-        ("community", "Community / caste (optional)", "text", None, False),
-        ("community_no_bar", "Community no bar (open to all communities)", "check", None, False),
+        ("community", "Caste", "caste", C.CASTES, True),
         ("sub_caste", "Sub-caste (optional)", "text", None, False),
+        ("community_no_bar", "Community no bar (open to all communities)", "check", None, False),
         ("gothram", "Gothram / gotra (optional)", "text", None, False),
         ("physical_status", "Physical status", "select", C.PHYSICAL_STATUS, False),
         ("weight", "Weight", "select", C.WEIGHTS, False),
         ("body_type", "Body type", "select", C.BODY_TYPE, False),
         ("blood_group", "Blood group", "select", C.BLOOD_GROUPS, False),
     ]),
-    "location": ("Where they live", [
-        ("city", "City", "text", None, True),
-        ("state", "State", "select", C.US_STATES, True),
+    "location": ("Where you live", [
+        # left column: country, state, city, native state, native place; right column: the rest
+        ("country", "Country", "select", C.LIVE_COUNTRIES, True),
         ("residency", "Residency status", "select", C.RESIDENCY, False),
-        ("grew_up_in", "Grew up in", "select", C.GREW_UP, False),
+        ("state", "State", "cstate", "country", True),
         ("citizenship", "Citizenship", "select", C.COUNTRIES, False),
-        ("zip_code", "ZIP code (not shown to members)", "text", None, False),
+        ("city", "City", "text", None, True),
+        ("grew_up_in", "Grew up in", "select", C.GREW_UP, False),
         ("native_state", "Native state in India", "select", C.INDIA_STATES, False),
+        ("zip_code", "ZIP code (not shown to members)", "text", None, False),
         ("native_place", "Native place / hometown", "text", None, False),
     ]),
     "career": ("Education and career", [
         ("education", "Highest education", "select", C.EDUCATION, True),
         ("education_field", "Field of study", "text", None, False),
         ("college", "College / university", "text", None, False),
-        ("employed_in", "Employed in", "select", C.EMPLOYED_IN, False),
-        ("profession", "Profession", "text", None, True),
+        ("employed_in", "Working status", "select", C.EMPLOYED_IN, True),
+        ("profession", "Profession", "text", None, False),     # needed when working (see validate)
         ("employer", "Employer (optional)", "text", None, False),
         ("work_city", "Work location (city)", "text", None, False),
         ("income", "Annual income", "select", C.INCOME, False),
     ]),
     "family": ("Family", [
+        # left column: where the family lives (one under the other); right column: type, values, status
+        ("family_country", "Family lives in: Country", "select", C.FAMILY_COUNTRIES, False),
         ("family_type", "Family type", "select", C.FAMILY_TYPE, False),
+        ("family_state", "Family lives in: State", "cstate", "family_country", False),
         ("family_values", "Family values", "select", C.FAMILY_VALUES, False),
+        ("family_city", "Family lives in: City", "text", None, False),
         ("family_status", "Family status", "select", C.FAMILY_STATUS, False),
-        ("family_location", "Family lives in", "text", None, False),
         ("father_occupation", "Father's occupation", "text", None, False),
+        ("father_caste", "Father's caste", "caste", C.CASTES, False),
         ("mother_occupation", "Mother's occupation", "text", None, False),
-        ("brothers", "Brothers", "select", C.COUNTS, False),
-        ("brothers_married", "Brothers married", "select", C.COUNTS, False),
-        ("sisters", "Sisters", "select", C.COUNTS, False),
-        ("sisters_married", "Sisters married", "select", C.COUNTS, False),
+        ("mother_caste", "Mother's caste", "caste", C.CASTES, False),
+        ("brothers", "Brothers", "siblings", C.COUNTS, False),
+        ("sisters", "Sisters", "siblings", C.COUNTS, False),
         ("siblings", "More about brothers and sisters", "text", None, False),
         ("about_family", "About our family", "textarea", None, False),
     ]),
@@ -140,6 +145,33 @@ def clean(step: str, form) -> tuple[dict, list]:
         raw = (form.get(col) or "").strip()
         if kind == "select" and raw and raw not in options:
             raw = ""
+        if kind == "select" and not raw and len(options) == 1:     # Country: United States only for now
+            raw = options[0]
+        if kind == "cstate":                     # a state from the country picked just above
+            country = (form.get(options) or "").strip()
+            if raw not in C.STATES_BY_COUNTRY.get(country, []):
+                raw = ""
+        if kind == "siblings":                   # how many, then elder/younger and married for each one
+            raw = raw if raw in options else ""
+            n = min(int(raw[0]), C.SIB_MAX) if raw else 0
+            rows = []
+            for i in range(1, n + 1):
+                age = form.get(f"{col}_age_{i}") or ""
+                mar = form.get(f"{col}_mar_{i}") or ""
+                rows.append(f"{age if age in C.SIB_AGE else ''}:{mar if mar in C.SIB_MARRIED else ''}")
+            values[col + "_detail"] = "|".join(rows) or None
+            values[col + "_married"] = str(sum(1 for r in rows if r.endswith(":Married"))) if raw else None
+            values[col] = raw or None
+            continue
+        if kind == "caste":                      # Kapu / Reddy / Chowdary, or Other + typed in
+            if raw == C.CASTE_OTHER:
+                raw = (form.get(col + "_other") or "").strip()[:TEXT_LIMITS.get(col, 80)]
+                if not raw:
+                    problems.append("Caste: you chose Other, please type your caste.")
+                    values[col] = None
+                    continue
+            elif raw not in options:
+                raw = ""
         if kind in ("number", "height"):
             raw = int(raw) if raw.isdigit() else None
             if kind == "number" and raw is not None and not 18 <= raw <= 90:
@@ -164,10 +196,49 @@ def clean(step: str, form) -> tuple[dict, list]:
     if step == "about" and values.get("about") and looks_like_contact(values["about"]):
         problems.append("Please remove phone numbers, emails or links from 'About me'. "
                         "Contact details are shared safely after you both accept.")
+    if step == "family":                         # old free-text line, kept for older pages
+        values["family_location"] = ", ".join(x for x in (values.get("family_city"), values.get("family_state"),
+                                                          values.get("family_country")) if x) or None
+    if step == "career":
+        if values.get("employed_in") in C.NOT_WORKING:
+            for col in WORK_FIELDS:
+                values[col] = None
+        elif values.get("employed_in") and not values.get("profession"):
+            problems.append("Please fill in: Profession.")
     if step == "partner" and values.get("pref_age_min") and values.get("pref_age_max") \
             and values["pref_age_min"] > values["pref_age_max"]:
         problems.append("Partner age: 'from' should be smaller than 'to'.")
     return values, problems
+
+
+# Place fields (country, state, city): the browser's saved-address autofill is switched off on them (D72).
+PLACE_FIELDS = {"country", "state", "city", "family_country", "family_state", "family_city", "native_state", "native_place"}
+WIDE_KINDS = {"textarea", "multi", "check"}
+
+
+def layout(step: str) -> list:
+    """The page rows for a step: two fields side by side (left, right), in the order listed above.
+    A wide field (long text, several choices, a tick box) gets a row of its own.
+    Because the lists put Country, State and City one after another with a partner field between,
+    they always line up one under the other in the left column (D72)."""
+    rows, pair = [], []
+    for field in STEPS[step][1]:
+        if field[2] in WIDE_KINDS:
+            if pair:
+                rows.append(pair)
+                pair = []
+            rows.append([field])
+        else:
+            pair.append(field)
+            if len(pair) == 2:
+                rows.append(pair)
+                pair = []
+    if pair:
+        rows.append(pair)
+    return rows
+
+# Asked only when the person is working (Working status is not "Not working" or "Student").
+WORK_FIELDS = {"profession", "employer", "work_city", "income"}
 
 
 def looks_like_contact(text: str) -> bool:

@@ -20,8 +20,8 @@
   <h2>Plan a meetup</h2>
   <label>Title<input type="text" name="title" maxlength="120" required placeholder="Sankranti family get-together"></label>
   <label>Date and time<input type="datetime-local" name="starts_at" required></label>
-  <label>State<select name="state" required>{% for s in C.US_STATES %}<option>{{ s }}</option>{% endfor %}</select></label>
-  <label>City<input type="text" name="city" maxlength="80"></label>
+  <label>State<select name="state" autocomplete="pkbs-no-autofill" required>{% for s in C.US_STATES %}<option>{{ s }}</option>{% endfor %}</select></label>
+  <label>City<input type="text" name="city" autocomplete="pkbs-no-autofill" maxlength="80"></label>
   <label>Place<input type="text" name="place" maxlength="200" placeholder="Temple hall, park..."></label>
   <label>Note<input type="text" name="note" maxlength="500"></label>
   <button class="btn small">Add meetup</button>

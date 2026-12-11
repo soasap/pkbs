@@ -194,6 +194,12 @@ The five features the top matrimonial sites in the world are known for, now in P
 | D64 | **Super Admin menu has every feature**, in groups (People, Checks, Family, Talk, Super Admin, Member side). Matchmakers see People, Checks, Family and Talk; which extra ones each matchmaker gets is decided later | Done |
 | D65 | **How matchmakers are paid:** a monthly commission on the Premium paid by the families each matchmaker looks after, plus a success bonus (a percentage) when a marriage happens through their work. Exact percentages to be set (proposal: about 20% of Premium; bonus amount open). Contractor and tax rules with the lawyer | Decided; numbers open (O12) |
 | D66 | **Wedding-business fees:** start with a monthly listing fee and a featured fee (to be shown first). Commission on bookings comes later, once bookings and payments go through PKBS (when families pay the business directly, a commission cannot be checked). Keep fees low at the start so businesses join | Decided; amounts open (O13) |
+| D67 | **Caste is required** on "About the person": a dropdown of Kapu, Reddy, Chowdary and Other; choosing Other opens a box beside it to type the caste. Sub-caste and gothram stay optional | Done |
+| D68 | **"Where you live"** (was "Where they live"): Country comes first (United States or India), then a State from that country, then City. A member in India gets a matchmaker in the same city or state when there is one, otherwise any active matchmaker | Done |
+| D72 | **Place fields stack:** Country, State and City (also native state and place) always sit one under the other in the left column, with other fields beside them on the right so the rows stay even with no gaps, on every form (profile steps, wedding-business sign-up, suggest a business). State always comes before City. The browser's saved-address autofill is turned off on these boxes, so typing a city never changes the country or state by itself | Done |
+| D71 | **Family step:** "Family lives in" is now Country (India or United States), then a State from that country, then City. Father's caste and Mother's caste (same list as caste, with Other to type in) under the occupations. Brothers and Sisters: choosing how many opens one row for each, with Elder / Younger and Married / Not married; the profile shows e.g. "2: Elder (married), Younger" | Done |
+| D70 | **Working status before profession** (Education and career step): Working status is required (private company, government, business, defence, not working, student). Profession (required), employer, work city and income are asked only when working; for Not working or Student they are hidden and cleared | Done |
+| D69 | **Profile step pictures follow the gender:** a man sees a man's picture, a woman a woman's. The same on My page (Hello …). Once the member has a photo, their own main photo shows there instead, with "Change my picture" (or "Add my picture") under it | Done |
 | D38 | **Private customer log:** on every customer's profile, matchmakers write as many entries as they like (home visit, call, note, concern). Every matchmaker and the Super Admin read the whole history; the customer never sees it. Entries cannot be edited | Done |
 | D39 | **Ask Super Admin to validate:** a matchmaker can post a log entry that goes to the Super Admin's "To validate" queue; the Super Admin checks, writes what they found and marks it checked | Done |
 | D19 | Personal pictures saved as files (one folder per member), only the path kept in the database | Decided; live storage choice open (O10) |
@@ -225,7 +231,7 @@ Only the starred basics are required; the rest are optional. Fields shown in two
 
 1. **About the person**: for whom, names, height, marital status, children, mother tongue, religion, community,
    community no bar; **(new)** sub-caste, gothram, physical status, weight, body type, blood group
-2. **Where they live**: city, state, residency (citizen, green card, visa), grew up in; **(new)** citizenship,
+2. **Where you live**: country first (United States only for now, D68), then state and city, residency (citizen, green card, visa), grew up in; **(new)** citizenship,
    ZIP code (never shown to members), native state in India, native place / hometown
 3. **Education and career**: education, field, profession, employer, income; **(new)** college / university,
    employed in (private, government, business, defence, not working, student), work location
@@ -407,7 +413,7 @@ All workflow diagrams are in **Appendix B** at the bottom, one per page. They ar
 |---|---|
 | About the person | A young woman with jasmine |
 | In their own words | A young man |
-| Where they live | Traditional house with pillars, kolam, tulasi and coconut tree |
+| Where you live | Traditional house with pillars, kolam, tulasi and coconut tree |
 | Education and career | A graduate with books and laptop |
 | Family | Grandparents and parents sitting together, talking |
 | Lifestyle | Trekking in the hills |
@@ -429,7 +435,7 @@ jasmine and marigolds) and show made-up people only, with no text or logos.
 | hero_family | 3:4 | Home top right; My page | Three generations laughing together on a carved sofa |
 | basics | 3:4 | Step 1 About the person | Young woman in a maroon silk saree, jasmine in her hair |
 | about | 3:4 | Step 7 In their own words | Young man in a cream kurta with angavastram |
-| location | 4:3 | Step 2 Where they live | Traditional house: tiled roof, pillared veranda, kolam, tulasi, coconut trees |
+| location | 4:3 | Step 2 Where you live | Traditional house: tiled roof, pillared veranda, kolam, tulasi, coconut trees |
 | career | 4:3 | Step 3 Education and career | Graduate in cap and gown in a library |
 | family | 4:3 | Step 4 Family | Family talking over tea in a courtyard, swing behind |
 | lifestyle | 4:3 | Step 5 Lifestyle | Young couple trekking on a mountain trail at sunrise |
@@ -464,7 +470,7 @@ How it would work:
    profile step, photos page, My page). Making them only after approval means we never pay for fake or
    unsuitable photos.
 3. Wherever the member goes on the site, that area shows **them**: themselves as the bride or groom on the home
-   page, in front of a traditional house on "Where they live", as a graduate on "Education", with family on
+   page, in front of a traditional house on "Where you live", as a graduate on "Education", with family on
    "Family", trekking on "Lifestyle", and so on.
 4. **Storage: files in a folder, the path in the database.** Each picture is saved as a file, one folder per member:
    `member_pictures/<member id>/<scene>.jpg` (for example `member_pictures/10234/pellichupulu.jpg`). The database keeps
@@ -610,6 +616,8 @@ showing their own phone number**. Prices checked on 10 December 2026.
 
 | Version | Date | What changed |
 |---|---|---|
+| 2.6 | 11 Dec 2026 | Profile form page rewritten cleanly: every step is drawn as rows of two fields (left, right) from one layout list, so fields always line up; browser address autofill off on country/state/city; checked in a browser on all 8 steps and on a phone |
+| 2.5 | 11 Dec 2026 | Caste required with Other box (D67); Where you live with Country first, US or India (D68); step pictures by gender and own photo with Change my picture (D69); Working status before profession (D70); Family step with country/state/city, parents' caste and a row per brother and sister (D71); Country, State, City stacked in one column everywhere (D72). Zoho SPF + DKIM verified, Resend pkbs.com verified, PKBS sending key in .env |
 | 2.4 | 11 Dec 2026 | Five world-class features built: video profile (D59), selfie photo check with ✔ Photo verified (D60), kundli 36-guna match (D61), phone app + notification bell (D62), Today's 5 daily matches with morning email (D63). Super Admin menu in groups reaching every feature (D64). Matchmaker pay: monthly commission + marriage bonus (D65); business fees: monthly listing + featured, booking commission later (D66). 4 new tables. Strengths sections 11 and 12. Audio training guide (new customer, trainee matchmaker, Super Admin, questions to ask) (`docs/PKBS_Audio_Guide.txt`; `scripts/make_audio_guide.ps1` makes `docs/PKBS_Audio_Guide.wav` with the Windows voice, kept out of git) |
 | 2.3 | 10 Dec 2026 | Wedding services marketplace (D58). Terms, refund policy and privacy page drafted (D57). Smart match score (D56). Home-visit calendar (D55) and success stories (D22) built. Seven new family features built (D48 to D54): home-visit seal, parents' login, pellichupulu, references, blurred photos, wedding services, meetups; 5 new tables. Send email from profile and to ticked people (D46); contact@pkbs.com live on Zoho (D47); seven planned ideas (D48 to D54, strengths section 9). My work pages with charts (D44); strengths document (D45). Account status Active / Deactivated / Hidden / Removed (D42); ID documents seen, not stored (D43); hidden profiles always visible to matchmakers; footer and My page menu restyled. Profile fields from Shaadi.com and BharatMatrimony added, two-column form (D40). Zoho email planned (D41). Private customer log for matchmakers (D38, table pk_member_log) and "Ask Super Admin to validate" queue (D39). Home visit gates Premium, always in person, visit log, included in Premium (D36, 4.12); Admin = Pelli Pedda = Matchmaker (D37). Matchmaker voice/video calls with Jitsi (9.1, table pk_calls). Home visit by a matchmaker before sign-in is what makes PKBS different (D36, 4.12, shown on How it works). Plans follow the big sites' format (D35, 4.6 with their prices and our proposal). Test-data scripts: `load_test_data.py` adds, `remove_test_data.py` removes. New diagrams: behind the scenes (B1) and every member path (B2). Appendix A: full database design (tables, columns, sizes, keys, links) made from the code; Appendix B: all workflows at the bottom; life-cycle and matchmaker diagrams updated |
 | 2.2 | 10 Dec 2026 | Returning members recognised; matchmaker pins on the login map |

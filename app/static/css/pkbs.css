@@ -415,6 +415,13 @@ body:not(.home) main { padding-top: 64px; }        /* room for the toran on ever
 .fields .fld { display: flex; flex-direction: column; min-width: 0; }
 .fields .fld.wide { grid-column: 1 / -1; }
 @media (max-width: 700px) { .fields { grid-template-columns: 1fr; } }
+/* Profile form: rows of two fields, left and right, always lined up (forms.layout) */
+.profile-form { max-width: 900px; }
+.rows { display: flex; flex-direction: column; gap: 4px; }
+.frow { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.frow.wide { grid-template-columns: 1fr; }
+.frow .fld { display: flex; flex-direction: column; min-width: 0; }
+@media (max-width: 700px) { .frow { grid-template-columns: 1fr; gap: 4px; } }
 
 /* My page: "Edit my profile" side menu */
 .side-menu { display: flex; flex-direction: column; gap: 2px; padding: 14px 12px; }
@@ -607,3 +614,21 @@ table.kundli th, table.kundli td { text-align: left; padding: 6px 8px; border-bo
 table.kundli td:last-child, table.kundli th:last-child { text-align: right; white-space: nowrap; }
 table.kundli tr.low td { color: var(--orange); }
 .linkish { background: none; border: 0; padding: 0; color: var(--brand); text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* Profile steps: my own picture with a "Change my picture" link under it */
+.step-me { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
+.step-me .step-art { aspect-ratio: 3 / 4; object-fit: cover; border-radius: 14px; border: 2px solid var(--gold); }
+.step-me a { font-weight: 600; white-space: nowrap; }
+
+/* Caste: dropdown, and a box beside it when "Other" is chosen */
+.caste-pick { display: flex; gap: 8px; }
+.caste-pick select, .caste-pick input { flex: 1; min-width: 0; }
+
+/* anything marked hidden stays hidden, even when a style gives it display */
+[hidden] { display: none !important; }
+
+/* Brothers / sisters: one row for each */
+table.sibs { width: 100%; border-collapse: collapse; margin-top: 8px; }
+table.sibs td { padding: 4px 6px 4px 0; font-size: .9rem; }
+table.sibs td:first-child { width: 84px; color: var(--muted); white-space: nowrap; }
+table.sibs select { width: 100%; }

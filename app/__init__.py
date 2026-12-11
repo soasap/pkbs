@@ -69,9 +69,15 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     from flask import url_for
 
-    def art(name: str) -> str:
+    # Pictures of one person: the woman is in basics.jpg, the man in about.jpg.
+    PERSON_ART = {"basics", "about"}
+
+    def art(name: str, gender: str | None = None) -> str:
         """A page picture: the photo (img/photos/<name>.jpg, made by scripts/make_photos.py) when it exists,
-        otherwise the drawn picture (img/art/<name>.svg, made by scripts/make_art.py)."""
+        otherwise the drawn picture (img/art/<name>.svg, made by scripts/make_art.py).
+        For a one-person picture, pass the profile's gender so a man sees a man and a woman sees a woman."""
+        if name in PERSON_ART and gender in ("Man", "Woman"):
+            name = "about" if gender == "Man" else "basics"
         if (Path(app.static_folder) / "img" / "photos" / f"{name}.jpg").exists():
             return url_for("static", filename=f"img/photos/{name}.jpg")
         return url_for("static", filename=f"img/art/{name}.svg")

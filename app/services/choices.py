@@ -52,6 +52,7 @@ INDIA_STATES = ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhatt
                 "Uttar Pradesh", "Uttarakhand", "West Bengal", "Not from India"]
 EMPLOYED_IN = ["Private company", "Government / public sector", "Business / self-employed", "Defence",
                "Not working", "Student"]
+NOT_WORKING = {"Not working", "Student"}       # then profession, employer and work place are not asked (D70)
 FAMILY_STATUS = ["Middle class", "Upper middle class", "Rich / affluent"]
 COUNTS = ["0", "1", "2", "3", "4", "5+"]
 HOBBIES = ["Music", "Singing", "Dancing", "Movies", "Reading", "Writing", "Cooking", "Travel", "Photography",
@@ -71,3 +72,19 @@ def height_label(cm) -> str:
         return ""
     inches = round(int(cm) / 2.54)
     return f"{inches // 12}'{inches % 12}\" ({cm} cm)"
+
+# Caste (required on the profile). "Other" lets the family type their own (requirement D67).
+CASTES = ["Kapu", "Reddy", "Chowdary"]
+CASTE_OTHER = "Other"
+
+# Where you live (D68): United States or India; the State list follows the country picked.
+LIVE_COUNTRIES = ["United States", "India"]
+
+# Family lives in (D71): India or the United States, then a state from that country, then the city.
+FAMILY_COUNTRIES = ["United States", "India"]
+STATES_BY_COUNTRY = {"United States": US_STATES, "India": INDIA_STATES}
+# Each brother / sister (D71): elder or younger, married or not.
+SIB_AGE = ["Elder", "Younger"]
+SIB_MARRIED = ["Married", "Not married"]
+SIB_MAX = 5
+

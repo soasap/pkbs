@@ -2,7 +2,7 @@
 
 Rule: an active Admin in the member's own city; if none, in the same state; if none, any active Admin.
 Among those, the one with the fewest members, so the work is shared fairly.
-It runs when a member saves "Where they live", when an admin is removed or suspended (their members move on),
+It runs when a member saves "Where you live", when an admin is removed or suspended (their members move on),
 and for the test data.
 """
 from app import db

@@ -107,9 +107,9 @@ def test_profile_steps_and_submit(client):
     db.execute("UPDATE pk_users SET email_verified = 1 WHERE email = 'p@example.com'")
     post(client, "/profile/edit/basics", {"created_for": "Myself", "first_name": "Priya", "last_name": "Reddy",
                                           "height_cm": "160", "marital_status": "Never married",
-                                          "mother_tongue": "Telugu", "religion": "Hindu"})
-    post(client, "/profile/edit/location", {"city": "Dallas", "state": "Texas"})
-    post(client, "/profile/edit/career", {"education": "Master's", "profession": "Doctor"})
+                                          "mother_tongue": "Telugu", "religion": "Hindu", "community": "Reddy"})
+    post(client, "/profile/edit/location", {"country": "United States", "city": "Dallas", "state": "Texas"})
+    post(client, "/profile/edit/career", {"education": "Master's", "employed_in": "Private company", "profession": "Doctor"})
     r = post(client, "/profile/edit/about", {"about": "Call me at 555-123-4567"})
     assert r.status_code == 400                                 # no phone numbers in "About me"
     post(client, "/profile/edit/about", {"about": "Warm, curious, loves cooking."})
@@ -570,13 +570,14 @@ def test_new_profile_fields_save_and_show(client):
     make_live_member(client, "bride@example.com")
     login(client, "bride@example.com")
     post(client, "/profile/edit/family", {"family_type": "Joint", "family_status": "Upper middle class",
-                                          "brothers": "2", "brothers_married": "1", "about_family": "Kind, close family."})
+                                          "brothers": "2", "brothers_age_1": "Elder", "brothers_mar_1": "Married",
+                                          "brothers_age_2": "Younger", "about_family": "Kind, close family."})
     post(client, "/profile/edit/lifestyle", {"diet": "Vegetarian", "hobbies": ["Music", "Hiking"],
                                              "languages_known": ["Telugu", "English"]})
     p = members.profile(db.scalar("SELECT id FROM pk_users WHERE email = 'bride@example.com'"))
     assert p["family_status"] == "Upper middle class" and p["hobbies"] == "Music|Hiking" and p["brothers"] == "2"
     page = client.get(f"/profile/{p['user_id']}").get_data(as_text=True)
-    assert "Upper middle class" in page and "Hiking" in page and "2 (1 married)" in page
+    assert "Upper middle class" in page and "Hiking" in page and "2: Elder (married), Younger" in page
     r = post(client, "/profile/edit/family", {"about_family": "Call us at 704 555 1234"})
     assert b"remove phone numbers" in r.data
 
@@ -972,3 +973,57 @@ def test_super_admin_menu_has_every_feature(client):
     _mm(client)
     page = client.get("/admin/customers").get_data(as_text=True)
     assert "Videos" in page and "Audit log" not in page and "Phone app" not in page
+
+
+def test_caste_is_required_with_other_box(client):
+    """D67: caste must be chosen (Kapu, Reddy, Chowdary); Other needs the caste typed in."""
+    join(client, "c@example.com")
+    base = {"created_for": "Myself", "first_name": "Ravi", "last_name": "K", "height_cm": "175",
+            "marital_status": "Never married", "mother_tongue": "Telugu", "religion": "Hindu"}
+    uid = db.scalar("SELECT id FROM pk_users WHERE email = 'c@example.com'")
+    r = post(client, "/profile/edit/basics", base)
+    assert r.status_code == 400 and b"Please fill in: Caste" in r.data
+    r = post(client, "/profile/edit/basics", base | {"community": "Other", "community_other": ""})
+    assert r.status_code == 400 and b"please type your caste" in r.data
+    post(client, "/profile/edit/basics", base | {"community": "Other", "community_other": "Velama"})
+    assert db.scalar("SELECT community FROM pk_profiles WHERE user_id = ?", (uid,)) == "Velama"
+    page = client.get("/profile/edit/basics").get_data(as_text=True)
+    assert 'value="Velama"' in page and 'value="Other" selected' in page
+    post(client, "/profile/edit/basics", base | {"community": "Kapu"})
+    assert db.scalar("SELECT community FROM pk_profiles WHERE user_id = ?", (uid,)) == "Kapu"
+
+
+def test_profession_only_when_working(client):
+    """D70: Working status first; profession is needed only when working, and cleared when not."""
+    join(client, "w2@example.com")
+    uid = db.scalar("SELECT id FROM pk_users WHERE email = 'w2@example.com'")
+    r = post(client, "/profile/edit/career", {"education": "Master's", "employed_in": "Private company"})
+    assert r.status_code == 400 and b"Please fill in: Profession" in r.data
+    post(client, "/profile/edit/career", {"education": "Master's", "employed_in": "Private company",
+                                          "profession": "Engineer", "employer": "Acme"})
+    assert db.scalar("SELECT profession FROM pk_profiles WHERE user_id = ?", (uid,)) == "Engineer"
+    post(client, "/profile/edit/career", {"education": "Master's", "employed_in": "Student", "profession": "Engineer"})
+    assert db.scalar("SELECT profession FROM pk_profiles WHERE user_id = ?", (uid,)) is None
+    assert "data-work hidden" in client.get("/profile/edit/career").get_data(as_text=True)
+    post(client, "/profile/edit/location", {"country": "India", "state": "Telangana", "city": "Hyderabad"})
+    assert db.query("SELECT country, state FROM pk_profiles WHERE user_id = ?", (uid,), one=True) == \
+        {"country": "India", "state": "Telangana"}
+    post(client, "/profile/edit/location", {"country": "India", "state": "Texas", "city": "Hyderabad"})
+    assert db.scalar("SELECT state FROM pk_profiles WHERE user_id = ?", (uid,)) == "Telangana"   # Texas is not in India
+
+
+def test_family_place_parents_caste_and_siblings(client):
+    """D71: family country -> state of that country -> city; father's and mother's caste; a row per brother/sister."""
+    join(client, "f@example.com")
+    uid = db.scalar("SELECT id FROM pk_users WHERE email = 'f@example.com'")
+    post(client, "/profile/edit/family", {
+        "family_country": "India", "family_state": "Andhra Pradesh", "family_city": "Guntur",
+        "father_caste": "Kapu", "mother_caste": "Other", "mother_caste_other": "Velama",
+        "brothers": "2", "brothers_age_1": "Elder", "brothers_mar_1": "Married",
+        "brothers_age_2": "Younger", "brothers_mar_2": "Not married", "sisters": "0"})
+    p = db.query("SELECT * FROM pk_profiles WHERE user_id = ?", (uid,), one=True)
+    assert (p["family_state"], p["family_city"], p["family_location"]) == ("Andhra Pradesh", "Guntur", "Guntur, Andhra Pradesh, India")
+    assert (p["father_caste"], p["mother_caste"]) == ("Kapu", "Velama")
+    assert p["brothers_detail"] == "Elder:Married|Younger:Not married" and p["brothers_married"] == "1"
+    post(client, "/profile/edit/family", {"family_country": "United States", "family_state": "Andhra Pradesh"})
+    assert db.scalar("SELECT family_state FROM pk_profiles WHERE user_id = ?", (uid,)) is None   # not a US state

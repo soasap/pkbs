@@ -5,7 +5,12 @@
 <div class="two">
   <aside class="stack">
     <div class="card">
-      <div class="step-head"><h2>Hello{% if p.first_name %}, {{ p.first_name }}{% endif %}</h2><img class="step-art" src="{{ art('hero_family') }}" alt=""></div>
+      <div class="step-head"><h2>Hello{% if p.first_name %}, {{ p.first_name }}{% endif %}</h2>
+        {# My own main photo, or a man's / woman's picture matching my profile, with a link to add or change it #}
+        <figure class="step-me">
+          <img class="step-art" src="{{ url_for('profile.photo', photo_id=my_photo) if my_photo else art('basics', p.gender) }}" alt="{{ 'My photo' if my_photo else '' }}">
+          <a class="small" href="{{ url_for('profile.my_photos') }}">{{ '📷 Change my picture' if my_photo else '📷 Add my picture' }}</a>
+        </figure></div>
       <p class="small muted">Profile number {{ ref }}</p>
       {% set st = {'draft': ('warn','Not sent yet'), 'pending': ('warn','Waiting for check'), 'approved': ('ok','Live'), 'rejected': ('bad','Needs a change')}[p.status] %}
       <p>Status: <span class="pill {{ st[0] }}">{{ st[1] }}</span>{% if p.hidden %} <span class="pill">Hidden</span>{% endif %}</p>

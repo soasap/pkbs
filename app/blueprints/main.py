@@ -49,7 +49,7 @@ def dashboard():
     return render_template("pages/dashboard.html", p=p, meetings=meetings_of(me["id"], upcoming_only=True),
                            visit=booked_visit(me["id"]), stories_waiting=stories_waiting_for(me["id"]), ref=members.ref(me["id"]), counts=counts,
                            score=members.completeness(p, bool(pics)), missing=members.missing_required(p),
-                           has_photo=bool(pics), order=forms.ORDER, steps=forms.STEPS,
+                           has_photo=bool(pics), my_photo=members.main_photo_id(me["id"]), order=forms.ORDER, steps=forms.STEPS,
                            has_video=bool(db.query("SELECT 1 AS x FROM pk_videos WHERE user_id = ?", (me["id"],), one=True)),
                            suggestions=[members.card(r) | {"photo": members.main_photo_id(r["user_id"])
                                                             if r["photo_visibility"] == "members" else None}
