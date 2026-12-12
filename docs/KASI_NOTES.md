@@ -41,7 +41,7 @@ Suresh garu on PKBS. Paste or attach this file at the start of a new chat. No pa
   `sql/pkbs_test_setup.sql` (28 tables each; live starts with live = 0, Coming Soon).
 - Render: project **pelli**, web service `pkbs` (Ohio, Starter $7). Join page is `/account/join`, login `/account/login`.
   Render needs the **pelli** CA certificate as Secret File `ca.pem` (an old one from another project fails the SSL handshake).
-- Premium (D79): 3/6/12 months $69/$99/$159, one payment, no auto-renew; founding offer $49/$79/$129 by Stripe
+- Premium (D79): 3/6/12 months $69/$99/$159, one payment, no auto-renew; founding offer $49/$69/$109 by Stripe
   promotion code; pay buttons only after the home visit. PKBS gets its own Stripe account under the same login.
 - Live: https://pkbs.com (Coming Soon until `UPDATE pk_site_switch SET live = TRUE;`). Cron job `pkbs-daily-email`
   at 12:00 UTC (7 AM Eastern). Suresh garu is Super Admin on live.

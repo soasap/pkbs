@@ -1126,13 +1126,15 @@ def test_premium_3_6_12_paid_once_after_home_visit(client, monkeypatch):
     db.execute("UPDATE pk_profiles SET visited_at = ? WHERE user_id = ?", (db.now(), w))
     r = post(client, "/plans/checkout", {"months": "6"})
     assert r.headers["Location"] == "https://stripe.example.com/pay"
-    assert FakeStripe.made["mode"] == "payment" and FakeStripe.made["metadata"] == {"user_id": str(w), "months": "6"}
+    assert FakeStripe.made["mode"] == "payment" and FakeStripe.made["metadata"]["months"] == "6"
     paid = {"id": "cs_test_1", "payment_status": "paid", "metadata": {"user_id": str(w), "months": "6"}}
     with client.application.test_request_context():
         assert billing._apply_session(paid) is True
         assert billing._apply_session(paid) is False                       # page + webhook: only once
         first = str(db.scalar("SELECT plan_until FROM pk_users WHERE id = ?", (w,)))[:10]
         assert billing._apply_session(dict(paid, id="cs_test_2", metadata={"user_id": str(w), "months": "3"}))
+        other = dict(paid, id="cs_test_3", metadata={"user_id": str(w), "months": "3", "site": "http://laptop.example.com"})
+        assert billing._apply_session(other) is False                     # a laptop test payment never touches this site
     assert str(db.scalar("SELECT plan_until FROM pk_users WHERE id = ?", (w,)))[:10] > first   # added on top
     assert db.scalar("SELECT plan FROM pk_users WHERE id = ?", (w,)) == "premium"
 

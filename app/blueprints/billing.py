@@ -13,7 +13,7 @@ import json
 import os
 from datetime import date, datetime
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 
 from app import db
 from app.services import mailer, notify
@@ -75,6 +75,10 @@ def _apply_session(s: dict) -> bool:
     uid, months = meta.get("user_id", ""), meta.get("months", "")
     if s.get("payment_status") != "paid" or not uid.isdigit() or months not in PLANS:
         return False
+    if meta.get("site", current_app.config["SITE_URL"]) != current_app.config["SITE_URL"]:
+        return False                                   # paid on another copy (laptop test), not this site
+    if db.scalar("SELECT role FROM pk_users WHERE id = ?", (int(uid),)) != db.ROLE_MEMBER:
+        return False                                   # unknown account or staff: never change it
     if db.scalar("SELECT COUNT(*) AS n FROM pk_audit WHERE action = 'stripe_paid' AND details = ?", (s["id"],)):
         return False                                   # already done for this payment
     add_premium(int(uid), int(months), "Stripe")
@@ -106,7 +110,7 @@ def checkout():
         mode="payment",
         line_items=[{"price": (os.getenv(PLANS[months][0]) or "").strip(), "quantity": 1}],
         customer_email=me["email"], client_reference_id=str(me["id"]),
-        metadata={"user_id": str(me["id"]), "months": months},
+        metadata={"user_id": str(me["id"]), "months": months, "site": current_app.config["SITE_URL"]},
         allow_promotion_codes=True,
         success_url=url_for("billing.success", _external=True) + "?session_id={CHECKOUT_SESSION_ID}",
         cancel_url=url_for("billing.plans", _external=True))
