@@ -33,6 +33,15 @@ Suresh garu on PKBS. Paste or attach this file at the start of a new chat. No pa
 - Caste required (Kapu, Reddy, Chowdary, Other + type). "Where you live": Country (US only for now) → State → City.
 - Working status before profession. Family: country/state/city (India or US), parents' caste, a row per sibling.
 
+## Decided / done on 12 Dec 2026
+- **Remember:** another Super Admin is made only with `sql/make_super_admin.sql` in MySQL Workbench on PKBS Prod,
+  never a site button and no Python script (D78). The person joins on the site first.
+- Aiven service **pelli** = PKBS (databases `pkbs` live, `pkbs_test` test); service **vensun** = VenSun.
+  Workbench connections "PKBS Prod" and "PKBS Test". Tables made with `sql/pkbs_live_setup.sql` and
+  `sql/pkbs_test_setup.sql` (28 tables each; live starts with live = 0, Coming Soon).
+- Render: project **pelli**, web service `pkbs` (Ohio, Starter $7). Join page is `/account/join`, login `/account/login`.
+  Render needs the **pelli** CA certificate as Secret File `ca.pem` (an old one from another project fails the SSL handshake).
+
 ## Still open
 - Premium prices; matchmaker % and bonus; business fee amounts; lawyer review of Terms/Privacy;
-  Aiven + Render + Stripe go-live; business bank account; real phone push notifications; AI matching steps 2–3.
+  finish go-live (Super Admin account, pkbs.com DNS, daily-email cron), Stripe; business bank account; real phone push notifications; AI matching steps 2–3.
