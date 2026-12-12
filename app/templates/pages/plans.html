@@ -34,6 +34,8 @@
       <a class="btn" href="{{ url_for('family.book_visit') }}">{{ t('Book my home visit') }}</a>
     {% elif ready and not me %}<a class="btn" href="{{ url_for('auth.join') }}">{{ t('Join to upgrade') }}</a>
     {% elif not ready %}<p class="pill">{{ t('Coming soon') }}</p>{% endif %}
+    {% if missing %}<p class="small" style="color:#8a1538">Super Admin only: this server cannot see {{ missing|join(', ') }}. Check the names in Render &gt; Environment, save, and deploy.</p>
+    {% elif me and me.role >= 3 and ready %}<p class="small" style="color:#2e6b3a">Super Admin only: all 5 Stripe settings are loaded.</p>{% endif %}
   </div>
 </div>
 {% endblock %}

@@ -25,9 +25,17 @@ bp = Blueprint("billing", __name__)
 PLANS = {"3": ("STRIPE_PRICE_3M", 69), "6": ("STRIPE_PRICE_6M", 99), "12": ("STRIPE_PRICE_12M", 159)}
 
 
+SETTINGS = ["STRIPE_SECRET_KEY", *(env for env, _ in PLANS.values()), "STRIPE_WEBHOOK_SECRET"]
+
+
+def missing_settings() -> list:
+    """Names (never values) of the Stripe settings this server cannot see. Shown to the Super Admin only."""
+    return [name for name in SETTINGS if not (os.getenv(name) or "").strip()]
+
+
 def _stripe():
-    key = os.getenv("STRIPE_SECRET_KEY")
-    if not key or not all(os.getenv(env) for env, _ in PLANS.values()):
+    key = (os.getenv("STRIPE_SECRET_KEY") or "").strip()
+    if not key or not all((os.getenv(env) or "").strip() for env, _ in PLANS.values()):
         return None
     import stripe
     stripe.api_key = key
@@ -79,7 +87,8 @@ def _apply_session(s: dict) -> bool:
 def plans():
     me = current_user()
     return render_template("pages/plans.html", ready=_stripe() is not None, plans=PLANS,
-                           visited=bool(me and me["role"] == db.ROLE_MEMBER and visited(me["id"])))
+                           visited=bool(me and me["role"] == db.ROLE_MEMBER and visited(me["id"])),
+                           missing=missing_settings() if me and me["role"] >= db.ROLE_SUPER else [])
 
 
 @bp.route("/checkout", methods=["POST"])
@@ -95,7 +104,7 @@ def checkout():
         return redirect(url_for("family.book_visit"))
     s = stripe.checkout.Session.create(
         mode="payment",
-        line_items=[{"price": os.getenv(PLANS[months][0]), "quantity": 1}],
+        line_items=[{"price": (os.getenv(PLANS[months][0]) or "").strip(), "quantity": 1}],
         customer_email=me["email"], client_reference_id=str(me["id"]),
         metadata={"user_id": str(me["id"]), "months": months},
         allow_promotion_codes=True,

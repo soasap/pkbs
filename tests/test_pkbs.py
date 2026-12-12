@@ -1135,3 +1135,15 @@ def test_premium_3_6_12_paid_once_after_home_visit(client, monkeypatch):
         assert billing._apply_session(dict(paid, id="cs_test_2", metadata={"user_id": str(w), "months": "3"}))
     assert str(db.scalar("SELECT plan_until FROM pk_users WHERE id = ?", (w,)))[:10] > first   # added on top
     assert db.scalar("SELECT plan FROM pk_users WHERE id = ?", (w,)) == "premium"
+
+
+def test_plans_page_tells_super_admin_which_stripe_settings_are_missing(client, monkeypatch):
+    for name in ("STRIPE_SECRET_KEY", "STRIPE_PRICE_3M", "STRIPE_PRICE_6M", "STRIPE_PRICE_12M", "STRIPE_WEBHOOK_SECRET"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_hidden_value")
+    make_live_member(client, "boss@example.com", "Man", "Boss")
+    make_role("boss@example.com", db.ROLE_SUPER)
+    login(client, "boss@example.com")
+    page = client.get("/plans/").data
+    assert b"STRIPE_PRICE_3M" in page and b"STRIPE_WEBHOOK_SECRET" in page
+    assert b"sk_test_hidden_value" not in page and b"cannot see STRIPE_SECRET_KEY" not in page
