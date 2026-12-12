@@ -1027,3 +1027,111 @@ def test_family_place_parents_caste_and_siblings(client):
     assert p["brothers_detail"] == "Elder:Married|Younger:Not married" and p["brothers_married"] == "1"
     post(client, "/profile/edit/family", {"family_country": "United States", "family_state": "Andhra Pradesh"})
     assert db.scalar("SELECT family_state FROM pk_profiles WHERE user_id = ?", (uid,)) is None   # not a US state
+
+
+def test_super_admin_gives_premium_by_hand(client):
+    """D74: Super Admin turns Premium on for 3/6/12 months (extends if running), or takes it away; logged."""
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    _mm(client, "boss@example.com", db.ROLE_SUPER)
+    assert "Give Premium for" in client.get(f"/profile/{w}").get_data(as_text=True)
+    post(client, f"/admin/premium/{w}", {"months": "6", "paid_by": "Zelle", "note": "after home visit"})
+    u = db.query("SELECT plan, plan_until FROM pk_users WHERE id = ?", (w,), one=True)
+    assert u["plan"] == "premium" and u["plan_until"]
+    first_end = str(u["plan_until"])[:10]
+    post(client, f"/admin/premium/{w}", {"months": "3", "paid_by": "Cash"})
+    assert str(db.scalar("SELECT plan_until FROM pk_users WHERE id = ?", (w,)))[:10] > first_end    # added on top
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_member_log WHERE member_id = ? AND body LIKE 'Premium%'", (w,)) == 2
+    post(client, f"/admin/premium/{w}", {"months": "remove"})
+    assert db.scalar("SELECT plan FROM pk_users WHERE id = ?", (w,)) == "free"
+    logout(client)
+    _mm(client)                                                        # a matchmaker cannot
+    assert post(client, f"/admin/premium/{w}", {"months": "12", "paid_by": "Cash"}).status_code in (302, 403, 404)
+    assert db.scalar("SELECT plan FROM pk_users WHERE id = ?", (w,)) == "free"
+
+
+def test_saved_searches_for_premium(client):
+    """D73: Premium members save searches (max 5); new approved profiles come by bell and email next morning."""
+    from app.blueprints.match import send_saved_search_news
+    m = make_live_member(client, "m@example.com", "Man", "Kiran")
+    login(client, "m@example.com")
+    post(client, "/search/save", {"name": "Telugu", "mother_tongue": "Telugu"})
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_saved_searches") == 0                  # free: not allowed
+    db.execute("UPDATE pk_users SET plan = 'premium', plan_until = ? WHERE id = ?", ("2099-01-01 00:00:00", m))
+    post(client, "/search/save", {"name": "Telugu", "mother_tongue": "Telugu", "email_new": "1"})
+    assert db.scalar("SELECT name FROM pk_saved_searches WHERE user_id = ?", (m,)) == "Telugu"
+    assert "Telugu" in client.get("/search").get_data(as_text=True)
+    db.execute("UPDATE pk_saved_searches SET last_sent_at = ?", ("2000-01-01 00:00:00",))
+    logout(client)
+    make_live_member(client, "w@example.com", "Woman", "Wren")
+    with client.application.test_request_context():
+        user = db.query("SELECT * FROM pk_users WHERE id = ?", (m,), one=True)
+        assert send_saved_search_news(user) == 1
+        assert send_saved_search_news(user) == 0                                        # nothing new the second time
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_notifications WHERE user_id = ? AND text LIKE '%Telugu%'", (m,)) == 1
+    login(client, "m@example.com")
+    sid = db.scalar("SELECT id FROM pk_saved_searches WHERE user_id = ?", (m,))
+    post(client, f"/search/saved/{sid}/delete")
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_saved_searches") == 0
+
+
+def test_telugu_switch(client):
+    """D75: the header button switches menus, My page and profile steps to Telugu; saved values stay English."""
+    page = client.get("/").get_data(as_text=True)
+    assert "తెలుగు" in page and 'lang="en"' in page
+    client.get("/lang/te", headers={"Referer": "http://localhost/"})
+    page = client.get("/").get_data(as_text=True)
+    assert 'lang="te"' in page and "English" in page and "లాగిన్" in page
+    join(client, "te@example.com")
+    page = client.get("/profile/edit/basics").get_data(as_text=True)
+    assert "వ్యక్తి గురించి" in page and 'value="Never married"' in page and "పెళ్ళి కాలేదు" in page
+    client.get("/lang/en")
+    assert "About the person" in client.get("/profile/edit/basics").get_data(as_text=True)
+
+
+def test_spotlight_puts_profile_first(client):
+    """D76: Super Admin spotlight puts a profile first in search with a badge; matchmakers always see English."""
+    a = make_live_member(client, "a@example.com", "Woman", "Anu")
+    b = make_live_member(client, "b@example.com", "Woman", "Bindu")
+    make_live_member(client, "m@example.com", "Man", "Kiran")
+    _mm(client, "boss@example.com", db.ROLE_SUPER)
+    client.get("/lang/te")
+    assert "Customers" in client.get("/admin/customers").get_data(as_text=True)          # staff: English
+    post(client, f"/admin/spotlight/{b}", {"days": "7", "paid_by": "Zelle"})
+    assert db.scalar("SELECT boost_until FROM pk_users WHERE id = ?", (b,))
+    logout(client)
+    login(client, "m@example.com")
+    page = client.get("/search").get_data(as_text=True)          # this browser chose Telugu above
+    assert page.index("Bindu") < page.index("Anu") and "🚀 స్పాట్‌లైట్" in page
+
+
+def test_premium_3_6_12_paid_once_after_home_visit(client, monkeypatch):
+    """D79: Premium 3/6/12 months, one payment through Stripe; home visit first; each payment counted once."""
+    from app.blueprints import billing
+
+    class FakeStripe:
+        class checkout:
+            class Session:
+                @staticmethod
+                def create(**kw):
+                    FakeStripe.made = kw
+                    return type("S", (), {"url": "https://stripe.example.com/pay"})()
+
+    monkeypatch.setattr(billing, "_stripe", lambda: FakeStripe)
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    assert b"$69" in client.get("/plans/").data and b"$159" in client.get("/plans/").data
+    login(client, "w@example.com")
+    assert b"Book my home visit" in client.get("/plans/").data            # no visit yet: no pay buttons
+    r = post(client, "/plans/checkout", {"months": "6"})
+    assert r.status_code == 302 and "book-visit" in r.headers["Location"]
+    db.execute("UPDATE pk_profiles SET visited_at = ? WHERE user_id = ?", (db.now(), w))
+    r = post(client, "/plans/checkout", {"months": "6"})
+    assert r.headers["Location"] == "https://stripe.example.com/pay"
+    assert FakeStripe.made["mode"] == "payment" and FakeStripe.made["metadata"] == {"user_id": str(w), "months": "6"}
+    paid = {"id": "cs_test_1", "payment_status": "paid", "metadata": {"user_id": str(w), "months": "6"}}
+    with client.application.test_request_context():
+        assert billing._apply_session(paid) is True
+        assert billing._apply_session(paid) is False                       # page + webhook: only once
+        first = str(db.scalar("SELECT plan_until FROM pk_users WHERE id = ?", (w,)))[:10]
+        assert billing._apply_session(dict(paid, id="cs_test_2", metadata={"user_id": str(w), "months": "3"}))
+    assert str(db.scalar("SELECT plan_until FROM pk_users WHERE id = ?", (w,)))[:10] > first   # added on top
+    assert db.scalar("SELECT plan FROM pk_users WHERE id = ?", (w,)) == "premium"

@@ -1,4 +1,4 @@
-{# Free and Premium plans #}
+{# Free and Premium plans (3 / 6 / 12 months, paid once; home visit first, D36) #}
 {% extends "base.html" %}{% block title %}Plans{% endblock %}
 {% block content %}
 <h1>{{ t('Plans') }}</h1>
@@ -14,17 +14,26 @@
   <div class="card" style="border:2px solid #c9973b">
     <h2>{{ t('Premium ★') }}</h2>
     <ul class="small">
+      <li>{{ t('Home visit by your matchmaker included') }}</li>
       <li>{{ t('See contact details and chat with everyone you connect with') }}</li><li>{{ t('Unlimited interests') }}</li>
       <li>{{ t('See who viewed your profile') }}</li><li>{{ t('Show higher in search') }}</li>
     </ul>
-    {% if ready and me %}
+    <table class="small" style="width:100%;margin:8px 0">
+      {% for m, p in plans.items() %}
+      <tr><td><b>{{ m }} {{ t('months') }}</b>{% if m == '12' %} <span class="pill">{{ t('Best value') }}</span>{% elif m == '6' %} <span class="pill">{{ t('Most popular') }}</span>{% endif %}</td>
+          <td style="text-align:right"><b>${{ p[1] }}</b></td></tr>
+      {% endfor %}
+    </table>
+    <p class="small">{{ t('One payment, no auto-renew. Have a founding-family code? Enter it on the payment page.') }}</p>
+    {% if ready and me and me.role == 1 and visited %}
       <form method="post" action="{{ url_for('billing.checkout') }}" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn" name="plan" value="monthly">{{ t('Monthly') }}</button>
-        <button class="btn gold" name="plan" value="yearly">{{ t('Yearly (best value)') }}</button>
+        {% for m, p in plans.items() %}<button class="btn{% if m == '12' %} gold{% endif %}" name="months" value="{{ m }}">{{ m }} {{ t('months') }} · ${{ p[1] }}</button>{% endfor %}
       </form>
-      {% if is_premium and me.stripe_customer %}<form method="post" action="{{ url_for('billing.manage') }}" style="margin-top:10px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn line small">{{ t('Manage or cancel') }}</button></form>{% endif %}
-    {% elif ready %}<a class="btn" href="{{ url_for('auth.join') }}">{{ t('Join to upgrade') }}</a>
-    {% else %}<p class="pill">{{ t('Coming soon') }}</p>{% endif %}
+    {% elif ready and me and me.role == 1 %}
+      <p class="small">{{ t('Premium opens after your home visit.') }}</p>
+      <a class="btn" href="{{ url_for('family.book_visit') }}">{{ t('Book my home visit') }}</a>
+    {% elif ready and not me %}<a class="btn" href="{{ url_for('auth.join') }}">{{ t('Join to upgrade') }}</a>
+    {% elif not ready %}<p class="pill">{{ t('Coming soon') }}</p>{% endif %}
   </div>
 </div>
 {% endblock %}

@@ -207,6 +207,7 @@ The five features the top matrimonial sites in the world are known for, now in P
 | D68 | **"Where you live"** (was "Where they live"): Country comes first (United States or India), then a State from that country, then City. A member in India gets a matchmaker in the same city or state when there is one, otherwise any active matchmaker | Done |
 | D73 | **Saved searches (Premium):** on the Search page a Premium member can save up to 5 searches with a name, run one with a click, and turn on "email me when new profiles match". Each morning the same job as Today's 5 checks every saved search for newly approved profiles and rings the bell + emails. Table `pk_saved_searches`. ("Who viewed my profile" already existed: Visitors page, names for Premium, count for free members) | Done |
 | D74 | **Super Admin gives Premium by hand:** on a member's profile, the Super Admin picks 3, 6 or 12 months and how the family paid (Zelle, cash, check, card, bank transfer, free/gift) with a note. If Premium is still running, the months are added on top; "Take Premium away" turns it off. Written to the customer log and audit log; the member gets a bell and an email. Used until online payment (Stripe) is live, and for payments after the home visit | Done |
+| D79 | **Premium paid online, 3 / 6 / 12 months, one payment, no auto-renew:** list prices $69 / $99 / $159 (Assisted later about $349 for 3 months). Launch "founding families" offer $49 / $79 / $129 for the first 200 families through a Stripe promotion code typed on Stripe's page. Pay buttons show only after the home visit (D36); before it the Plans page offers "Book my home visit". Paying again while Premium is on adds the months on top; each Stripe payment is counted once (success page + webhook `checkout.session.completed`). Settings: `STRIPE_SECRET_KEY`, `STRIPE_PRICE_3M`, `STRIPE_PRICE_6M`, `STRIPE_PRICE_12M`, `STRIPE_WEBHOOK_SECRET`. PKBS has its own Stripe account under the same Stripe login (statement name PKBS). Price comparison: `docs/PKBS_Premium_Price_Comparison.pdf` | Done (code); Stripe set-up next |
 | D78 | **Making another Super Admin stays a script, never a button:** the site lets the Super Admin make or remove Admins (Pelli Peddalu), suspend and give location search, but there is no button to make a Super Admin, so nobody can hand out the top role by mistake. To make one: the person joins first, put their email in `sql/make_super_admin.sql` and run it in MySQL Workbench on PKBS Prod (no Python script) | Decided |
 | D77 | **Home sign-in panel restyled:** compact layout B (360 px wide, short 29 px boxes, sitting low under the tagline so the four pictures lead): Email and Password on the left, Log in and Create a free profile on the right, light champagne-ivory panel (so it stands out on the maroon page) with a polished gold gradient edge and a soft gold glow; white email / password boxes with gold frames; maroon links and note; "Log in" deep maroon with gold letters; "Create a free profile" polished gold with maroon letters (the main button); "Forgot password?" and "How it works" on one line. Stacks neatly on phones | Done |
 | D76 | **Spotlight (profile boost):** after a member pays PKBS, the Super Admin puts their profile in the spotlight for 7, 15 or 30 days (or ends it) from a box on the profile. Spotlight profiles show first in matches and search (then Premium, then the rest) with a "🚀 Spotlight" badge. Logged in the customer log and audit; the member gets a bell. Column `pk_users.boost_until`. Price to set (O14) | Done |
@@ -287,7 +288,7 @@ Status path: **draft → pending → approved** (or **rejected** with a reason, 
 ### 4.6 Premium (same format as the big sites, D35)
 - Gives: unlimited interests, "who viewed me", higher ranking, and opens talking (full contact and chat) for the pair.
 - Admins are treated as Premium so they can check everything.
-- Paid through Stripe. Today the code has monthly and yearly; it changes to 3 / 6 / 12 months once prices are decided.
+- Paid through Stripe: 3 / 6 / 12 months, one payment each, no auto-renew (D79).
 
 **How the big sites charge (US App Store prices, checked December 2026)**
 
@@ -303,10 +304,10 @@ What their paid plans open: contact numbers, unlimited chat, hidden photos and f
 | Plan | Length | Proposed price | Gives |
 |---|---|---|---|
 | Free | always | $0 | join, 8-step profile, photos, matches, search, 5 interests a day |
-| Premium | 3 months | about $49 | everything above + unlimited interests, who viewed me, contacts and chat |
-| Premium | 6 months | about $79 | same, longer |
-| Premium | 12 months | about $129 | same, best value |
-| Pelli Pedda Assisted | 3 months | about $299 (later) | a matchmaker from your area searches, shortlists and talks to the other family for you |
+| Premium | 3 months | $69 list, $49 founding offer (D79) | everything above + unlimited interests, who viewed me, contacts and chat |
+| Premium | 6 months | $99 list, $79 founding offer | same, longer |
+| Premium | 12 months | $159 list, $129 founding offer | same, best value |
+| Pelli Pedda Assisted | 3 months | about $349 (later) | a matchmaker from your area searches, shortlists and talks to the other family for you |
 
 **How PKBS is different from them**
 - **Home visit (D36):** before Premium opens, a matchmaker (పెళ్ళి పెద్ద) from the member's own city or state goes to the family's home, meets the parents, takes the photos and checks every detail in person, and writes it in a visit log. The big sites only check online.
