@@ -25,9 +25,19 @@ OLD_URL = "https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-C
 TARGET = Path(__file__).resolve().parent.parent / "data" / "GeoLite2-City.mmdb"
 
 
+class _NoAuthOnRedirect(urllib.request.HTTPRedirectHandler):
+    """MaxMind sends the file from a storage link that has its own signature; our login must not go along."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None:
+            new.headers.pop("Authorization", None)
+            new.unredirected_hdrs.pop("Authorization", None)
+        return new
+
+
 def _fetch(url: str, headers: dict) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "pkbs-build", **headers})
-    with urllib.request.urlopen(req, timeout=120) as r:
+    with urllib.request.build_opener(_NoAuthOnRedirect).open(req, timeout=120) as r:
         return r.read()
 
 
