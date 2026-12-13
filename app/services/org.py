@@ -70,7 +70,8 @@ def covers(u, uid: int) -> bool:
 
 def holder(level: str, area: str):
     """Who holds this post now (or None = Vacant)."""
-    return db.query("SELECT u.id, u.email, u.created_at, u.staff_since, p.first_name, p.last_name, p.phone FROM pk_users u "
+    return db.query("SELECT u.id, u.email, u.created_at, u.staff_since, u.last_login_at, p.first_name, p.last_name, p.phone, "
+                    "p.city FROM pk_users u "
                     "LEFT JOIN pk_profiles p ON p.user_id = u.id "
                     "WHERE u.role = 2 AND u.is_active = 1 AND u.staff_level = ? AND u.staff_area = ?", (level, area), one=True)
 
@@ -188,10 +189,9 @@ def waiting_for(u, own_only: bool = False) -> list:
 
 
 def how_label(u) -> str:
-    """Left-menu link to the person's own manual (D96): 'How a Pelli Pedda works', ..."""
+    """Left-menu link to the person's own manual (D96): 'Super Admin Manual', 'Pelli Pedda Manual', ..."""
     if u["role"] >= db.ROLE_SUPER:
-        return "How the Super Admin works"
+        return "Super Admin Manual"
     if u["role"] == db.ROLE_ADMIN:
-        t = TITLES.get(u.get("staff_level"), "Pelli Pedda")
-        return f"How a {t} works"
+        return f"{TITLES.get(u.get('staff_level'), 'Pelli Pedda')} Manual"
     return "How PKBS works"

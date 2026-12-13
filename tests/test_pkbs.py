@@ -969,13 +969,13 @@ def test_super_admin_menu_has_every_feature(client):
     """D64: the Super Admin's menu reaches every feature; matchmakers do not get the Super Admin groups."""
     _mm(client, "boss@example.com", db.ROLE_SUPER)
     page = client.get("/admin/customers").get_data(as_text=True)
-    for label in ("Videos", "Selfies", "Visit calendar", "Meetups", "Wedding services", "Success stories", "Calls",
+    for label in ("Member videos", "Selfie = photo?", "Visit calendar", "Meetups", "Wedding services", "Success stories", "Calls",
                   "To validate", "Audit log", "Today&#39;s 5", "Phone app", "Business sign-up"):
         assert label in page, label
     logout(client)
     _mm(client)
     page = client.get("/admin/customers").get_data(as_text=True)
-    assert "Videos" in page and "Audit log" not in page and "Phone app" not in page
+    assert "Member videos" in page and "Audit log" not in page and "Phone app" not in page
 
 
 def test_caste_is_required_with_other_box(client):
@@ -1295,8 +1295,9 @@ def test_visit_fee_checks_clear_family_and_super_admin_approves(client, monkeypa
     logout(client)
     login(client, "boss@example.com")
     page = client.get("/admin/approvals").get_data(as_text=True)
-    assert "temple committee" in page and "Needs your approval" in page
     rid = db.scalar("SELECT id FROM pk_requests")
+    assert "Your approval" in page and f"/admin/approvals/{rid}" in page                    # D102: list + Open
+    assert "temple committee" in client.get(f"/admin/approvals/{rid}").get_data(as_text=True)
     post(client, "/admin/approvals", {"rid": str(rid), "action": "approve", "amount": "0"})
     assert db.scalar("SELECT visit_fee FROM pk_users WHERE id = ?", (w,)) == 0
     logout(client)
@@ -1368,11 +1369,16 @@ def test_requests_go_state_then_region_then_super(client, monkeypatch):
     post(client, f"/admin/visit-fee/{fam}", {"fee": "20", "note": "Nearby"})
     logout(client)
     assert db.scalar("SELECT stage FROM pk_requests") == "state"
+    rid0 = db.scalar("SELECT id FROM pk_requests")
     login(client, "co2@example.com")
-    assert "Nearby" not in client.get("/admin/approvals").get_data(as_text=True)          # other state
+    assert f"/admin/approvals/{rid0}" not in client.get("/admin/approvals").get_data(as_text=True)   # other state
+    assert client.get(f"/admin/approvals/{rid0}").status_code == 403
     logout(client)
     login(client, "rm@example.com")                                                        # higher level can see it
-    assert "Nearby" in client.get("/admin/approvals").get_data(as_text=True)
+    assert f"/admin/approvals/{rid0}" in client.get("/admin/approvals").get_data(as_text=True)
+    post(client, "/admin/approvals", {"rid": str(rid0), "action": "comment", "comment": "Checked with the family by phone"})
+    detail = client.get(f"/admin/approvals/{rid0}").get_data(as_text=True)
+    assert "Nearby" in detail and "Checked with the family by phone" in detail and "Regional Manager" in detail
     logout(client)
     old = db.now() - timedelta(hours=org.ESCALATE_HOURS + 1)
     db.execute("UPDATE pk_requests SET stage_at = ?", (old,))

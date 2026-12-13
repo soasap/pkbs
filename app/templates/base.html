@@ -29,7 +29,7 @@
       {# Logged in: the full menu is on the left (D83/D84); the header keeps only a home link and the essentials. #}
       {% if me and me.role >= ROLE_ADMIN %}
         {{ nav(url_for('admin.dashboard'), 'Super Admin' if me.role >= ROLE_SUPER else (staff_title(me) if me.staff_level else PEDDA), true) }}
-        {% if me.role >= ROLE_SUPER or me.staff_level %}<a class="go-premium need-ok" href="{{ url_for('admin.approvals') }}">✅ Needs your approval{% if approvals_n %} <b class="count">{{ approvals_n }}</b>{% endif %}</a>{% endif %}
+        {% if me.role >= ROLE_SUPER or me.staff_level %}<a class="approve-pill" href="{{ url_for('admin.approvals') }}">Your approval{% if approvals_n %} <b>{{ approvals_n }}</b>{% endif %}</a>{% endif %}
       {% elif me %}
         {{ nav(url_for('main.dashboard'), 'My page') }}
         {% if me.plan != 'premium' %}<a class="go-premium" href="{{ url_for('billing.plans') }}"><span aria-hidden="true">👑</span> {{ t('Go Premium') }}</a>
@@ -43,7 +43,7 @@
           <button type="submit">{{ t('Log out') }}</button>
         </form>
       {% else %}
-        {{ nav(url_for('main.how'), 'How it works') }}
+        {{ nav(url_for('main.how'), 'How it works') }}<a class="pdf-tag" href="{{ url_for('main.guide') }}" download title="{{ t('How PKBS works') }} (PDF)" aria-label="Download How PKBS works (PDF)">PDF</a>
       {{ nav(url_for('family.success_stories'), 'Success stories') }}
       {% if me %}{{ nav(url_for('family.meetups'), 'Meetups') }}{{ nav(url_for('family.services'), 'Wedding services') }}{% endif %}
         {{ nav(url_for('main.safety'), 'Safety') }}

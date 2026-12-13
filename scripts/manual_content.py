@@ -58,7 +58,8 @@ PAGE_NOTES = {
     "admin.decide_photo": "Staff decision on a photo.", "admin.photo": "Shows a photo to staff.",
     "admin.reports": "Reports from families.", "admin.decide_report": "Close a report.",
     "admin.audit": "Audit log: every staff action with time and person.", "admin.resolve_log": "Mark a To-validate item checked.",
-    "admin.end_call": "End a call.", "admin.organization": "Organization chart: Super Admin -> Regional Managers -> State Coordinators -> Pelli Peddalu, with calls.",
+    "admin.end_call": "End a call.",
+    "admin.approval_detail": "One request for approval: the family, what was asked, every comment by level, and Approve / Decline / Pass up.", "admin.organization": "Organization chart: Super Admin -> Regional Managers -> State Coordinators -> Pelli Peddalu, with calls.",
     "static": "Pictures, styles and scripts of the site.",
 }
 
@@ -232,12 +233,12 @@ ROLE_GUIDES = {
         "flows": [("Your day", "daily_super"), ("How requests move", "approval"), ("The family journey", "family")],
         "sections": [
             ("Every day", [
-                "Press the green 'Needs your approval' button: only requests that reached you are counted, but the page lets you decide any.",
+                "Press the green 'Your approval' button: only requests that reached you are counted, but the page lets you decide any.",
                 "To validate: customers a matchmaker asked you to check again.",
                 "Overview: numbers and charts; Login map: where people join and sign in from."]),
             ("Filling posts", [
                 "Organization > Org chart shows Vacant posts.",
-                "Under the chart a table gives each region / state / Pelli Pedda: name or Vacant, in post since (or joined), phone, people under them and families. 'Open' goes one level down.",
+                "Under the chart a table gives each region / state / Pelli Pedda: name or Vacant, in post since (or joined), phone, people under them and families. 'Open' (under View State Coordinators / View Admins / View Families) goes one level down.",
                 "Open the person's profile > Staff role > choose State Coordinator or Regional Manager and the state or region > Save.",
                 "One person per post. To move someone, change the old holder first."]),
             ("Money", [
@@ -279,7 +280,7 @@ ROLE_GUIDES = {
 
 SCREEN_CAPTIONS = {
     "org_chart": "Organization chart (Super Admin view)", "org_state": "One state: coordinator and Pelli Peddalu",
-    "approvals": "Needs your approval", "verify": "Verification panel on a family's profile",
+    "approvals": "Your approval", "verify": "Verification panel on a family's profile",
     "steps": "A new family's steps on My page", "plans": "Plans: home-visit fee and Premium",
     "overview": "Overview with charts", "login_map": "Login map: where people sign in from (map and pie charts)",
     "team_structure": "All states table", "my_work": "A Pelli Pedda's My work page",

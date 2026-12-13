@@ -1,0 +1,47 @@
+{# D102: one request for approval: who the family is, what was asked, every comment from each level, the latest
+   customer log, and (for the person who may decide now) Approve / Decline / Pass up with a comment. #}
+{% extends "base.html" %}{% block title %}Approval · {{ ref }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('admin.approvals') }}">◂ Your approval</a></p>
+<h1>{{ what }} · {{ ref }} {{ p.first_name if p else '' }} {{ p.last_name if p else '' }}</h1>
+<div class="two" style="align-items:start">
+  <section class="card stack">
+    <b>The family</b>
+    {% if p %}<div class="small">{{ p.city or '' }}{{ ', ' if p.city and p.state }}{{ p.state or '' }} · {{ p.gender or '' }} · {{ p.marital_status or '' }}</div>
+    <div class="small">Profile: <span class="pill">{{ p.status }}</span> · Home visit: {{ (p.visited_at|string)[:10] if p.visited_at else 'not yet' }}
+      · {% if p.cleared_at %}<span class="pill ok">Cleared</span>{% else %}<span class="pill warn">Not cleared</span>{% endif %}</div>
+    {% if checks %}<div class="small">Checks still needed: {{ checks|join(', ') }}</div>{% endif %}
+    <a class="btn tiny line" href="{{ url_for('profile.view', uid=p.user_id) }}">Open the full profile</a>{% endif %}
+    <hr>
+    <b>The request</b>
+    <div class="small">Asked by <b>{{ asker }}</b> on {{ (r.asked_at|string)[:16] }} UTC</div>
+    <div class="small">Suggested amount: <b>${{ r.amount if r.amount is not none else '—' }}</b> · Usual fee: ${{ site_fee }}</div>
+    <div class="small">Status: {% if r.status == 'pending' %}<span class="pill">Waiting for {{ stage }}</span>
+      {% elif r.status == 'approved' %}<span class="pill ok">Approved ${{ r.decided_amount }} by {{ decider }}</span>
+      {% else %}<span class="pill bad">Declined by {{ decider }}</span>{% endif %}</div>
+  </section>
+  <section class="card stack">
+    <b>Comments</b>
+    <div class="comment"><span class="small muted">{{ asker }} · {{ (r.asked_at|string)[:16] }}</span><div>{{ r.note or '(no note)' }}</div></div>
+    {% for c in comments %}<div class="comment"><span class="small muted">{{ c.who }} ({{ c.title }}) · {{ (c.created_at|string)[:16] }}</span><div>{{ c.text }}</div></div>{% endfor %}
+    {% if r.reply %}<div class="comment"><span class="small muted">Decision reply · {{ decider }}</span><div>{{ r.reply }}</div></div>{% endif %}
+    {% if can_act %}
+    <form method="post" action="{{ url_for('admin.approvals') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rid" value="{{ r.id }}">
+      <textarea name="comment" maxlength="1000" placeholder="Your comment (what you checked, why)" style="min-height:70px"></textarea>
+      <div class="row">
+        <label class="small">Amount $ <input name="amount" inputmode="numeric" pattern="[0-9]*" style="width:80px" value="{{ r.amount if r.amount is not none else site_fee }}" aria-label="Amount in dollars"></label>
+        <input name="reply" maxlength="500" placeholder="Reply to {{ asker }}" style="flex:1;min-width:180px" aria-label="Reply">
+      </div>
+      <div class="row">
+        <button class="btn small gold" name="action" value="approve">Yes, approve</button>
+        <button class="btn small line" name="action" value="decline">No, decline</button>
+        {% if r.stage != 'super' %}<button class="btn small line" name="action" value="up">Pass up ▲</button>{% endif %}
+        <button class="btn small line" name="action" value="comment">Save comment only</button>
+      </div>
+    </form>{% endif %}
+  </section>
+</div>
+{% if log %}<div class="card" style="margin-top:14px"><b>Latest customer log</b>
+  {% for l in log %}<div class="small">{{ (l.created_at|string)[:16] }} · {{ l.by_name or 'PKBS' }} · {{ l.body }}</div>{% endfor %}</div>{% endif %}
+{% endblock %}

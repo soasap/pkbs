@@ -8,7 +8,7 @@
 {% set sup = me.role >= ROLE_SUPER %}{% set senior = sup or me.staff_level %}
 <nav class="tabs admin-groups" aria-label="Staff menu">
   <div class="grp today-grp"><b>☀️ Today</b>
-    {% if senior %}<span class="sup">{{ t('admin.approvals', 'Needs approval' ~ (' · ' ~ approvals_n if approvals_n else ''), icon='✅') }}</span>{% endif %}
+    {% if senior %}<span class="sup">{{ t('admin.approvals', 'Your approval' ~ (' · ' ~ approvals_n if approvals_n else ''), icon='✅') }}</span>{% endif %}
     {{ t('admin.my_work', 'My work', icon='📋') }}
     {% if sup %}<span class="sup">{{ t('admin.dashboard', 'Overview', icon='📊') }}</span>{% endif %}
     {% if sup %}{{ t('admin.escalations', 'To validate', icon='🔎') }}{% endif %}</div>
@@ -29,10 +29,11 @@
   <div class="grp help-grp"><b>📘 Help</b>
     <span class="sup">{{ t('main.manual', how_label(me), icon='📘') }}</span>
     <a href="{{ url_for('main.manual', download=1) }}"><span class="ico" aria-hidden="true">⬇️</span>Download PDF</a></div>
-  <div class="grp"><b>✔️ Checks</b>
-    {{ t('admin.profiles', 'Profiles', icon='📝') }}{{ t('admin.photos', 'Photos', icon='🖼️') }}{{ t('extras.check_videos', 'Videos', icon='🎬') }}
-    {{ t('extras.check_selfies', 'Selfies', icon='🤳') }}{{ t('admin.reports', 'Reports', icon='🚩') }}
-    {{ t('family.check_stories', 'Stories', icon='💌') }}{{ t('family.check_vendors', 'Businesses', icon='🏪') }}</div>
+  <div class="grp"><b>✔️ Waiting for a check</b>
+    {{ t('admin.profiles', 'New profiles', icon='📝') }}{{ t('admin.photos', 'Member photos', icon='🖼️') }}
+    {{ t('extras.check_selfies', 'Selfie = photo?', icon='🤳') }}{{ t('extras.check_videos', 'Member videos', icon='🎬') }}
+    {{ t('admin.reports', 'Reported profiles', icon='🚩') }}{{ t('family.check_stories', 'Wedding stories', icon='💌') }}
+    {{ t('family.check_vendors', 'Wedding businesses', icon='🏪') }}</div>
   <div class="grp"><b>🏠 Family</b>
     {{ t('family.visit_calendar', 'Visit calendar', icon='📅') }}{{ t('family.meetups', 'Meetups', icon='🎉') }}
     {{ t('family.services', 'Wedding services', icon='💐') }}{{ t('family.success_stories', 'Success stories', icon='💍') }}</div>

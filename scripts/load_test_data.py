@@ -15,7 +15,7 @@ What it adds (every email ends in @example.com, every password is  demo12345):
 It also sets pk_site_switch.live = TRUE in this database so the full site opens on the laptop.
 Home visit and checks (D86-D88): approved members are visited, checked and cleared, except
 member0001 ... member0010: new families, not visited yet (test the $50 visit fee and booking; 0001-0005 also have a
-                           matchmaker's fee request waiting in the Super Admin's "Needs your approval" list)
+                           matchmaker's fee request waiting in the Super Admin's "Your approval" list)
 member0011 ... member0020: cleared and free, ready to test a Premium payment (D79).
 Team structure (D89): 4 Regional Managers; a State Coordinator in every state except Wyoming, Vermont, North Dakota.
 Size (D98): 10,000 members and 1,000 Pelli Peddalu by default (python scripts/load_test_data.py --fresh);

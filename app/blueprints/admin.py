@@ -915,7 +915,7 @@ def _bulk_email(me):
     return redirect(request.referrer or url_for("admin.customers"))
 
 
-# ---------- D88/D91: "Needs your approval" - State Coordinator -> Regional Manager -> Super Admin ----------
+# ---------- D88/D91/D102: "Your approval" - State Coordinator -> Regional Manager -> Super Admin ----------
 REQUEST_KINDS = {"visit_fee": "Home-visit fee"}
 
 
@@ -940,6 +940,12 @@ def approvals():
             return redirect(url_for("admin.approvals"))
         if not org.can_decide(me, r):
             abort(403)
+        comment = (request.form.get("comment") or "").strip()[:1000]
+        if comment:                                   # D102: every level can leave a comment on the request
+            _request_comment(r, me, comment)
+        if request.form.get("action") == "comment":
+            flash("Comment saved.")
+            return redirect(url_for("admin.approval_detail", rid=r["id"]))
         if request.form.get("action") == "up":
             stage = org.pass_up(r["id"])
             db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, ?, 'note', ?, ?)",
@@ -950,7 +956,7 @@ def approvals():
         amount = (request.form.get("amount") or "").strip()
         if approve and (not amount.isdigit() or int(amount) > 5000):
             flash("Please type the amount in whole dollars (0 for free).")
-            return redirect(url_for("admin.approvals") + f"#r{r['id']}")
+            return redirect(url_for("admin.approval_detail", rid=r["id"]))
         reply = (request.form.get("reply") or "").strip()[:500]
         amt = int(amount) if approve else None
         db.execute("UPDATE pk_requests SET status = ?, decided_by = ?, decided_at = ?, decided_amount = ?, reply = ? "
@@ -975,18 +981,80 @@ def approvals():
         "WHERE r.status = 'pending' ORDER BY r.asked_at")
     mine = {r["id"] for r in org.waiting_for(me)}
     rows = [r for r in rows if r["id"] in mine]
+    by_state = {}
     for r in rows:
         r["stage_name"] = org.STAGE_NAMES.get(r["stage"] or "state", "")
         r["ref"] = members.ref(r["member_id"]) if r["member_id"] else ""
         r["what"] = REQUEST_KINDS.get(r["kind"], r["kind"])
-        r["log"] = db.query("SELECT body, created_at FROM pk_member_log WHERE member_id = ? ORDER BY id DESC LIMIT 5",
-                            (r["member_id"],)) if r["member_id"] else []
+        r["family_state"] = (org.family_state(r["member_id"]) if r["member_id"] else None) or "—"
+        r["asked_title"] = _asker_title(r["asked_by"])
+        r["comments"] = len(_request_comments(r))
+        st = by_state.setdefault(r["family_state"], {"state": r["family_state"], "n": 0, "oldest": r["asked_at"],
+                                                      "stages": {}})
+        st["n"] += 1
+        st["stages"][r["stage_name"]] = st["stages"].get(r["stage_name"], 0) + 1
     done = db.query("SELECT r.*, p.first_name, p.last_name FROM pk_requests r LEFT JOIN pk_profiles p ON p.user_id = r.member_id "
                     "WHERE r.status <> 'pending' AND (? = 1 OR r.decided_by = ?) ORDER BY r.decided_at DESC LIMIT 20",
                     (1 if me["role"] >= db.ROLE_SUPER else 0, me["id"]))
     site_fee = int(db.scalar("SELECT visit_fee FROM pk_site_switch WHERE id = 1") or 0)
-    return render_template("admin/approvals.html", rows=rows, done=done, kinds=REQUEST_KINDS, site_fee=site_fee,
+    pick = request.args.get("state")
+    shown = [r for r in rows if not pick or r["family_state"] == pick]
+    return render_template("admin/approvals.html", rows=shown, states=sorted(by_state.values(), key=lambda x: -x["n"]),
+                           pick=pick, total=len(rows), done=done, kinds=REQUEST_KINDS, site_fee=site_fee,
                            hours=org.ESCALATE_HOURS)
+
+
+# ---------- D102: one request on its own page: the family, every comment, and the decision ----------
+def _asker_title(uid):
+    if not uid:
+        return "—"
+    u = db.query("SELECT u.role, u.staff_level, u.staff_area, p.first_name, p.last_name FROM pk_users u "
+                 "LEFT JOIN pk_profiles p ON p.user_id = u.id WHERE u.id = ?", (uid,), one=True)
+    if not u:
+        return "—"
+    return f"{u['first_name'] or ''} {u['last_name'] or ''}".strip() + f" ({org.title(u)})"
+
+
+def _request_comment(r, me, text):
+    """Comments are kept in the private customer log, tagged with the request number."""
+    db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, ?, 'note', ?, ?)",
+               (r["member_id"], me["id"], f"[Request {r['id']}] {org.title(me)}: {text}", db.now()))
+
+
+def _request_comments(r):
+    if not r["member_id"]:
+        return []
+    rows = db.query("SELECT l.body, l.created_at, p.first_name, p.last_name FROM pk_member_log l "
+                    "LEFT JOIN pk_profiles p ON p.user_id = l.author_id WHERE l.member_id = ? AND l.body LIKE ? ORDER BY l.id",
+                    (r["member_id"], f"[Request {r['id']}] %"))
+    for c in rows:
+        head, _, text = c["body"].partition(": ")
+        c["who"] = f"{c['first_name'] or ''} {c['last_name'] or ''}".strip()
+        c["title"] = head.replace(f"[Request {r['id']}] ", "")
+        c["text"] = text
+    return rows
+
+
+@bp.route("/approvals/<int:rid>")
+@role_required(db.ROLE_ADMIN)
+def approval_detail(rid):
+    me = current_user()
+    r = db.query("SELECT * FROM pk_requests WHERE id = ?", (rid,), one=True)
+    if not r:
+        abort(404)
+    if r["status"] == "pending" and not org.can_decide(me, r) and me["role"] < db.ROLE_SUPER:
+        abort(403)
+    p = members.profile(r["member_id"]) if r["member_id"] else None
+    log = db.query("SELECT l.body, l.created_at, l.kind, a.first_name AS by_name FROM pk_member_log l "
+                   "LEFT JOIN pk_profiles a ON a.user_id = l.author_id WHERE l.member_id = ? ORDER BY l.id DESC LIMIT 12",
+                   (r["member_id"],)) if r["member_id"] else []
+    site_fee = int(db.scalar("SELECT visit_fee FROM pk_site_switch WHERE id = 1") or 0)
+    return render_template("admin/approval_detail.html", r=r, p=p, ref=members.ref(r["member_id"]) if p else "",
+                           what=REQUEST_KINDS.get(r["kind"], r["kind"]), asker=_asker_title(r["asked_by"]),
+                           stage=org.STAGE_NAMES.get(r["stage"] or "state", ""), comments=_request_comments(r),
+                           log=log, checks=members.checks_needed(r["member_id"]) if p else [], site_fee=site_fee,
+                           decider=_asker_title(r["decided_by"]) if r["decided_by"] else None,
+                           can_act=r["status"] == "pending" and org.can_decide(me, r))
 
 
 # ---------- D89: team structure (Pelli Pedda -> State Coordinator -> Regional Manager -> Super Admin) ----------
@@ -1054,44 +1122,56 @@ def organization(region=None, state=None):
     view = {"region": region, "state": state}
     if not region:                                    # Super Admin -> 4 Regional Managers
         view["boxes"] = [{"label": r, "person": t["manager"], "sub": f"{len(t['states'])} states · {t['peddas']} Peddalu · "
-                          f"{t['families']} families", "href": url_for("admin.organization", region=r), "band": r, "open": "See State Coordinators"}
+                          f"{t['families']} families", "href": url_for("admin.organization", region=r), "band": r, "open": "View this region"}
                          for r, t in tree.items()]
     elif not state:                                   # Regional Manager -> State Coordinators
         view["head"] = {"label": f"{region} · Regional Manager", "person": tree[region]["manager"], "band": region}
         view["boxes"] = [{"label": s["state"], "person": s["coordinator"], "sub": f"{s['peddas']} Peddalu · {s['families']} families",
                           "href": url_for("admin.organization", region=region, state=s["state"]), "band": region,
-                          "open": "See Pelli Peddalu",
+                          "open": "SC details",
                           "quiet": not s["peddas"] and not s["families"]} for s in tree[region]["states"]]
     else:                                             # State Coordinator -> Pelli Peddalu
         row = next(s for s in tree[region]["states"] if s["state"] == state)
         view["head"] = {"label": f"{state} · State Coordinator", "person": row["coordinator"], "band": region}
         view["boxes"] = [{"label": (p["city"] or state), "person": p, "sub": f"{p['families']} families",
+                          "city": p["city"], "families": p["families"],
                           "href": url_for("admin.member_list", admin=p["id"]), "band": region,
-                          "open": "See families"} for p in org.peddas_in(state)]
-        for holder_row in (row["coordinator"], tree[region]["manager"]):      # senior staff can keep families too
+                          "open": "View families"} for p in org.peddas_in(state)]
+        for who, holder_row in (("SC", row["coordinator"]), ("RM", tree[region]["manager"])):
+            # senior staff often still look after families of their own from before their promotion
             n = holder_row and db.scalar("SELECT COUNT(*) AS n FROM pk_users u JOIN pk_profiles p ON p.user_id = u.id "
                                          "WHERE u.admin_id = ? AND u.role = 1 AND p.state = ?", (holder_row["id"], state))
             if n:
-                view["boxes"].insert(0, {"label": "Own families", "person": holder_row, "sub": f"{n} families in {state}",
+                view["boxes"].insert(0, {"label": "own families", "person": holder_row, "sub": f"{n} families in {state}",
+                                         "role": f"{who} · own families", "families": n,
                                          "href": url_for("admin.member_list", admin=holder_row["id"]), "band": region,
-                                         "open": "See families"})
+                                         "open": "View families"})
     for b in view["boxes"] + ([view["head"]] if view.get("head") else []):
         b["call"] = bool(b.get("person")) and looks_after(me, b["person"]["id"])
-    # D99: the same level as a table under the chart (works for Vacant posts too)
+    # D99/D101: the same level as a table (works for Vacant posts too); each row can be called directly
     if not region:
         view["table_head"] = ["Region", "Regional Manager", "In post since", "States", "Coordinators", "Pelli Peddalu", "Families"]
-        view["table"] = [{"href": url_for("admin.organization", region=r), "cells": [
+        view["table_view"] = "View State Coordinators"
+        view["table"] = [{"href": url_for("admin.organization", region=r), "open": "View this region", "who": t["manager"], "cells": [
             r, t["manager"], t["manager"] and (t["manager"]["staff_since"] or t["manager"]["created_at"]), len(t["states"]),
             sum(1 for x in t["states"] if x["coordinator"]), t["peddas"], t["families"]]} for r, t in tree.items()]
     elif not state:
         view["table_head"] = ["State", "State Coordinator", "In post since", "Phone", "Pelli Peddalu", "Families"]
-        view["table"] = [{"href": url_for("admin.organization", region=region, state=x["state"]), "cells": [
+        view["table_view"] = "View Admins"
+        view["table"] = [{"href": url_for("admin.organization", region=region, state=x["state"]), "open": "SC details", "who": x["coordinator"], "cells": [
             x["state"], x["coordinator"], x["coordinator"] and (x["coordinator"]["staff_since"] or x["coordinator"]["created_at"]),
             x["coordinator"] and x["coordinator"]["phone"], x["peddas"], x["families"]]} for x in tree[region]["states"]]
     else:
-        view["table_head"] = ["Pelli Pedda", "City", "Joined PKBS", "Phone", "Families"]
-        view["table"] = [{"href": url_for("admin.member_list", admin=p["id"]), "cells": [
-            p, p["city"], p["created_at"], p["phone"], p["families"]]} for p in org.peddas_in(state)]
+        # D101: at state level the Pelli Peddalu are a table only (no boxes)
+        view["table_head"] = ["First name", "Last name", "Role", "City", "Email", "Phone", "Joined", "Last login", "Families"]
+        view["table_view"] = "View Families"
+        view["table"] = [{"href": b["href"], "open": "View families", "who": b["person"], "cells": [
+            b["person"].get("first_name") or "", b["person"].get("last_name") or "", b.get("role", "Pelli Pedda"),
+            b["person"].get("city"), b["person"].get("email"), b["person"].get("phone"), b["person"].get("created_at"),
+            b["person"].get("last_login_at"), b["families"]]} for b in view["boxes"]]
+        view["boxes"] = []
+    for row in view.get("table", []):
+        row["call"] = bool(row.get("who")) and looks_after(me, row["who"]["id"])
     return render_template("admin/organization.html", view=view, top_region=top_region, top_state=top_state)
 
 
