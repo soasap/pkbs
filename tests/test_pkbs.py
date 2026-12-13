@@ -467,7 +467,7 @@ def test_suspended_person_cannot_join_again(client, app):
     assert r.status_code == 400 and db.scalar("SELECT COUNT(*) AS n FROM pk_users WHERE email = 'bad@example.com'") == 0
 
 
-def test_login_map_splits_matchmakers_and_members(client):
+def test_login_map_colours_each_kind_of_person(client):
     join(client, "boss@example.com"); logout(client)
     make_role("boss@example.com", db.ROLE_SUPER)
     join(client, "mm@example.com"); logout(client)
@@ -479,7 +479,7 @@ def test_login_map_splits_matchmakers_and_members(client):
                    "VALUES (?, 'login', 'Dallas', 'Texas', 32.78, -96.8, ?)", (uid, db.now()))
     login(client, "boss@example.com")
     html = client.get("/admin/where").get_data(as_text=True)
-    assert '"mm": true' in html and '"mm": false' in html and "Matchmakers" in html
+    assert '"kind": "mm"' in html and '"kind": "member"' in html and "Matchmakers" in html and "State Coordinators" in html
 
 
 def test_member_who_comes_back_is_recognised(client):
@@ -554,7 +554,7 @@ def test_customer_log_private_and_escalation_reaches_super_admin(client):
 
     login(client, "groom@example.com")                                           # the customer never sees it
     page = client.get(f"/profile/{m}").data
-    assert b"met both parents" not in page and b"Customer log" not in page
+    assert b"met both parents" not in page and b"Member log" not in page
     assert post(client, f"/admin/log/{m}", {"kind": "note", "body": "x"}).status_code in (302, 403)
     assert db.scalar("SELECT COUNT(*) AS n FROM pk_member_log") == 3
     logout(client)
@@ -646,7 +646,7 @@ def test_matchmaker_my_work_page(client):
     r = client.get("/admin/")
     assert r.status_code == 302 and "/admin/my-work" in r.headers["Location"]
     page = client.get("/admin/my-work").get_data(as_text=True)
-    assert "Customers by stage" in page and "Waiting for check" in page and "Live and verified" in page
+    assert "Members by stage" in page and "Waiting for check" in page and "Live and verified" in page
     assert f"admin={mm}" in page and "<path d=" in page
     lst = client.get(f"/admin/customers?admin={mm}&status=pending").get_data(as_text=True)
     assert "Anu" in lst and "Bhavya" not in lst
@@ -1098,7 +1098,7 @@ def test_spotlight_puts_profile_first(client):
     make_live_member(client, "m@example.com", "Man", "Kiran")
     _mm(client, "boss@example.com", db.ROLE_SUPER)
     client.get("/lang/te")
-    assert "Customers" in client.get("/admin/customers").get_data(as_text=True)          # staff: English
+    assert "Member search" in client.get("/admin/customers").get_data(as_text=True)          # staff: English
     post(client, f"/admin/spotlight/{b}", {"days": "7", "paid_by": "Zelle"})
     assert db.scalar("SELECT boost_until FROM pk_users WHERE id = ?", (b,))
     logout(client)
@@ -1240,7 +1240,7 @@ def test_login_map_counts_open_the_people_list_and_admin_menu_is_on_the_left(cli
 
 
 def test_calls_only_own_families(app):
-    """D85: a Pelli Pedda can call only the families he or she looks after; the Super Admin can call anyone."""
+    """D85: a Matchmaker can call only the families he or she looks after; the Super Admin can call anyone."""
     from app import db
     from app.blueprints.admin import can_call
     with app.app_context():
@@ -1323,7 +1323,7 @@ def test_visit_fee_checks_clear_family_and_super_admin_approves(client, monkeypa
 
 
 def test_team_structure_coordinators_and_regional_managers(client):
-    """D89: the Super Admin makes a Pelli Pedda a State Coordinator or Regional Manager; they then look after every
+    """D89: the Super Admin makes a Matchmaker a State Coordinator or Regional Manager; they then look after every
     family in their state / region (calls, checks, My area); one holder per post; empty posts show Vacant."""
     from app.blueprints.admin import looks_after
     fam = make_live_member(client, "fam@example.com", "Woman", "Fam", state="Texas")
@@ -1463,3 +1463,19 @@ def test_visit_checkin_heritage_and_parents_photos(client):
     c = db.query("SELECT * FROM pk_visit_checkins WHERE member_id = ?", (w,), one=True)
     assert float(c["lat"]) == 35.1 and c["done_at"] and "Mixed heritage" in client.get(f"/profile/{w}").get_data(as_text=True)
     assert m
+
+
+def test_overview_charts_and_weddings_list(client):
+    """D105/D106: the Super Admin's Overview shows organization + health charts; a wedding opens with its details."""
+    join(client, "boss@example.com"); make_role("boss@example.com", db.ROLE_SUPER)
+    a = make_live_member(client, "groom@example.com"); b = make_live_member(client, "bride@example.com")
+    db.execute("INSERT INTO pk_stories (a_id, b_id, a_name, b_name, city, state, wedding_date, story, b_agreed, status, "
+               "created_at) VALUES (?, ?, 'Ravi K', 'Sita M', 'Dallas', 'Texas', '2026-01-10', 'Happy', 1, 'approved', ?)",
+               (a, b, db.now()))
+    login(client, "boss@example.com")
+    html = client.get("/admin/").get_data(as_text=True)
+    assert "Organization at a glance" in html and "Site health" in html and "Database" in html
+    html = client.get("/admin/weddings?kind=done&state=Texas").get_data(as_text=True)
+    assert "Ravi K" in html and "Sita M" in html
+    sid = db.scalar("SELECT id FROM pk_stories")
+    assert "Dallas" in client.get(f"/admin/weddings/{sid}").get_data(as_text=True)

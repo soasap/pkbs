@@ -48,10 +48,10 @@ PAGE_NOTES = {
     "family.meeting_status": "Staff: mark a meeting done or cancelled.", "family.leave_family": "Leave a parents' login.",
     "family.review_vendor": "Review a wedding business.",
     "admin.dashboard": "Overview (Super Admin): numbers, charts of joins and plans, what needs attention.",
-    "admin.customers": "Customer management: search brides and grooms with many filters; bulk actions; call buttons.",
+    "admin.customers": "Member search: search brides and grooms with many filters; bulk actions; call buttons.",
     "admin.member_list": "Members list: all, My families, My area, or one matchmaker's families.",
-    "admin.admins": "Pelli Peddalu management (Super Admin): search staff, change roles, location search permission.",
-    "admin.find": "Old search address, sends to Customers.", "admin.team": "Staff by state.",
+    "admin.admins": "Matchmakers management (Super Admin): search staff, change roles, location search permission.",
+    "admin.find": "Old search address, sends to Find members.", "admin.team": "Staff by state.",
     "admin.member_action": "One action on one account (suspend, reactivate, make matchmaker...).",
     "admin.profiles": "Profiles waiting for a check: approve or ask for a change.",
     "admin.decide_profile": "Staff decision on a profile.", "admin.photos": "Photos waiting for a check.",
@@ -59,7 +59,7 @@ PAGE_NOTES = {
     "admin.reports": "Reports from families.", "admin.decide_report": "Close a report.",
     "admin.audit": "Audit log: every staff action with time and person.", "admin.resolve_log": "Mark a To-validate item checked.",
     "admin.end_call": "End a call.",
-    "admin.approval_detail": "One request for approval: the family, what was asked, every comment by level, and Approve / Decline / Pass up.", "admin.organization": "Organization chart: Super Admin -> Regional Managers -> State Coordinators -> Pelli Peddalu, with calls.",
+    "admin.approval_detail": "One request for approval: the family, what was asked, every comment by level, and Approve / Decline / Pass up.", "admin.organization": "Organization chart: Super Admin -> Regional Managers -> State Coordinators -> Matchmakers, with calls.",
     "static": "Pictures, styles and scripts of the site.",
 }
 
@@ -137,12 +137,12 @@ FLOWS = {
               "At the door press Arrived (location saved once)", "Meet the parents",
               "Look at originals: ID, birth, visa, job, education", "Tick each one, note without numbers",
               "Press Done when you leave", "Mark home visit done", "Family is cleared automatically"],
-    "approval": ["Pelli Pedda asks (amount + reason)", "State Coordinator decides", "48 h or vacant: Regional Manager",
+    "approval": ["Matchmaker asks (amount + reason)", "State Coordinator decides", "48 h or vacant: Regional Manager",
                  "48 h or vacant: Super Admin", "Decision: bell note + customer log"],
     "daily_pedda": ["Open My work", "Answer new families", "Call / video-call waiting families", "Do booked visits",
                     "Tick checks", "Arrange Pellichupulu", "Write the customer log"],
     "daily_coord": ["Open Needs approval", "Decide fee requests", "Open My area", "Find families waiting too long",
-                    "Help or cover a Pelli Pedda", "Second look at difficult cases"],
+                    "Help or cover a Matchmaker", "Second look at difficult cases"],
     "daily_region": ["Needs approval (passed up)", "Org chart: each state", "Talk to coordinators", "Cover vacant states",
                      "Suggest new staff to Super Admin"],
     "daily_super": ["Needs approval (green button)", "To validate", "Overview numbers", "Org chart: fill posts",
@@ -159,14 +159,14 @@ COMMON_STAFF_RULES = [
 
 ROLE_GUIDES = {
     "pedda": {
-        "title": "Pelli Pedda (Matchmaker) Manual",
+        "title": "Matchmaker (Matchmaker) Manual",
         "who": "You look after the families assigned to you. You are their first and closest contact at PKBS.",
         "reports": "Your State Coordinator (or the Regional Manager / Super Admin while that post is vacant).",
         "flows": [("Your day", "daily_pedda"), ("A home visit, step by step", "visit"), ("When you need a different fee", "approval")],
         "sections": [
             ("Where things are", [
                 "Left menu, Today: My work - families waiting for you.",
-                "People: My families - everyone assigned to you. Customers - search.",
+                "People: My members - everyone assigned to you. Find members - search.",
                 "Family: Visit calendar - open visit times (families book them).",
                 "Talk: Calls and My bell."]),
             ("Visit check-in (on your phone)", [
@@ -174,7 +174,7 @@ ROLE_GUIDES = {
                 "When you leave press 'Done': the visit length is saved. 'Directions' opens Google Maps to the family's city.",
                 "The family and you get an email reminder the day before a booked visit."]),
             ("Calling a family", [
-                "Open the family's profile: 'Call (from you, their Pelli Pedda)' box - Voice call or Video call.",
+                "Open the family's profile: 'Call (from you, their Matchmaker)' box - Voice call or Video call.",
                 "The call opens in a new tab; the family sees a 'Join call' bar on PKBS.",
                 "Call within one day of a new family joining, and the day before every visit."]),
             ("Verification panel (on the profile)", [
@@ -192,39 +192,39 @@ ROLE_GUIDES = {
         ]},
     "state": {
         "title": "State Coordinator Manual",
-        "who": "You look after every family and every Pelli Pedda in one state.",
+        "who": "You look after every family and every Matchmaker in one state.",
         "reports": "Your Regional Manager (or the Super Admin while that post is vacant).",
         "flows": [("Your day", "daily_coord"), ("How requests move", "approval"), ("The family journey", "family")],
         "sections": [
             ("Where things are", [
                 "Today: Needs approval - fee requests from your state (green button in the header shows how many).",
-                "Organization: Org chart - your state, its Pelli Peddalu and their families, with call buttons.",
-                "The table under the chart lists each Pelli Pedda: city, joined, phone and number of families.",
+                "Organization: Org chart - your state, its Matchmakers and their families, with call buttons.",
+                "The table under the chart lists each Matchmaker: city, joined, phone and number of families.",
                 "People: My area - every family in your state."]),
             ("Deciding a request", [
-                "Read the Pelli Pedda's note and the latest customer log; open the profile if needed.",
+                "Read the Matchmaker's note and the latest customer log; open the profile if needed.",
                 "Type the amount and press 'Yes, approve', or Decline, or 'Pass up' to the Regional Manager.",
                 "If you do nothing for 48 hours the request moves up by itself."]),
-            ("Covering for a Pelli Pedda", [
+            ("Covering for a Matchmaker", [
                 "You can call, tick checks and mark visits for any family in your state.",
-                "Write in the customer log what you did so the Pelli Pedda knows."]),
-            ("Growing the state", ["Organise meetups; find and suggest new Pelli Peddalu to your Regional Manager."]),
+                "Write in the customer log what you did so the Matchmaker knows."]),
+            ("Growing the state", ["Organise meetups; find and suggest new Matchmakers to your Regional Manager."]),
         ]},
     "region": {
         "title": "Regional Manager Manual",
-        "who": "You look after one of the four regions: Northeast, Midwest, South or West - every state, coordinator, Pelli Pedda and family in it.",
+        "who": "You look after one of the four regions: Northeast, Midwest, South or West - every state, coordinator, Matchmaker and family in it.",
         "reports": "The Super Admin.",
         "flows": [("Your week", "daily_region"), ("How requests move", "approval")],
         "sections": [
             ("Where things are", [
-                "Organization: Org chart - your region; click a state to see its coordinator and Pelli Peddalu.",
-                "Under the boxes a table lists every state: coordinator (or Vacant), in post since, phone, Pelli Peddalu, families.",
-                "Lists: Regional Managers, State Coordinators, Pelli Peddalu with phone, families and call buttons.",
+                "Organization: Org chart - your region; click a state to see its coordinator and Matchmakers.",
+                "Under the boxes a table lists every state: coordinator (or Vacant), in post since, phone, Matchmakers, families.",
+                "Lists: Regional Managers, State Coordinators, Matchmakers with phone, families and call buttons.",
                 "Today: Needs approval - requests passed up to you; you can also decide ones still waiting for a coordinator."]),
             ("Every week", [
                 "Look at each state: families waiting for a visit, requests waiting, complaints.",
                 "Call each State Coordinator; cover any state whose coordinator post is vacant.",
-                "Suggest new State Coordinators and Pelli Peddalu to the Super Admin."]),
+                "Suggest new State Coordinators and Matchmakers to the Super Admin."]),
         ]},
     "super": {
         "title": "Super Admin Manual",
@@ -238,7 +238,7 @@ ROLE_GUIDES = {
                 "Overview: numbers and charts; Login map: where people join and sign in from."]),
             ("Filling posts", [
                 "Organization > Org chart shows Vacant posts.",
-                "Under the chart a table gives each region / state / Pelli Pedda: name or Vacant, in post since (or joined), phone, people under them and families. 'Open' (under View State Coordinators / View Admins / View Families) goes one level down.",
+                "Under the chart a table gives each region / state / Matchmaker: name or Vacant, in post since (or joined), phone, people under them and families. 'Open' (under View State Coordinators / View Admins / View Families) goes one level down.",
                 "Open the person's profile > Staff role > choose State Coordinator or Regional Manager and the state or region > Save.",
                 "One person per post. To move someone, change the old holder first."]),
             ("Money", [
@@ -255,7 +255,7 @@ ROLE_GUIDES = {
     "family": {
         "title": "Family User Guide",
         "who": "For brides, grooms and their parents using PKBS.",
-        "reports": "Your Pelli Pedda (matchmaker) is your contact person.",
+        "reports": "Your Matchmaker (matchmaker) is your contact person.",
         "flows": [("Your journey on PKBS", "family")],
         "sections": [
             ("Getting started", [
@@ -266,24 +266,24 @@ ROLE_GUIDES = {
                 "Press 'Send my profile for checking'."]),
             ("Home visit", [
                 "Pay the home-visit fee on the Plans page (some families have no fee). The fee is not refunded.",
-                "Choose a visit time. Your Pelli Pedda visits your family and looks at original documents: photo ID, date of birth, visa, job, education.",
+                "Choose a visit time. Your Matchmaker visits your family and looks at original documents: photo ID, date of birth, visa, job, education.",
                 "Nothing is photographed, copied or kept. After the visit your profile opens to other families."]),
             ("Finding a match", [
                 "Today's 5, Matches and Search. Send interests; when both accept you can chat.",
                 "Premium (3, 6 or 12 months) gives unlimited interests, contact details and who viewed you."]),
             ("Safety", [
                 "Never send money to anyone. Report anything strange with the Report button.",
-                "Your Pelli Pedda can call you on PKBS - you will see a 'Join call' bar."]),
-            ("Help", ["Contact your Pelli Pedda through the call bar or reply to any PKBS email."]),
+                "Your Matchmaker can call you on PKBS - you will see a 'Join call' bar."]),
+            ("Help", ["Contact your Matchmaker through the call bar or reply to any PKBS email."]),
         ]},
 }
 
 SCREEN_CAPTIONS = {
-    "org_chart": "Organization chart (Super Admin view)", "org_state": "One state: coordinator and Pelli Peddalu",
+    "org_chart": "Organization chart (Super Admin view)", "org_state": "One state: coordinator and Matchmakers",
     "approvals": "Your approval", "verify": "Verification panel on a family's profile",
     "steps": "A new family's steps on My page", "plans": "Plans: home-visit fee and Premium",
     "overview": "Overview with charts", "login_map": "Login map: where people sign in from (map and pie charts)",
-    "team_structure": "All states table", "my_work": "A Pelli Pedda's My work page",
+    "team_structure": "All states table", "my_work": "A Matchmaker's My work page",
 }
 SCREENS_FOR = {
     "master": list(SCREEN_CAPTIONS), "super": ["overview", "approvals", "org_chart", "login_map", "plans"],

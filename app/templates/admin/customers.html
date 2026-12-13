@@ -1,9 +1,9 @@
-{# Customer management: search brides and grooms; Account shows Active / Deactivated / Hidden, and the
+{# Member search (was Customer management): search brides and grooms; Account shows Active / Deactivated / Hidden, and the
    Account filter "Removed" lists people who removed their profile (from the private history, no names); tick rows and apply an action to all of them at once;
    📞 / 🎥 start a voice or video call with that person (opens in a new tab). #}
-{% extends "base.html" %}{% block title %}Customers{% endblock %}
+{% extends "base.html" %}{% block title %}Members{% endblock %}
 {% block content %}
-<h1>Customer management</h1>{% include "admin/_nav.html" %}
+<h1>Member search</h1>{% include "admin/_nav.html" %}
 {% set kind = 'customers' %}{% include "admin/_search_form.html" %}
 {% if removed is not none %}
 <p class="muted small">{{ removed|length }} removed profiles. Names are not kept after someone leaves (privacy);
@@ -28,7 +28,7 @@
   <span class="muted small">{{ rows|length }}{{ '+' if rows|length == 200 }} found · with the ticked people:</span>
   <button class="btn small line" name="action" value="suspend">Deactivate</button>
   <button class="btn small line" name="action" value="reactivate">Reactivate</button>
-  {% if me.role >= ROLE_SUPER %}<button class="btn small gold" name="action" value="make_admin">Make {{ PEDDA }} (Matchmaker)</button>{% endif %}
+  {% if me.role >= ROLE_SUPER %}<button class="btn small gold" name="action" value="make_admin">Make {{ PEDDA }}</button>{% endif %}
   {% include "admin/_bulk_email.html" %}
 </div>
 <div class="card" style="overflow-x:auto">

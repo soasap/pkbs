@@ -1,12 +1,12 @@
 {# D102: one request for approval: who the family is, what was asked, every comment from each level, the latest
-   customer log, and (for the person who may decide now) Approve / Decline / Pass up with a comment. #}
+   member log, and (for the person who may decide now) Approve / Decline / Pass up with a comment. #}
 {% extends "base.html" %}{% block title %}Approval · {{ ref }}{% endblock %}
 {% block content %}
 <p class="small"><a href="{{ url_for('admin.approvals') }}">◂ Your approval</a></p>
 <h1>{{ what }} · {{ ref }} {{ p.first_name if p else '' }} {{ p.last_name if p else '' }}</h1>
 <div class="two" style="align-items:start">
   <section class="card stack">
-    <b>The family</b>
+    <b>The member</b>
     {% if p %}<div class="small">{{ p.city or '' }}{{ ', ' if p.city and p.state }}{{ p.state or '' }} · {{ p.gender or '' }} · {{ p.marital_status or '' }}</div>
     <div class="small">Profile: <span class="pill">{{ p.status }}</span> · Home visit: {{ (p.visited_at|string)[:10] if p.visited_at else 'not yet' }}
       · {% if p.cleared_at %}<span class="pill ok">Cleared</span>{% else %}<span class="pill warn">Not cleared</span>{% endif %}</div>
@@ -42,6 +42,6 @@
     </form>{% endif %}
   </section>
 </div>
-{% if log %}<div class="card" style="margin-top:14px"><b>Latest customer log</b>
+{% if log %}<div class="card" style="margin-top:14px"><b>Latest member log</b>
   {% for l in log %}<div class="small">{{ (l.created_at|string)[:16] }} · {{ l.by_name or 'PKBS' }} · {{ l.body }}</div>{% endfor %}</div>{% endif %}
 {% endblock %}

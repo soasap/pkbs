@@ -1,0 +1,25 @@
+{# D105: one couple - wedding date and place, both members (links to their profiles), their Matchmakers, the story. #}
+{% extends "base.html" %}{% block title %}{{ r.a_name }} & {{ r.b_name }}{% endblock %}
+{% block content %}
+<p class="small"><a href="javascript:history.back()">◂ Back</a></p>
+<h1>💍 {{ r.a_name }} &amp; {{ r.b_name }}</h1>
+<div class="two" style="align-items:start">
+  <section class="card stack">
+    <b>The wedding</b>
+    <div class="small">Status: {% if r.kind == 'engaged' %}<span class="pill warn">Engaged</span>{% else %}<span class="pill ok">Married</span>{% endif %}</div>
+    <div class="small">Wedding date: <b>{{ (r.wedding_date|string)[:10] if r.wedding_date else 'not given' }}</b></div>
+    <div class="small">Place: <b>{{ r.city or '' }}{{ ', ' if r.city and r.state }}{{ r.state or '' }}</b></div>
+    <div class="small">Story shared on {{ (r.created_at|string)[:10] }}{% if r.approved_at %} · published {{ (r.approved_at|string)[:10] }}{% endif %}</div>
+    <hr>
+    <b>The couple</b>
+    <div class="small">{% if r.a_id %}<a href="{{ url_for('profile.view', uid=r.a_id) }}">{{ r.a_name }}</a>{% else %}{{ r.a_name }}{% endif %}
+      · Matchmaker: {{ names.get(r.a_admin, '—') }}</div>
+    <div class="small">{% if r.b_id %}<a href="{{ url_for('profile.view', uid=r.b_id) }}">{{ r.b_name }}</a>{% else %}{{ r.b_name }}{% endif %}
+      · Matchmaker: {{ names.get(r.b_admin, '—') }}</div>
+  </section>
+  <section class="card stack">
+    <b>Their story</b>
+    <div class="comment"><div>{{ r.story }}</div></div>
+  </section>
+</div>
+{% endblock %}

@@ -16,5 +16,5 @@
     {{ go('family.meetups', 'Meetups') }}{{ go('family.services', 'Wedding services') }}
     {{ go('family.success_stories', 'Success stories') }}{{ go('family.share_story', 'Share our story') }}</div>
   <div class="grp sup-grp"><b>Premium</b>
-    {{ go('billing.plans', 'Plans') }}{{ go('extras.install_app', 'Phone app') }}{{ go('main.manual', 'How PKBS works') }}</div>
+    {{ go('billing.plans', 'Plans') }}{{ go('extras.install_app', 'Phone app') }}<a href="{{ url_for('main.manual') }}" target="_blank" rel="noopener">{{ t('How PKBS works') }} ↗</a></div>
 </nav>

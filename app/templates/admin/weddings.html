@@ -1,0 +1,23 @@
+{# D105: the couples behind an "Engaged" / "Weddings Done" number in the Organization tables (a region, a state
+   or one Matchmaker). "Open" shows when and where, both members, their Matchmakers and their story. #}
+{% extends "base.html" %}{% block title %}{{ what }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('admin.organization') }}">◂ Organization chart</a></p>
+<h1>💍 {{ what }} · {{ where }}</h1>
+<p class="small">
+  <a class="btn tiny line {{ 'show-me' if kind == 'done' }}" href="{{ url_for('admin.weddings_list', **dict(request.args, kind='done')) }}">Weddings Done</a>
+  <a class="btn tiny line {{ 'show-me' if kind == 'engaged' }}" href="{{ url_for('admin.weddings_list', **dict(request.args, kind='engaged')) }}">Engaged</a>
+  <span class="muted">· {{ rows|length }} couple{{ '' if rows|length == 1 else 's' }}</span></p>
+<div class="card org-table" style="overflow-x:auto">
+  <table class="table small">
+    <tr><th>Couple</th><th>Wedding date</th><th>City</th><th>State</th><th>Status</th><th>Matchmaker</th><th>Details</th></tr>
+    {% for r in rows %}<tr>
+      <td>{{ r.a_name }} &amp; {{ r.b_name }}</td><td>{{ (r.wedding_date|string)[:10] if r.wedding_date else '—' }}</td>
+      <td>{{ r.city or '—' }}</td><td>{{ r.state or '—' }}</td>
+      <td>{% if r.kind == 'engaged' %}<span class="pill warn">Engaged</span>{% else %}<span class="pill ok">Married</span>{% endif %}</td>
+      <td>{{ r.matchmakers or '—' }}</td>
+      <td><a class="btn tiny line show-me" href="{{ url_for('admin.wedding_detail', sid=r.id) }}">Open</a></td></tr>
+    {% else %}<tr><td colspan="7" class="muted">No couples here yet.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

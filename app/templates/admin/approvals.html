@@ -1,5 +1,5 @@
 {# D88/D91/D102: "Your approval". A small table by state, then one compact row per request; "Open" shows the family,
-   every comment (Pelli Pedda, State Coordinator, Regional Manager) and the Approve / Decline / Pass up buttons.
+   every comment (Matchmaker, State Coordinator, Regional Manager) and the Approve / Decline / Pass up buttons.
    Requests wait for the State Coordinator, then the Regional Manager, then the Super Admin (moves up by itself after
    {{ hours }} hours or when a post is vacant). #}
 {% extends "base.html" %}{% block title %}Your approval{% endblock %}
@@ -23,7 +23,7 @@
 </div>
 <div class="card org-table" style="overflow-x:auto">
   <table class="table small">
-    <tr><th>Family</th><th>State</th><th>What</th><th>Asked by</th><th>Suggested</th><th>Waiting for</th><th>Comments</th><th>Asked (UTC)</th><th>Decide</th></tr>
+    <tr><th>Member</th><th>State</th><th>What</th><th>Asked by</th><th>Suggested</th><th>Waiting for</th><th>Comments</th><th>Asked (UTC)</th><th>Decide</th></tr>
     {% for r in rows %}<tr>
       <td><a href="{{ url_for('profile.view', uid=r.member_id) }}">{{ r.ref }} {{ r.first_name or '' }} {{ r.last_name or '' }}</a></td>
       <td>{{ r.family_state }}</td><td>{{ r.what }}</td><td>{{ r.asked_title }}</td>
@@ -36,7 +36,7 @@
 
 {% if done %}<h2 style="margin-top:20px">Recently decided</h2>
 <div class="card org-table" style="overflow-x:auto"><table class="table small">
-  <tr><th>When (UTC)</th><th>What</th><th>Family</th><th>Asked</th><th>Decided</th><th>Reply</th><th>View</th></tr>
+  <tr><th>When (UTC)</th><th>What</th><th>Member</th><th>Asked</th><th>Decided</th><th>Reply</th><th>View</th></tr>
   {% for d in done %}<tr><td>{{ (d.decided_at|string)[:16] }}</td><td>{{ kinds.get(d.kind, d.kind) }}</td>
     <td>{{ d.first_name or '' }} {{ d.last_name or '' }}</td>
     <td>${{ d.amount if d.amount is not none else '—' }}</td>

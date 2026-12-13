@@ -10,7 +10,7 @@ It deletes the old PDFs and writes fresh ones:
     manuals/PKBS_Super_Admin_Manual.pdf      process guides, one per role (flow diagrams, where things are, who to call)
     manuals/PKBS_Regional_Manager_Manual.pdf
     manuals/PKBS_State_Coordinator_Manual.pdf
-    manuals/PKBS_Pelli_Pedda_Manual.pdf
+    manuals/PKBS_Matchmaker_Manual.pdf
     manuals/PKBS_Family_User_Guide.pdf
 
 The technical parts are read from the code itself (pages from Flask, tables from app/db.py, setting names from
@@ -44,7 +44,7 @@ OUT = ROOT / "manuals"
 SCREENS = OUT / "screens"
 FILES = {"master": "PKBS_Master_Manual.pdf", "super": "PKBS_Super_Admin_Manual.pdf",
          "region": "PKBS_Regional_Manager_Manual.pdf", "state": "PKBS_State_Coordinator_Manual.pdf",
-         "pedda": "PKBS_Pelli_Pedda_Manual.pdf", "family": "PKBS_Family_User_Guide.pdf"}
+         "pedda": "PKBS_Matchmaker_Manual.pdf", "family": "PKBS_Family_User_Guide.pdf"}
 MAROON, GOLD, CREAM, INK = colors.HexColor("#7d1f2c"), colors.HexColor("#c9a227"), colors.HexColor("#fff8ec"), colors.HexColor("#2b1a10")
 REGION_COLORS = {"Northeast": "#1f5f8b", "Midwest": "#2f7a3a", "South": "#a5401f", "West": "#6a2d8f"}
 
@@ -123,7 +123,7 @@ def flow_diagram(steps, width=7.0 * inch, per_row=3):
 
 
 def hierarchy_diagram(width=7.0 * inch):
-    """Super Admin -> 4 regions -> example states -> Pelli Peddalu -> Families."""
+    """Super Admin -> 4 regions -> example states -> Matchmakers -> Families."""
     from app.services import org
     d = Drawing(width, 330)
 
@@ -146,7 +146,7 @@ def hierarchy_diagram(width=7.0 * inch):
         link(x + rw / 2, 214, x + rw / 2, 196)
         box(x + 8, 158, rw - 16, 38, "State Coordinator", f"one per state ({len(states)})")
         link(x + rw / 2, 158, x + rw / 2, 140)
-        box(x + 16, 102, rw - 32, 38, "Pelli Peddalu", "matchmakers")
+        box(x + 16, 102, rw - 32, 38, "Matchmakers", "matchmakers")
         link(x + rw / 2, 102, x + rw / 2, 84)
         box(x + 24, 46, rw - 48, 38, "Families", "brides & grooms")
     d.add(String(width / 2, 18, "A higher level can do the work of any level below it. Empty posts stay Vacant until filled.",
@@ -254,7 +254,7 @@ def master(facts):
     out += [Paragraph("1. The big picture", H1)] + bullets([
         "PKBS is a Flask website for Telugu families in the US (next: Kannada, Tamil, Malayalam, then North Indian "
         "communities - see app/services/markets.py).",
-        "Every family is visited at home by a Pelli Pedda; documents are seen, never kept.",
+        "Every family is visited at home by a Matchmaker; documents are seen, never kept.",
         "Hosting: Render (web service + daily email cron). Database: MySQL on Aiven. Payments: Stripe. Email: Resend."])
     out += [Paragraph("Organization chart", H2), hierarchy_diagram(), Paragraph("Regions and states", H3),
             table([["Region", "States"]] + [[r, ", ".join(s)] for r, s in org.REGIONS.items()], [1.1 * inch, 5.9 * inch]),

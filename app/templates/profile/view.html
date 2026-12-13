@@ -32,7 +32,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <b>🧭 Staff role <span class="small muted">· now: {{ staff_title(p) }}</span></b>
       <select name="level" aria-label="Level">
-        <option value="" {{ 'selected' if not p.staff_level }}>Pelli Pedda (own families)</option>
+        <option value="" {{ 'selected' if not p.staff_level }}>Matchmaker (own families)</option>
         <option value="state" {{ 'selected' if p.staff_level == 'state' }}>State Coordinator (one state)</option>
         <option value="region" {{ 'selected' if p.staff_level == 'region' }}>Regional Manager (one region)</option></select>
       <select name="area" aria-label="State or region"><option value="">— state or region —</option>
@@ -247,7 +247,7 @@
 </div>
 {% if log %}
 <section class="card member-log" id="log">
-  <h2>Customer log <span class="pill">Private: {{ PEDDALU }} and Super Admin only</span></h2>
+  <h2>Member log <span class="pill">Private: {{ PEDDALU }} and Super Admin only</span></h2>
   <p class="muted small">Write what you saw on a visit or call. Every matchmaker who opens this customer reads the whole log.
     The customer never sees it. Entries cannot be edited, so write carefully.
     Need a second check? Choose "Ask Super Admin to validate": it goes to the Super Admin's queue.</p>

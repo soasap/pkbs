@@ -1,4 +1,4 @@
-{# D90: Organization chart. Super Admin at the top -> 4 Regional Managers -> State Coordinators -> Pelli Peddalu -> families.
+{# D90: Organization chart. Super Admin at the top -> 4 Regional Managers -> State Coordinators -> Matchmakers -> families.
    Click a box to go one level down; every filled box has profile, voice-call and video-call buttons. #}
 {% extends "base.html" %}{% block title %}Organization{% endblock %}
 {% macro person_box(b, head=false) %}
@@ -27,18 +27,19 @@
   {% if not view.region %}<div class="org-box head apex"><div class="org-label">PKBS</div><span class="org-avatar crown" aria-hidden="true">👑</span><div class="org-name">Super Admin</div><div class="small">Above everyone</div></div>
   {% else %}{{ person_box(view.head, true) }}{% endif %}
   <div class="org-stem"></div>
-  {% if not view.state %}
+  {% if not view.region %}{# D104: boxes only at the top (4 regions); below that, the table alone #}
   <div class="org-row{{ ' many' if view.boxes|length > 6 }}">
     {% for b in view.boxes %}{{ person_box(b) }}{% else %}<p class="muted">No one here yet.</p>{% endfor %}
   </div>{% endif %}
 </div>
-{% if view.state and not view.table %}<p class="muted" style="margin-top:14px">No Pelli Peddalu in {{ view.state }} yet — the State Coordinator or Regional Manager looks after these families.</p>{% endif %}
+{% if view.state and not view.table %}<p class="muted" style="margin-top:14px">No Matchmakers in {{ view.state }} yet — the State Coordinator or Regional Manager looks after these members.</p>{% endif %}
 {% if view.table %}
 <div class="card org-table" style="margin-top:18px;overflow-x:auto">
   <table class="table small">
     <tr>{% for h in view.table_head %}<th>{{ h }}</th>{% endfor %}<th>Voice</th><th>Video</th><th>{{ view.table_view }}</th></tr>
     {% for row in view.table %}<tr class="{{ 'vacant-row' if not row.who }}">
-      {% for c in row.cells %}<td>{% if c is mapping %}<a href="{{ url_for('profile.view', uid=c.id) }}">{{ c.first_name or c.email }} {{ c.last_name or '' }}</a>
+      {% for c in row.cells %}<td>{% if c is mapping and c.href is defined %}{% if c.n %}<a class="wed-n" href="{{ c.href }}">{{ c.n }}</a>{% else %}0{% endif %}
+        {% elif c is mapping %}<a href="{{ url_for('profile.view', uid=c.id) }}">{{ c.first_name or c.email }} {{ c.last_name or '' }}</a>
         {% elif c is none and loop.index == 2 and not row.who %}<span class="pill warn">Vacant</span>
         {% elif c is none %}—{% elif c.__class__.__name__ in ('datetime', 'date') or (c is string and c[:2] == '20' and c[4:5] == '-') %}{{ (c|string)[:10] }}
         {% else %}{{ c }}{% endif %}</td>{% endfor %}
@@ -49,5 +50,5 @@
 </div>{% endif %}
 <p class="small muted" style="margin-top:14px">Lists: <a href="{{ url_for('admin.organization_list', level='region') }}">Regional Managers</a> ·
   <a href="{{ url_for('admin.organization_list', level='state') }}">State Coordinators</a> ·
-  <a href="{{ url_for('admin.organization_list', level='pedda') }}">Pelli Peddalu</a>{% if me.role >= ROLE_SUPER %} · To fill a post: open the person's profile → Staff role.{% endif %}</p>
+  <a href="{{ url_for('admin.organization_list', level='pedda') }}">Matchmakers</a>{% if me.role >= ROLE_SUPER %} · To fill a post: open the person's profile → Staff role.{% endif %}</p>
 {% endblock %}

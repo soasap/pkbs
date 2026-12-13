@@ -9,7 +9,7 @@ Every admin action is written to pk_audit.
 from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
 
 from app import db
-from app.services import calls, charts, mailer, members, notify, org, security
+from app.services import calls, charts, health, mailer, members, notify, org, security
 from app.services.security import current_user, role_required
 
 bp = Blueprint("admin", __name__)
@@ -35,7 +35,20 @@ def dashboard():
         "unassigned": n("SELECT COUNT(*) AS n FROM pk_users WHERE role = 1 AND admin_id IS NULL"),
         "to_validate": n("SELECT COUNT(*) AS n FROM pk_member_log WHERE kind = 'escalate' AND resolved_at IS NULL"),
     }
-    return render_template("admin/dashboard.html", s=stats)
+    extra = {}
+    if current_user()["role"] >= db.ROLE_SUPER:      # D106: pictures of the organization and the site's health
+        tree = org.tree()
+        regions = [{"name": t["region"], "manager": t["manager"], "states": len(t["states"]),
+                    "scs": sum(1 for x in t["states"] if x["coordinator"]), "peddas": t["peddas"],
+                    "members": t["families"], "done": t["done"], "engaged": t["engaged"],
+                    "href": url_for("admin.organization", region=t["region"])} for t in tree]
+        states = sorted(({"name": x["state"], "members": x["families"], "done": x["done"], "engaged": x["engaged"],
+                          "sc": x["coordinator"], "region": t["region"],
+                          "href": url_for("admin.organization", region=t["region"], state=x["state"])}
+                         for t in tree for x in t["states"]), key=lambda x: -x["members"])
+        extra = {"regions": regions, "top_states": states[:15], "checks": health.checks(),
+                 "dbs": health.db_stats(), "days": health.daily()}
+    return render_template("admin/dashboard.html", s=stats, **extra)
 
 
 # ---------- profile approval ----------
@@ -162,9 +175,9 @@ def member_list():
     return render_template("admin/members.html", rows=rows, q=q, title=title)
 
 
-# ---------- Customer management and Pelli Peddalu (admin) management ----------
-# Customer management: Pelli Peddalu and the Super Admin search brides and grooms.
-# Pelli Peddalu management: Super Admin only; search admins, change roles, give the location search.
+# ---------- Customer management and Matchmakers (admin) management ----------
+# Customer management: Matchmakers and the Super Admin search brides and grooms.
+# Matchmakers management: Super Admin only; search admins, change roles, give the location search.
 # Names take a * wildcard: "Pri*" starts with Pri, "*reddy" ends with reddy, plain text means "contains".
 
 def can_geo(u) -> bool:
@@ -254,7 +267,7 @@ def _filters():
 
 
 def _removed(f: dict) -> list:
-    """Customers who removed their profile (or were removed): from the private history, which keeps no names.
+    """Members who removed their profile (or were removed): from the private history, which keeps no names.
     Found by PK number, state, city, community, gender and age."""
     where, params = ["1 = 1"], []
     if f.get("q"):
@@ -290,7 +303,7 @@ def customers():
 
 @bp.route("/find")
 @role_required(db.ROLE_ADMIN)
-def find():                       # old address; the search now lives in Customer management
+def find():                       # old address; the search now lives in Member search
     return redirect(url_for("admin.customers", **request.args))
 
 
@@ -306,7 +319,7 @@ def admins():
 @bp.route("/bulk", methods=["POST"])
 @role_required(db.ROLE_ADMIN)
 def bulk():
-    """Ticked people + one action: suspend, reactivate; Super Admin also make/remove Pelli Pedda, give/take geo."""
+    """Ticked people + one action: suspend, reactivate; Super Admin also make/remove Matchmaker, give/take geo."""
     me = current_user()
     action = request.form.get("action", "")
     if action == "email":
@@ -322,7 +335,7 @@ def bulk():
 @bp.route("/where")
 @role_required(db.ROLE_ADMIN)
 def where():
-    """Where people join and log in from: a map and a table by state and country (Super Admin, or a Pelli Pedda
+    """Where people join and log in from: a map and a table by state and country (Super Admin, or a Matchmaker
     the Super Admin has allowed)."""
     me = current_user()
     if not can_geo(me):
@@ -334,18 +347,23 @@ def where():
     places = db.query("SELECT COALESCE(region, 'Unknown') AS region, COALESCE(country, 'Unknown') AS country, "
                       "COUNT(*) AS n, COUNT(DISTINCT user_id) AS people FROM pk_login_events WHERE created_at >= ? "
                       "GROUP BY region, country ORDER BY n DESC LIMIT 60", (since,))
-    # one point per place and kind: matchmakers (role 2-3) and members (role 1) are drawn differently
-    points = db.query("SELECT e.city, e.region, e.latitude, e.longitude, CASE WHEN u.role >= 2 THEN 1 ELSE 0 END AS mm, "
+    # D106: one point per place and kind - Regional Manager, State Coordinator, Matchmaker, Super Admin, member -
+    # each drawn in its own colour (legend beside the map)
+    kind = "CASE WHEN u.role >= 3 THEN 'super' WHEN u.role = 2 AND u.staff_level = 'region' THEN 'rm' WHEN u.role = 2 AND u.staff_level = 'state' THEN 'sc' WHEN u.role = 2 THEN 'mm' ELSE 'member' END"
+    points = db.query("SELECT e.city, e.region, e.latitude, e.longitude, " + kind + " AS kind, "
                       "COUNT(*) AS n, COUNT(DISTINCT e.user_id) AS people FROM pk_login_events e "
                       "JOIN pk_users u ON u.id = e.user_id WHERE e.created_at >= ? AND e.latitude IS NOT NULL "
-                      "GROUP BY e.city, e.region, e.latitude, e.longitude, CASE WHEN u.role >= 2 THEN 1 ELSE 0 END "
-                      "ORDER BY n DESC LIMIT 600", (since,))
+                      "GROUP BY e.city, e.region, e.latitude, e.longitude, " + kind + " "
+                      "ORDER BY n DESC LIMIT 800", (since,))
     totals = db.query("SELECT SUM(CASE WHEN event_type = 'login' THEN 1 ELSE 0 END) AS logins, "
                       "SUM(CASE WHEN event_type = 'signup' THEN 1 ELSE 0 END) AS signups, "
                       "COUNT(DISTINCT user_id) AS people FROM pk_login_events WHERE created_at >= ?", (since,), one=True)
     pts = [{"city": p["city"], "region": p["region"], "lat": float(p["latitude"]), "lng": float(p["longitude"]),
-            "n": p["n"], "people": p["people"], "mm": bool(p["mm"])} for p in points]
-    return render_template("admin/where.html", places=places, points=pts, totals=totals, days=days)
+            "n": p["n"], "people": p["people"], "kind": p["kind"]} for p in points]
+    counts = {}
+    for p in pts:
+        counts[p["kind"]] = counts.get(p["kind"], 0) + p["people"]
+    return render_template("admin/where.html", places=places, points=pts, totals=totals, days=days, counts=counts)
 
 
 @bp.route("/where/people")
@@ -418,7 +436,7 @@ def _apply(me, uid: int, action: str, quiet: bool = False) -> bool:
             assign.move_members_of(uid)
             assign.assign(uid, force=True)
         else:
-            db.execute("UPDATE pk_users SET admin_id = NULL WHERE id = ?", (uid,))   # Pelli Peddalu are not looked after
+            db.execute("UPDATE pk_users SET admin_id = NULL WHERE id = ?", (uid,))   # Matchmakers are not looked after
     elif action in ("geo_on", "geo_off"):
         if target["role"] != db.ROLE_ADMIN:
             return False if quiet else abort(400)
@@ -471,7 +489,7 @@ def photo(pid):
 # ---------- who looks after whom ----------
 def looks_after(me, uid: int) -> bool:
     """D85/D89: the Super Admin looks after everyone; a Regional Manager or State Coordinator every family in their
-    region or state; a Pelli Pedda only the families assigned to him or her."""
+    region or state; a Matchmaker only the families assigned to him or her."""
     if me["id"] == uid:
         return False
     if me["role"] >= db.ROLE_SUPER:
@@ -904,7 +922,7 @@ def email_member(uid):
 
 
 def _bulk_email(me):
-    """Tick boxes + "Email the ticked people" on Customers and Matchmakers."""
+    """Tick boxes + "Email the ticked people" on Find members and Matchmakers."""
     subject, message = _email_fields()
     ids = [int(x) for x in request.form.getlist("ids")[:200] if x.isdigit()]
     if not subject or not message or not ids:
@@ -926,7 +944,7 @@ def pending_requests() -> int:
 @bp.route("/approvals", methods=["GET", "POST"])
 @role_required(db.ROLE_ADMIN)
 def approvals():
-    """What the Pelli Peddalu have asked for: read their note, set the amount, approve, decline or pass up.
+    """What the Matchmakers have asked for: read their note, set the amount, approve, decline or pass up.
     A State Coordinator sees requests from their state, a Regional Manager those passed up from their region,
     the Super Admin everything (D91)."""
     me = current_user()
@@ -1057,7 +1075,7 @@ def approval_detail(rid):
                            can_act=r["status"] == "pending" and org.can_decide(me, r))
 
 
-# ---------- D89: team structure (Pelli Pedda -> State Coordinator -> Regional Manager -> Super Admin) ----------
+# ---------- D89: team structure (Matchmaker -> State Coordinator -> Regional Manager -> Super Admin) ----------
 @bp.route("/team-structure")
 @role_required(db.ROLE_ADMIN)
 def org_chart():
@@ -1068,7 +1086,7 @@ def org_chart():
 @bp.route("/staff-role/<int:uid>", methods=["POST"])
 @role_required(db.ROLE_SUPER)
 def staff_role(uid):
-    """Super Admin: make a Pelli Pedda a State Coordinator or Regional Manager, or back to Pelli Pedda."""
+    """Super Admin: make a Matchmaker a State Coordinator or Regional Manager, or back to Matchmaker."""
     t = db.query("SELECT id, role, email FROM pk_users WHERE id = ?", (uid,), one=True)
     if not t or t["role"] != db.ROLE_ADMIN:
         abort(404)
@@ -1095,7 +1113,7 @@ def staff_role(uid):
 # ---------- D90: Organization - a picture of the hierarchy you can click down through ----------
 def _org_scope(me):
     """Where this person's organization chart starts: Super Admin = top; Regional Manager = their region;
-    State Coordinator = their state. A Pelli Pedda has no chart."""
+    State Coordinator = their state. A Matchmaker has no chart."""
     if me["role"] >= db.ROLE_SUPER:
         return None, None
     if me.get("staff_level") == "region":
@@ -1121,64 +1139,120 @@ def organization(region=None, state=None):
     tree = {t["region"]: t for t in org.tree()}
     view = {"region": region, "state": state}
     if not region:                                    # Super Admin -> 4 Regional Managers
-        view["boxes"] = [{"label": r, "person": t["manager"], "sub": f"{len(t['states'])} states · {t['peddas']} Peddalu · "
-                          f"{t['families']} families", "href": url_for("admin.organization", region=r), "band": r, "open": "View this region"}
+        view["boxes"] = [{"label": r, "person": t["manager"], "sub": f"{len(t['states'])} states · {t['peddas']} Matchmakers · "
+                          f"{t['families']} members", "href": url_for("admin.organization", region=r), "band": r, "open": "View this region"}
                          for r, t in tree.items()]
     elif not state:                                   # Regional Manager -> State Coordinators
         view["head"] = {"label": f"{region} · Regional Manager", "person": tree[region]["manager"], "band": region}
-        view["boxes"] = [{"label": s["state"], "person": s["coordinator"], "sub": f"{s['peddas']} Peddalu · {s['families']} families",
+        view["boxes"] = [{"label": s["state"], "person": s["coordinator"], "sub": f"{s['peddas']} Matchmakers · {s['families']} members",
                           "href": url_for("admin.organization", region=region, state=s["state"]), "band": region,
                           "open": "SC details",
                           "quiet": not s["peddas"] and not s["families"]} for s in tree[region]["states"]]
-    else:                                             # State Coordinator -> Pelli Peddalu
+    else:                                             # State Coordinator -> Matchmakers
         row = next(s for s in tree[region]["states"] if s["state"] == state)
         view["head"] = {"label": f"{state} · State Coordinator", "person": row["coordinator"], "band": region}
-        view["boxes"] = [{"label": (p["city"] or state), "person": p, "sub": f"{p['families']} families",
+        view["boxes"] = [{"label": (p["city"] or state), "person": p, "sub": f"{p['families']} members",
                           "city": p["city"], "families": p["families"],
                           "href": url_for("admin.member_list", admin=p["id"]), "band": region,
-                          "open": "View families"} for p in org.peddas_in(state)]
-        for who, holder_row in (("SC", row["coordinator"]), ("RM", tree[region]["manager"])):
+                          "open": "View members"} for p in org.peddas_in(state)]
+        for who, holder_row in ((org.short_title("state", state), row["coordinator"]),
+                                (org.short_title("region", region), tree[region]["manager"])):
             # senior staff often still look after families of their own from before their promotion
             n = holder_row and db.scalar("SELECT COUNT(*) AS n FROM pk_users u JOIN pk_profiles p ON p.user_id = u.id "
                                          "WHERE u.admin_id = ? AND u.role = 1 AND p.state = ?", (holder_row["id"], state))
             if n:
-                view["boxes"].insert(0, {"label": "own families", "person": holder_row, "sub": f"{n} families in {state}",
-                                         "role": f"{who} · own families", "families": n,
+                view["boxes"].insert(0, {"label": who, "person": holder_row, "sub": f"{n} members in {state}",
+                                         "role": who, "families": n,
                                          "href": url_for("admin.member_list", admin=holder_row["id"]), "band": region,
-                                         "open": "View families"})
+                                         "open": "View members"})
     for b in view["boxes"] + ([view["head"]] if view.get("head") else []):
         b["call"] = bool(b.get("person")) and looks_after(me, b["person"]["id"])
     # D99/D101: the same level as a table (works for Vacant posts too); each row can be called directly
     if not region:
-        view["table_head"] = ["Region", "Regional Manager", "In post since", "States", "Coordinators", "Pelli Peddalu", "Families"]
+        view["table_head"] = ["Region", "Regional Manager", "In post since", "States", "Coordinators", "Matchmakers", "Members", "Engaged", "Weddings Done"]
         view["table_view"] = "View State Coordinators"
         view["table"] = [{"href": url_for("admin.organization", region=r), "open": "View this region", "who": t["manager"], "cells": [
             r, t["manager"], t["manager"] and (t["manager"]["staff_since"] or t["manager"]["created_at"]), len(t["states"]),
-            sum(1 for x in t["states"] if x["coordinator"]), t["peddas"], t["families"]]} for r, t in tree.items()]
+            sum(1 for x in t["states"] if x["coordinator"]), t["peddas"], t["families"], {"n": t["engaged"], "href": url_for("admin.weddings_list", kind="engaged", region=r)}, {"n": t["done"], "href": url_for("admin.weddings_list", kind="done", region=r)}]} for r, t in tree.items()]
     elif not state:
-        view["table_head"] = ["State", "State Coordinator", "In post since", "Phone", "Pelli Peddalu", "Families"]
+        view["table_head"] = ["State", "State Coordinator", "In post since", "Phone", "Matchmakers", "Members", "Engaged", "Weddings Done"]
         view["table_view"] = "View Admins"
         view["table"] = [{"href": url_for("admin.organization", region=region, state=x["state"]), "open": "SC details", "who": x["coordinator"], "cells": [
             x["state"], x["coordinator"], x["coordinator"] and (x["coordinator"]["staff_since"] or x["coordinator"]["created_at"]),
-            x["coordinator"] and x["coordinator"]["phone"], x["peddas"], x["families"]]} for x in tree[region]["states"]]
+            x["coordinator"] and x["coordinator"]["phone"], x["peddas"], x["families"], {"n": x["engaged"], "href": url_for("admin.weddings_list", kind="engaged", state=x["state"])}, {"n": x["done"], "href": url_for("admin.weddings_list", kind="done", state=x["state"])}]} for x in tree[region]["states"]]
     else:
-        # D101: at state level the Pelli Peddalu are a table only (no boxes)
-        view["table_head"] = ["First name", "Last name", "Role", "City", "Email", "Phone", "Joined", "Last login", "Families"]
-        view["table_view"] = "View Families"
-        view["table"] = [{"href": b["href"], "open": "View families", "who": b["person"], "cells": [
-            b["person"].get("first_name") or "", b["person"].get("last_name") or "", b.get("role", "Pelli Pedda"),
+        # D101: at state level the Matchmakers are a table only (no boxes)
+        view["table_head"] = ["First name", "Last name", "Role", "City", "Email", "Phone", "Joined", "Last login", "Members", "Engaged", "Weddings Done"]
+        view["table_view"] = "View Members"
+        wed = org.wedding_counts()["admin"]
+        view["table"] = [{"href": b["href"], "open": "View members", "who": b["person"], "cells": [
+            b["person"].get("first_name") or "", b["person"].get("last_name") or "", b.get("role") or org.short_title(None, state),
             b["person"].get("city"), b["person"].get("email"), b["person"].get("phone"), b["person"].get("created_at"),
-            b["person"].get("last_login_at"), b["families"]]} for b in view["boxes"]]
+            b["person"].get("last_login_at"), b["families"], {"n": wed.get(b["person"]["id"], {}).get("engaged", 0), "href": url_for("admin.weddings_list", kind="engaged", admin=b["person"]["id"])}, {"n": wed.get(b["person"]["id"], {}).get("done", 0), "href": url_for("admin.weddings_list", kind="done", admin=b["person"]["id"])}]} for b in view["boxes"]]
         view["boxes"] = []
     for row in view.get("table", []):
         row["call"] = bool(row.get("who")) and looks_after(me, row["who"]["id"])
     return render_template("admin/organization.html", view=view, top_region=top_region, top_state=top_state)
 
 
+@bp.route("/weddings")
+@role_required(db.ROLE_ADMIN)
+def weddings_list():
+    """D105: the couples behind an "Engaged" / "Weddings Done" number - for a region, a state or one Matchmaker."""
+    me = current_user()
+    _org_scope(me)
+    kind, region, state = request.args.get("kind"), request.args.get("region"), request.args.get("state")
+    admin_id = request.args.get("admin", type=int)
+    mine = org.area_states(me)                     # None = everywhere (Super Admin)
+    rows = [r for r in org.weddings() if mine is None or r["state"] in mine]
+    if kind in ("done", "engaged"):
+        rows = [r for r in rows if r["kind"] == kind]
+    if region in org.REGIONS:
+        rows = [r for r in rows if r["state"] in org.REGIONS[region]]
+    if state:
+        rows = [r for r in rows if r["state"] == state]
+    who = None
+    if admin_id:
+        rows = [r for r in rows if admin_id in (r["a_admin"], r["b_admin"])]
+        who = _asker_title(admin_id)
+    names = _staff_names({x for r in rows for x in (r["a_admin"], r["b_admin"]) if x})
+    for r in rows:
+        r["matchmakers"] = ", ".join(names[x] for x in dict.fromkeys((r["a_admin"], r["b_admin"])) if x in names)
+    what = {"done": "Weddings Done", "engaged": "Engaged"}.get(kind, "Weddings")
+    where = who or state or region or "All regions"
+    return render_template("admin/weddings.html", rows=rows, what=what, where=where, kind=kind)
+
+
+@bp.route("/weddings/<int:sid>")
+@role_required(db.ROLE_ADMIN)
+def wedding_detail(sid):
+    """D105: one couple - when and where the wedding is / was, both members, their Matchmakers, their story."""
+    me = current_user()
+    _org_scope(me)
+    r = next((x for x in org.weddings() if x["id"] == sid), None)
+    mine = org.area_states(me)
+    if not r or (mine is not None and r["state"] not in mine):
+        abort(404)
+    names = _staff_names({r["a_admin"], r["b_admin"]} - {None})
+    return render_template("admin/wedding_detail.html", r=r, names=names)
+
+
+def _staff_names(ids) -> dict:
+    """{user id: 'First Last (CT - MatchMaker)'} for a few staff ids."""
+    out = {}
+    for i in ids:
+        u = i and db.query("SELECT u.role, u.staff_level, u.staff_area, p.first_name, p.last_name, p.state FROM pk_users u "
+                           "LEFT JOIN pk_profiles p ON p.user_id = u.id WHERE u.id = ?", (i,), one=True)
+        if u:
+            role = "Super Admin" if u["role"] >= db.ROLE_SUPER else org.short_title(u["staff_level"], u["staff_area"] or u["state"])
+            out[i] = f"{u['first_name'] or ''} {u['last_name'] or ''}".strip() + f" ({role})"
+    return out
+
+
 @bp.route("/organization/list/<level>")
 @role_required(db.ROLE_ADMIN)
 def organization_list(level):
-    """Organization sub-menu: every Regional Manager / State Coordinator / Pelli Pedda in one table, with calls."""
+    """Organization sub-menu: every Regional Manager / State Coordinator / Matchmaker in one table, with calls."""
     me = current_user()
     if level not in ("region", "state", "pedda"):
         abort(404)
@@ -1186,5 +1260,5 @@ def organization_list(level):
     rows = org.people(level, org.area_states(me))
     for r in rows:
         r["call"] = looks_after(me, r["id"])
-    names = {"region": "Regional Managers", "state": "State Coordinators", "pedda": "Pelli Peddalu (matchmakers)"}
+    names = {"region": "Regional Managers", "state": "State Coordinators", "pedda": "Matchmakers"}
     return render_template("admin/organization_list.html", rows=rows, level=level, title=names[level])

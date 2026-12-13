@@ -6,7 +6,7 @@
   check, write what you found, then mark it checked.</p>
 <div class="card" style="overflow-x:auto">
 <table class="table">
-  <tr><th>When (UTC)</th><th>Customer</th><th>Asked by</th><th>What they wrote</th><th>Status</th></tr>
+  <tr><th>When (UTC)</th><th>Member</th><th>Asked by</th><th>What they wrote</th><th>Status</th></tr>
   {% for r in rows %}<tr>
     <td class="small">{{ (r.created_at|string)[:16] }}</td>
     <td><a href="{{ url_for('profile.view', uid=r.member_id) }}#log">{{ r.ref }}</a> {{ r.member_name or '' }}</td>

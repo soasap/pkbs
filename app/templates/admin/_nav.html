@@ -15,26 +15,28 @@
   {% if senior %}
   <div class="grp sup-grp"><b>🏛️ Organization</b>
     <span class="sup">{{ t('admin.organization', 'Org chart', icon='🌳') }}</span>
-    {{ t('admin.organization_list', 'Regional Managers', {'level': 'region'}, icon='🧭') }}
-    {{ t('admin.organization_list', 'State Coordinators', {'level': 'state'}, icon='📍') }}
-    {{ t('admin.organization_list', 'Pelli Peddalu', {'level': 'pedda'}, icon='🙏') }}
+    {# D104: one slim line each, with filled posts / all posts #}
+    {% set pc = post_counts() %}
+    <a class="one-line {{ 'on' if nav_on('admin.organization_list', {'level': 'region'}) }}" href="{{ url_for('admin.organization_list', level='region') }}"><span class="ico" aria-hidden="true">🧭</span>Regional Managers <small class="cnt">{{ pc.rm }}/{{ pc.regions }}</small></a>
+    <a class="one-line {{ 'on' if nav_on('admin.organization_list', {'level': 'state'}) }}" href="{{ url_for('admin.organization_list', level='state') }}" title="Current State Coordinators / total states"><span class="ico" aria-hidden="true">📍</span>Current Coordinators <small class="cnt">{{ pc.sc }}/{{ pc.states }} states</small></a>
+    {{ t('admin.organization_list', 'Matchmakers', {'level': 'pedda'}, icon='🙏') }}
     {{ t('admin.org_chart', 'All states', icon='🗺️') }}</div>
   {% endif %}
   <div class="grp"><b>👨‍👩‍👧 People</b>
-    {{ t('admin.customers', 'Customers', icon='🔍') }}{{ t('admin.member_list', 'My families', {'mine': 1}, icon='💛') }}
+    {{ t('admin.customers', 'Find members', icon='🔍') }}{{ t('admin.member_list', 'My members', {'mine': 1}, icon='💛') }}
     {% if me.staff_level %}<span class="sup">{{ t('admin.member_list', 'My area', {'area': 1}, icon='📍') }}</span>{% endif %}
     {{ t('admin.member_list', 'All members', icon='👥') }}
     {% if sup %}{{ t('admin.admins', 'Matchmakers', icon='🙏') }}{% endif %}
     {{ t('admin.team', 'By state', icon='🗂️') }}</div>
   <div class="grp help-grp"><b>📘 Help</b>
-    <span class="sup">{{ t('main.manual', how_label(me), icon='📘') }}</span>
-    <a href="{{ url_for('main.manual', download=1) }}"><span class="ico" aria-hidden="true">⬇️</span>Download PDF</a></div>
+    {# manuals open in a new tab so staff never leave the site (D103) #}
+    <span class="sup"><a class="manual-link" href="{{ url_for('main.manual') }}" target="_blank" rel="noopener"><span class="ico" aria-hidden="true">📘</span>{{ how_label(me) }} ↗</a></span></div>
   <div class="grp"><b>✔️ Waiting for a check</b>
     {{ t('admin.profiles', 'New profiles', icon='📝') }}{{ t('admin.photos', 'Member photos', icon='🖼️') }}
     {{ t('extras.check_selfies', 'Selfie = photo?', icon='🤳') }}{{ t('extras.check_videos', 'Member videos', icon='🎬') }}
     {{ t('admin.reports', 'Reported profiles', icon='🚩') }}{{ t('family.check_stories', 'Wedding stories', icon='💌') }}
     {{ t('family.check_vendors', 'Wedding businesses', icon='🏪') }}</div>
-  <div class="grp"><b>🏠 Family</b>
+  <div class="grp"><b>🏠 For members</b>
     {{ t('family.visit_calendar', 'Visit calendar', icon='📅') }}{{ t('family.meetups', 'Meetups', icon='🎉') }}
     {{ t('family.services', 'Wedding services', icon='💐') }}{{ t('family.success_stories', 'Success stories', icon='💍') }}</div>
   <div class="grp"><b>📞 Talk</b>

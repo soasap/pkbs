@@ -1,10 +1,10 @@
-{# D90: Organization sub-menu lists - all Regional Managers, State Coordinators or Pelli Peddalu, with calls. #}
+{# D90: Organization sub-menu lists - all Regional Managers, State Coordinators or Matchmakers, with calls. #}
 {% extends "base.html" %}{% block title %}{{ title }}{% endblock %}
 {% block content %}
 <h1>{{ title }}</h1>
 <p class="small"><a href="{{ url_for('admin.organization') }}">◂ Organization chart</a></p>
 <div class="card" style="overflow-x:auto"><table class="table small">
-  <tr><th>Name</th><th>{{ 'Region' if level == 'region' else 'State' }}</th><th>Region</th><th>Phone</th><th>Email</th><th>Families</th><th>Last login</th><th>Call</th></tr>
+  <tr><th>Name</th><th>{{ 'Region' if level == 'region' else 'State' }}</th><th>Region</th><th>Phone</th><th>Email</th><th>Members</th><th>Last login</th><th>Call</th></tr>
   {% for r in rows %}<tr class="{{ '' if r.is_active else 'quiet' }}">
     <td><a href="{{ url_for('profile.view', uid=r.id) }}">{{ r.first_name or '' }} {{ r.last_name or '' }}</a>{% if not r.is_active %} <span class="pill bad">Suspended</span>{% endif %}</td>
     <td>{{ r.staff_area if level != 'pedda' else (r.state or '') }}</td><td>{{ r.region or '' }}</td>

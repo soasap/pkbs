@@ -122,7 +122,7 @@ def manual():
         name = "PKBS_Super_Admin_Manual.pdf"
     elif me["role"] == db.ROLE_ADMIN:
         name = {"region": "PKBS_Regional_Manager_Manual.pdf", "state": "PKBS_State_Coordinator_Manual.pdf"}.get(
-            me.get("staff_level") or "", "PKBS_Pelli_Pedda_Manual.pdf")
+            me.get("staff_level") or "", "PKBS_Matchmaker_Manual.pdf")
     else:
         name = "PKBS_Family_User_Guide.pdf"
     path = Path(__file__).resolve().parents[2] / "manuals" / name

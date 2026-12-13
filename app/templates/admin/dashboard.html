@@ -1,13 +1,14 @@
-{# Admin overview. Admins and the Super Admin land here after logging in (they have no member page). #}
+{# Admin overview (D106: + organization and site-health charts for the Super Admin). Admins and the Super Admin land here after logging in (they have no member page). #}
 {% extends "base.html" %}{% block title %}Admin{% endblock %}
 {% block content %}
-<h1>{{ 'Super Admin' if me.role >= ROLE_SUPER else PEDDA + ' · Matchmaker' }}</h1>{% include "admin/_nav.html" %}
+<h1>{{ 'Super Admin' if me.role >= ROLE_SUPER else PEDDA }}</h1>{% include "admin/_nav.html" %}
+{% if me.role >= ROLE_SUPER %}<nav class="tabs ov-tabs"><a class="on" href="{{ url_for('admin.dashboard') }}">📊 Overview</a><a href="{{ url_for('admin.where') }}">🌎 Where</a></nav>{% endif %}
 <div class="grid">
   <a class="card" href="{{ url_for('admin.member_list', mine=1) }}"><h2>{{ s.mine }}</h2><p class="small muted">My members</p></a>
   {% if me.role >= ROLE_SUPER %}
-  <a class="card" href="{{ url_for('admin.admins', all=1) }}"><h2>{{ s.admins }}</h2><p class="small muted">{{ PEDDALU }} · Matchmakers</p></a>
+  <a class="card" href="{{ url_for('admin.admins', all=1) }}"><h2>{{ s.admins }}</h2><p class="small muted">{{ PEDDALU }}</p></a>
   <a class="card" href="{{ url_for('admin.member_list', unassigned=1) }}"><h2>{{ s.unassigned }}</h2><p class="small muted">Members without a matchmaker</p></a>
-  {% if me.role >= ROLE_SUPER %}<a class="card" href="{{ url_for('admin.escalations') }}"><h2>{{ s.to_validate }}</h2><p class="small muted">Customers to validate (asked by matchmakers)</p></a>{% endif %}
+  {% if me.role >= ROLE_SUPER %}<a class="card" href="{{ url_for('admin.escalations') }}"><h2>{{ s.to_validate }}</h2><p class="small muted">Members to validate (asked by matchmakers)</p></a>{% endif %}
   {% endif %}
   {% for label, key, link in [('Profiles to check','pending_profiles','admin.profiles'),('Photos to check','pending_photos','admin.photos'),('Open reports','open_reports','admin.reports'),('All members','members','admin.member_list')] %}
   <a class="card" href="{{ url_for(link) }}"><h2>{{ s[key] }}</h2><p class="small muted">{{ label }}</p></a>{% endfor %}
@@ -16,4 +17,67 @@
   <div class="card"><h2>{{ s.interests }}</h2><p class="small muted">Interests sent</p></div>
   <div class="card"><h2>{{ s.accepted }}</h2><p class="small muted">Connections</p></div>
 </div>
+{% if regions %}{# D106: the organization and the site's health as pictures; every bar / slice opens that area #}
+{% set RC = {'Northeast': '#1d6fa5', 'Midwest': '#2f8a3e', 'South': '#d9480f', 'West': '#7e3bb0'} %}
+{% set total = regions|sum(attribute='members') or 1 %}
+<h2 class="ov-h">🏛️ Organization at a glance</h2>
+<div class="ov-grid">
+  <section class="card">
+    <b>Members by region</b>
+    {% set ns = namespace(acc=0, stops=[]) %}
+    {% for r in regions %}{% set a = ns.acc %}{% set ns.acc = ns.acc + r.members / total * 100 %}
+      {% set ns.stops = ns.stops + [RC[r.name] ~ ' ' ~ a|round(2) ~ '% ' ~ ns.acc|round(2) ~ '%'] %}{% endfor %}
+    <div class="ov-pie-wrap">
+      <div class="ov-pie" style="background: conic-gradient({{ ns.stops|join(', ') }})" role="img" aria-label="Members by region"></div>
+      <ul class="ov-legend">{% for r in regions %}<li><a href="{{ r.href }}"><span class="dot" style="background:{{ RC[r.name] }}"></span>
+        <b>{{ r.name }}</b> {{ '{:,}'.format(r.members) }} <span class="muted">({{ (r.members / total * 100)|round|int }}%)</span></a></li>{% endfor %}</ul>
+    </div>
+    <p class="small"><a class="btn tiny line show-me" href="{{ url_for('admin.where') }}">🌎 Where members log in from (map)</a></p>
+  </section>
+  <section class="card">
+    <b>Each region: married, engaged, still looking</b>
+    {% set mx = regions|map(attribute='members')|max or 1 %}
+    {% for r in regions %}<a class="ov-row" href="{{ r.href }}" title="Open {{ r.name }}">
+      <span class="ov-label" style="color:{{ RC[r.name] }}">{{ r.name }}<small>{{ r.manager.first_name ~ ' ' ~ r.manager.last_name if r.manager else 'RM vacant' }}
+        · {{ r.scs }}/{{ r.states }} SCs · {{ r.peddas }} MMs</small></span>
+      <span class="ov-track"><span class="ov-bar" style="width:{{ (r.members / mx * 100)|round(1) }}%;--c:{{ RC[r.name] }}">
+        <i class="done" style="width:{{ [r.done * 2 / (r.members or 1) * 100, 100]|min|round(2) }}%"></i><i class="eng" style="width:{{ [r.engaged * 2 / (r.members or 1) * 100, 100]|min|round(2) }}%"></i></span></span>
+      <span class="ov-num">{{ '{:,}'.format(r.members) }} · 💍 {{ r.done }} · 💛 {{ r.engaged }}</span></a>{% endfor %}
+    <p class="small muted ov-key"><i class="done"></i> Married couples <i class="eng"></i> Engaged couples <i class="rest"></i> Still looking</p>
+  </section>
+</div>
+<section class="card" style="margin-top:14px">
+  <b>Top {{ top_states|length }} states by members</b> <span class="small muted">· click a bar to open that state</span>
+  {% set mx2 = top_states|map(attribute='members')|max or 1 %}
+  {% for x in top_states %}<a class="ov-row slim" href="{{ x.href }}">
+    <span class="ov-label" style="color:{{ RC[x.region] }}">{{ x.name }}<small>{{ x.sc.first_name ~ ' ' ~ x.sc.last_name if x.sc else 'SC vacant' }}</small></span>
+    <span class="ov-track"><span class="ov-bar" style="width:{{ (x.members / mx2 * 100)|round(1) }}%;--c:{{ RC[x.region] }}">
+      <i class="done" style="width:{{ [x.done * 2 / (x.members or 1) * 100, 100]|min|round(2) }}%"></i><i class="eng" style="width:{{ [x.engaged * 2 / (x.members or 1) * 100, 100]|min|round(2) }}%"></i></span></span>
+    <span class="ov-num">{{ x.members }} · 💍 {{ x.done }} · 💛 {{ x.engaged }}</span></a>{% endfor %}
+</section>
+
+<h2 class="ov-h">🩺 Site health</h2>
+<div class="ov-grid">
+  <section class="card">
+    <b>Health checks</b>
+    <table class="table small ov-checks">{% for c in checks %}<tr><td>{{ c.name }}</td>
+      <td>{% if c.ok %}<span class="pill ok">OK</span>{% else %}<span class="pill warn">Check</span>{% endif %}</td><td class="muted">{{ c.detail }}</td></tr>{% endfor %}</table>
+  </section>
+  <section class="card">
+    <b>Database</b> <span class="small muted">· {{ dbs.kind }}{% if dbs.size_mb is not none %} · {{ '%.1f'|format(dbs.size_mb) }} MB{% endif %} · {{ '{:,}'.format(dbs.total_rows) }} rows</span>
+    {% set mx3 = (dbs.tables|map(attribute=1)|max) if dbs.tables else 1 %}
+    {% for name, n in dbs.tables %}<div class="ov-row slim static">
+      <span class="ov-label"><code>{{ name }}</code></span>
+      <span class="ov-track"><span class="ov-bar db" style="width:{{ (n / (mx3 or 1) * 100)|round(1) }}%"></span></span><span class="ov-num">{{ '{:,}'.format(n) }}</span></div>{% endfor %}
+  </section>
+</div>
+<section class="card" style="margin-top:14px">
+  <b>Last 30 days</b> <span class="small muted">· <i class="ov-sw j"></i> new sign-ups <i class="ov-sw l"></i> last logins</span>
+  {% set mx4 = [days|map(attribute='joined')|max, days|map(attribute='logins')|max, 1]|max %}
+  <div class="ov-cols">{% for d in days %}<div class="ov-col" title="{{ d.day }}: {{ d.joined }} joined, {{ d.logins }} logged in">
+    <div class="ov-pair"><i class="j" style="height:{{ (d.joined / mx4 * 100)|round(1) }}%"></i><i class="l" style="height:{{ (d.logins / mx4 * 100)|round(1) }}%"></i></div>
+    <span>{{ d.day[8:] }}</span></div>{% endfor %}</div>
+</section>
+{% endif %}
 {% endblock %}
+

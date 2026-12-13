@@ -6,7 +6,7 @@ To open a new community:
   2. Add its words to the site in app/services/i18n.py (a dictionary like TE, listed in DICTS).
      Until then its families simply see English; nothing breaks.
   3. Add its mother tongue / communities to app/services/choices.py if they are missing.
-The team structure (Pelli Pedda -> State Coordinator -> Regional Manager -> Super Admin) works the same for every
+The team structure (Matchmaker -> State Coordinator -> Regional Manager -> Super Admin) works the same for every
 community; posts are per US state / region today.
 """
 

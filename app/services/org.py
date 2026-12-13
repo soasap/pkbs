@@ -1,13 +1,15 @@
-"""Team structure (D89): Customers -> Pelli Pedda (matchmaker) -> State Coordinator -> Regional Manager -> Super Admin.
+"""Team structure (D89): Members -> Matchmaker -> State Coordinator -> Regional Manager -> Super Admin.
 
 All three middle levels are staff accounts with role 2 (ROLE_ADMIN); pk_users.staff_level says which:
-    NULL      Pelli Pedda        looks after the families assigned to them (pk_users.admin_id)
+    NULL      Matchmaker        looks after the families assigned to them (pk_users.admin_id)
     'state'   State Coordinator  looks after every family in one US state (pk_users.staff_area = the state)
     'region'  Regional Manager   looks after every family in one of the 4 regions (staff_area = the region)
 The Super Admin (role 3) is above everyone. Posts can stay empty ("Vacant") until there is work for them.
 
-A family's state is their Pelli Pedda's state when they have one, otherwise the family's own state.
+A family's state is their Matchmaker's state when they have one, otherwise the family's own state.
 """
+from datetime import date
+
 from app import db
 from app.services.choices import US_STATES
 
@@ -23,9 +25,33 @@ REGIONS = {
     "West": ["Alaska", "Arizona", "California", "Colorado", "Hawaii", "Idaho", "Montana", "Nevada", "New Mexico",
              "Oregon", "Utah", "Washington", "Wyoming"],
 }
-TITLES = {None: "Pelli Pedda", "": "Pelli Pedda", "state": "State Coordinator", "region": "Regional Manager"}
+# D104: short names shown before a title, e.g. "MA SC" (Massachusetts State Coordinator), "NE RM" (Northeast Regional Manager)
+STATE_CODES = {
+    "Alabama": "AL", "Alaska": "AK", "Arizona": "AZ", "Arkansas": "AR", "California": "CA", "Colorado": "CO",
+    "Connecticut": "CT", "Delaware": "DE", "District of Columbia": "DC", "Florida": "FL", "Georgia": "GA", "Hawaii": "HI",
+    "Idaho": "ID", "Illinois": "IL", "Indiana": "IN", "Iowa": "IA", "Kansas": "KS", "Kentucky": "KY", "Louisiana": "LA",
+    "Maine": "ME", "Maryland": "MD", "Massachusetts": "MA", "Michigan": "MI", "Minnesota": "MN", "Mississippi": "MS",
+    "Missouri": "MO", "Montana": "MT", "Nebraska": "NE", "Nevada": "NV", "New Hampshire": "NH", "New Jersey": "NJ",
+    "New Mexico": "NM", "New York": "NY", "North Carolina": "NC", "North Dakota": "ND", "Ohio": "OH", "Oklahoma": "OK",
+    "Oregon": "OR", "Pennsylvania": "PA", "Rhode Island": "RI", "South Carolina": "SC", "South Dakota": "SD",
+    "Tennessee": "TN", "Texas": "TX", "Utah": "UT", "Vermont": "VT", "Virginia": "VA", "Washington": "WA",
+    "West Virginia": "WV", "Wisconsin": "WI", "Wyoming": "WY",
+}
+REGION_CODES = {"Northeast": "NE", "Midwest": "MW", "South": "S", "West": "W"}
 
-# SQL for a family's state; needs "p" = the family's pk_profiles and "ap" = their Pelli Pedda's pk_profiles.
+
+def short_title(level: str | None, area: str | None) -> str:
+    """Role column text: 'MA - SC' (Massachusetts State Coordinator), 'NE - RM' (Northeast Regional Manager),
+    'CT - MatchMaker' (a Matchmaker in Connecticut)."""
+    if level == "region":
+        return f"{REGION_CODES.get(area or '', area or '')} - RM"
+    code = STATE_CODES.get(area or '', area or '')
+    return f"{code} - SC" if level == "state" else (f"{code} - MatchMaker" if code else "MatchMaker")
+
+
+TITLES = {None: "Matchmaker", "": "Matchmaker", "state": "State Coordinator", "region": "Regional Manager"}
+
+# SQL for a family's state; needs "p" = the family's pk_profiles and "ap" = their Matchmaker's pk_profiles.
 FAMILY_STATE = "COALESCE(ap.state, p.state)"
 
 
@@ -40,7 +66,7 @@ def title(u) -> str:
     if u["role"] >= db.ROLE_SUPER:
         return "Super Admin"
     if u["role"] == db.ROLE_ADMIN:
-        t = TITLES.get(u.get("staff_level"), "Pelli Pedda")
+        t = TITLES.get(u.get("staff_level"), "Matchmaker")
         return t + (f" · {u['staff_area']}" if u.get("staff_level") and u.get("staff_area") else "")
     return "Member"
 
@@ -68,12 +94,52 @@ def covers(u, uid: int) -> bool:
     return bool(states) and family_state(uid) in states
 
 
+def post_counts() -> dict:
+    """D104: filled posts for the small numbers in the staff menu: State Coordinators x / all states, Regional Managers x / 4."""
+    rows = db.query("SELECT staff_level, COUNT(DISTINCT staff_area) AS n FROM pk_users "
+                    "WHERE role = 2 AND is_active = 1 AND staff_level IN ('state', 'region') GROUP BY staff_level")
+    got = {r["staff_level"]: r["n"] for r in rows}
+    return {"sc": got.get("state", 0), "states": sum(len(v) for v in REGIONS.values()),
+            "rm": got.get("region", 0), "regions": len(REGIONS)}
+
+
 def holder(level: str, area: str):
     """Who holds this post now (or None = Vacant)."""
     return db.query("SELECT u.id, u.email, u.created_at, u.staff_since, u.last_login_at, p.first_name, p.last_name, p.phone, "
                     "p.city FROM pk_users u "
                     "LEFT JOIN pk_profiles p ON p.user_id = u.id "
                     "WHERE u.role = 2 AND u.is_active = 1 AND u.staff_level = ? AND u.staff_area = ?", (level, area), one=True)
+
+
+# ---------- D105: weddings - a couple's success story (agreed by both). Date in the future = Engaged, else Weddings Done ----------
+WEDDING_SQL = ("SELECT s.id, s.a_id, s.b_id, s.a_name, s.b_name, s.city, s.state, s.wedding_date, s.story, s.status, "
+               "s.approved_at, s.created_at, ua.admin_id AS a_admin, ub.admin_id AS b_admin FROM pk_stories s "
+               "LEFT JOIN pk_users ua ON ua.id = s.a_id LEFT JOIN pk_users ub ON ub.id = s.b_id "
+               "WHERE s.status IN ('pending', 'approved')")
+
+
+def wedding_kind(row) -> str:
+    """'engaged' when the wedding date is still ahead, else 'done'."""
+    d = str(row.get("wedding_date") or "")[:10]
+    return "engaged" if d and d > date.today().isoformat() else "done"
+
+
+def weddings() -> list:
+    """Every agreed couple, newest wedding date first, each with kind = 'done' / 'engaged'."""
+    rows = db.query(WEDDING_SQL + " ORDER BY s.wedding_date DESC")
+    for r in rows:
+        r["kind"] = wedding_kind(r)
+    return rows
+
+
+def wedding_counts() -> dict:
+    """{'state': {state: {'done': n, 'engaged': n}}, 'admin': {matchmaker id: {...}}} for the Organization tables."""
+    out = {"state": {}, "admin": {}}
+    for r in weddings():
+        out["state"].setdefault(r["state"], {"done": 0, "engaged": 0})[r["kind"]] += 1
+        for aid in {r["a_admin"], r["b_admin"]} - {None}:
+            out["admin"].setdefault(aid, {"done": 0, "engaged": 0})[r["kind"]] += 1
+    return out
 
 
 def tree() -> list:
@@ -85,12 +151,15 @@ def tree() -> list:
         f"SELECT {FAMILY_STATE} AS s, COUNT(*) AS n FROM pk_users u JOIN pk_profiles p ON p.user_id = u.id "
         "LEFT JOIN pk_profiles ap ON ap.user_id = u.admin_id WHERE u.role = 1 AND u.is_active = 1 "
         f"GROUP BY {FAMILY_STATE}")}
+    wed = wedding_counts()["state"]
     out = []
     for region, states in REGIONS.items():
-        rows = [{"state": s, "coordinator": holder("state", s), "peddas": peddas.get(s, 0), "families": fams.get(s, 0)}
+        rows = [{"state": s, "coordinator": holder("state", s), "peddas": peddas.get(s, 0), "families": fams.get(s, 0),
+                 "done": wed.get(s, {}).get("done", 0), "engaged": wed.get(s, {}).get("engaged", 0)}
                 for s in states if s in US_STATES]
         out.append({"region": region, "manager": holder("region", region), "states": rows,
-                    "peddas": sum(r["peddas"] for r in rows), "families": sum(r["families"] for r in rows)})
+                    "peddas": sum(r["peddas"] for r in rows), "families": sum(r["families"] for r in rows),
+                    "done": sum(r["done"] for r in rows), "engaged": sum(r["engaged"] for r in rows)})
     return out
 
 
@@ -117,7 +186,7 @@ def peddas_in(state: str) -> list:
     return [r for r in people("pedda") if r["state"] == state and r["is_active"]]
 
 
-# ---------- D91: who decides a request (Pelli Pedda asks -> State Coordinator -> Regional Manager -> Super Admin) ----------
+# ---------- D91: who decides a request (Matchmaker asks -> State Coordinator -> Regional Manager -> Super Admin) ----------
 # A request waits at the first level that has someone in the post. If nobody there decides within ESCALATE_HOURS,
 # or the post is vacant, it moves up by itself. The Super Admin can decide any request at any time.
 ESCALATE_HOURS = 48
@@ -189,9 +258,9 @@ def waiting_for(u, own_only: bool = False) -> list:
 
 
 def how_label(u) -> str:
-    """Left-menu link to the person's own manual (D96): 'Super Admin Manual', 'Pelli Pedda Manual', ..."""
+    """Left-menu link to the person's own manual (D96): 'Super User Manual', 'Matchmaker Manual', ..."""
     if u["role"] >= db.ROLE_SUPER:
-        return "Super Admin Manual"
+        return "Super User Manual"
     if u["role"] == db.ROLE_ADMIN:
-        return f"{TITLES.get(u.get('staff_level'), 'Pelli Pedda')} Manual"
+        return f"{TITLES.get(u.get('staff_level'), 'Matchmaker')} Manual"
     return "How PKBS works"

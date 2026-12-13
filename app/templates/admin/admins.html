@@ -1,8 +1,8 @@
-{# Matchmaker (Pelli Pedda) management, Super Admin only: search, see their members, change roles,
+{# Matchmaker (Matchmaker) management, Super Admin only: search, see their members, change roles,
    and give or take away the location search. #}
 {% extends "base.html" %}{% block title %}Matchmakers{% endblock %}
 {% block content %}
-<h1>{{ PEDDALU }} · Matchmaker management</h1>{% include "admin/_nav.html" %}
+<h1>Matchmaker management</h1>{% include "admin/_nav.html" %}
 {% set kind = 'admins' %}{% set geo = true %}{% include "admin/_search_form.html" %}
 {% if searched %}
 <form method="post" action="{{ url_for('admin.bulk') }}">

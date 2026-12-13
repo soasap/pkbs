@@ -18,7 +18,7 @@ member0001 ... member0010: new families, not visited yet (test the $50 visit fee
                            matchmaker's fee request waiting in the Super Admin's "Your approval" list)
 member0011 ... member0020: cleared and free, ready to test a Premium payment (D79).
 Team structure (D89): 4 Regional Managers; a State Coordinator in every state except Wyoming, Vermont, North Dakota.
-Size (D98): 10,000 members and 1,000 Pelli Peddalu by default (python scripts/load_test_data.py --fresh);
+Size (D98): 10,000 members and 1,000 Matchmakers by default (python scripts/load_test_data.py --fresh);
 smaller: --members 1000 --admins 50. Drawn portraits (never real people), mixed heritage, check-ins,
 visits booked for tomorrow (member0006-0010), requests at every approval stage. 10,000 members take a while on Aiven.
 
@@ -429,7 +429,7 @@ with app.app_context():
         delete_member(uid, "self", rnd.choice(LEAVE_REASONS + [None]), "test data")
 
     # 3c2. matchmaker scenarios: a few can use the location search, a few are suspended (their families move
-    #      to other matchmakers in real life; here they just show as suspended on the Pelli Peddalu page)
+    #      to other matchmakers in real life; here they just show as suspended on the Matchmakers page)
     for i in range(1, N_ADMINS + 1):
         uid = ids[f"admin{i:03d}@example.com"]
         if i % 10 == 0:
