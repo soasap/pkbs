@@ -31,11 +31,17 @@ def password_problem(raw: str) -> str | None:
 
 
 # ---------- who is logged in ----------
+STAFF_IDLE_SECONDS = 30 * 60       # D82: matchmakers and the Super Admin log in again after 30 idle minutes
+
+
 def login_user(user: dict) -> None:
+    """Members stay logged in for 14 days. Staff (Admin, Super Admin) are asked for the password again
+    when the browser is closed or after 30 minutes with no activity (D82)."""
     session.clear()
-    session.permanent = True
+    session.permanent = user["role"] < 2
     session["uid"] = user["id"]
     session["sv"] = user["session_version"]
+    session["seen"] = int(time.time())
     db.execute("UPDATE pk_users SET last_login_at = ? WHERE id = ?", (db.now(), user["id"]))
 
 
@@ -50,8 +56,12 @@ def current_user():
         if uid:
             u = db.query("SELECT * FROM pk_users WHERE id = ?", (uid,), one=True)
             # A suspended account, or a password change, ends every session.
-            if u and u["is_active"] and u["session_version"] == session.get("sv"):
+            idle = int(time.time()) - session.get("seen", 0)
+            if u and u["is_active"] and u["session_version"] == session.get("sv") \
+                    and not (u["role"] >= 2 and idle > STAFF_IDLE_SECONDS):
                 g.user = u
+                if idle > 60:
+                    session["seen"] = int(time.time())     # refresh at most once a minute
             else:
                 session.clear()
     return g.user

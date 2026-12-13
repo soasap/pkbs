@@ -1200,3 +1200,36 @@ def test_founding_offer_banner_and_code_applied_at_checkout(client, monkeypatch)
     assert "allow_promotion_codes" not in FakeStripe.made
     post(client, "/plans/checkout", {"months": "6"})
     assert FakeStripe.made.get("allow_promotion_codes") is True and "discounts" not in FakeStripe.made
+
+
+def test_staff_must_log_in_again_after_30_idle_minutes_members_stay(client, monkeypatch):
+    """D82: Super Admin / Admin sessions end when the browser closes or after 30 idle minutes; members stay 14 days."""
+    from app.services import security
+    make_live_member(client, "boss@example.com", "Man", "Boss")
+    make_role("boss@example.com", db.ROLE_SUPER)
+    login(client, "boss@example.com")
+    assert client.get("/admin/").status_code == 200
+    real = security.time.time
+    monkeypatch.setattr(security.time, "time", lambda: real() + 31 * 60)
+    assert client.get("/admin/").status_code in (302, 401, 403)          # asked to log in again
+    monkeypatch.setattr(security.time, "time", real)
+    make_live_member(client, "w@example.com", "Woman", "Wren")
+    login(client, "w@example.com")
+    monkeypatch.setattr(security.time, "time", lambda: real() + 3 * 3600)
+    assert client.get("/dashboard").status_code == 200                    # a member is still logged in
+
+
+def test_login_map_counts_open_the_people_list_and_admin_menu_is_on_the_left(client):
+    """D83: Login map numbers open who logged in from there; staff pages draw the admin menu once, on the left."""
+    from app.services import geo  # noqa: F401
+    boss = make_live_member(client, "boss@example.com", "Man", "Boss")
+    make_role("boss@example.com", db.ROLE_SUPER)
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    db.execute("INSERT INTO pk_login_events (user_id, event_type, ip_hash, city, region, country, created_at) "
+               "VALUES (?, 'login', 'x', 'Albany', 'New York', 'United States', ?)", (w, db.now()))
+    login(client, "boss@example.com")
+    page = client.get("/admin/where").data
+    assert b"/admin/where/people?" in page
+    people = client.get("/admin/where/people?region=New+York&country=United+States&days=30").data
+    assert b"#%d" % w in people and b"/profile/%d" % w in people
+    assert page.count(b'class="tabs admin-groups"') == 1 and b'class="admin-side"' in page
