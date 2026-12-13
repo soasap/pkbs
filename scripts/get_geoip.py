@@ -14,6 +14,7 @@ import io
 import os
 import sys
 import tarfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -36,7 +37,12 @@ def main() -> int:
             TARGET.parent.mkdir(exist_ok=True)
             TARGET.write_bytes(tar.extractfile(member).read())
         print(f"GeoLite2: saved {TARGET} ({TARGET.stat().st_size // 1_000_000} MB).")
-    except Exception as e:                       # never break the build over the map
+    except urllib.error.HTTPError as e:          # never break the build over the map
+        hint = {401: "Account ID or license key is wrong, or the new key is not active yet (wait a few minutes)",
+                403: "this account is not allowed to download GeoLite2 (accept the GeoLite2 licence on maxmind.com)",
+                429: "too many downloads today, try again tomorrow"}.get(e.code, "MaxMind refused the download")
+        print(f"GeoLite2: download failed, HTTP {e.code}: {hint}. Map stays empty until the next build.")
+    except Exception as e:
         print(f"GeoLite2: download failed ({type(e).__name__}), map stays empty until the next build.")
     return 0
 
