@@ -1509,3 +1509,17 @@ def test_wedding_services_added_and_listed(client):
     html = client.get(f"/admin/weddings/{sid}").get_data(as_text=True)
     assert "Lotus Hall" in html and "Friends" in html and "$5,000" in html and "1 through PKBS vendors" in html
     assert "PKBS 1" in client.get("/admin/weddings?kind=done").get_data(as_text=True)
+
+
+def test_new_build_signs_everyone_out(app, client):
+    """D110: after a deploy (new BUILD_ID) everyone has to sign in again."""
+    make_live_member(client, "again2@example.com")
+    login(client, "again2@example.com")
+    assert client.get("/dashboard").status_code == 200
+    old = app.config["BUILD_ID"]
+    app.config["BUILD_ID"] = old + "-next"
+    try:
+        r = client.get("/dashboard")
+        assert r.status_code == 302 and "login" in r.headers["Location"]
+    finally:
+        app.config["BUILD_ID"] = old

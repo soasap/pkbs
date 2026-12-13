@@ -5,7 +5,7 @@ import time
 from datetime import timedelta
 from functools import wraps
 
-from flask import abort, flash, g, redirect, request, session, url_for
+from flask import abort, current_app, flash, g, redirect, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import db
@@ -43,6 +43,7 @@ def login_user(user: dict) -> None:
     session["sv"] = user["session_version"]
     session["seen"] = int(time.time())
     session["login_at"] = int(time.time())          # D97: shown in test-site problem reports
+    session["build"] = current_app.config.get("BUILD_ID")   # D110: a new deploy asks everyone to sign in again
     db.execute("UPDATE pk_users SET last_login_at = ? WHERE id = ?", (db.now(), user["id"]))
 
 
@@ -59,6 +60,7 @@ def current_user():
             # A suspended account, or a password change, ends every session.
             idle = int(time.time()) - session.get("seen", 0)
             if u and u["is_active"] and u["session_version"] == session.get("sv") \
+                    and session.get("build") == current_app.config.get("BUILD_ID") \
                     and not (u["role"] >= 2 and idle > STAFF_IDLE_SECONDS):
                 g.user = u
                 if idle > 60:

@@ -88,6 +88,9 @@ def create_app(test_config: dict | None = None) -> Flask:
     # the stylesheet's change time goes into its address, so browsers fetch the new one after every deploy
     css_file = os.path.join(app.static_folder, "css", "pkbs.css")
     css_v = str(int(os.path.getmtime(css_file))) if os.path.exists(css_file) else "1"
+    # D110: every new build (deploy) signs everyone out once. Render checks the code out fresh for each build, so the
+    # file time changes; the commit is added too. All workers of one build share the same value.
+    app.config.setdefault("BUILD_ID", f"{(os.getenv('RENDER_GIT_COMMIT') or 'local')[:12]}-{css_v}")
 
     @app.context_processor
     def _globals():

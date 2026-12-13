@@ -110,6 +110,7 @@ ENV_NOTES = {
     "TEST_SITE": ("Render test service only", "1 = this is the test copy: yellow TEST SITE banner and the Report a problem button."),
     "REPORT_TO": ("Render test service (optional)", "Where problem reports go; default contact@pkbs.com."),
     "RENDER": ("set by Render", "Tells scripts they run on Render (test-data scripts refuse)."),
+    "RENDER_GIT_COMMIT": ("set by Render", "The commit being run; part of the build number - a new build signs everyone out once (D110)."),
     "GITHUB_ACTIONS": ("set by GitHub", "Tests on GitHub."),
 }
 
