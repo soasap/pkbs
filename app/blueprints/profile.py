@@ -115,7 +115,8 @@ def my_photos():
 def photo(photo_id, size="thumb"):
     """Sends a photo only to someone allowed to see it."""
     me = current_user()
-    ph = db.query("SELECT id, user_id, status, data, thumb, kind FROM pk_photos WHERE id = ?", (photo_id,), one=True)
+    col = "data" if size == "full" else "thumb"          # D107: read only the size that is sent
+    ph = db.query(f"SELECT id, user_id, status, {col} AS img, kind FROM pk_photos WHERE id = ?", (photo_id,), one=True)
     if not ph:
         abort(404)
     owner = members.profile(ph["user_id"])
@@ -125,8 +126,7 @@ def photo(photo_id, size="thumb"):
             abort(404)
         if ph["kind"] == "parents" and not members.can_see_contact(me, owner):
             abort(404)                                   # D94: parents' photos only after both accept
-    data = ph["data"] if size == "full" else ph["thumb"]
-    resp = Response(bytes(data), mimetype="image/jpeg")
+    resp = Response(bytes(ph["img"]), mimetype="image/jpeg")
     resp.headers["Cache-Control"] = "private, max-age=3600"
     return resp
 

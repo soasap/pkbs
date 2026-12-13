@@ -161,12 +161,31 @@ def init_app(app):
         resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         if app.config["SESSION_COOKIE_SECURE"]:
             resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
-        if current_user():
-            resp.headers["Cache-Control"] = "no-store"   # Back button after logout shows nothing private
-        return resp
+        if current_user() and resp.mimetype == "text/html":
+            # Back button after logout shows nothing private. Only pages: pictures, styles and photos keep their
+            # own caching, so a browser does not fetch them again on every page (D107 speed).
+            resp.headers["Cache-Control"] = "no-store"
+        return _gzip(resp)
 
     @app.context_processor
     def _ctx():
         u = current_user()
         return {"me": u, "csrf_token": csrf_token, "is_premium": is_premium(u),
                 "ROLE_ADMIN": db.ROLE_ADMIN, "ROLE_SUPER": db.ROLE_SUPER}
+
+
+def _gzip(resp):
+    """D107 speed: pages travel about 4 times smaller when the browser accepts gzip (every browser does)."""
+    import gzip
+    from flask import request
+    if (resp.direct_passthrough or resp.status_code < 200 or resp.status_code >= 300 or "Content-Encoding" in resp.headers
+            or resp.mimetype not in ("text/html", "application/json", "text/css", "application/javascript")
+            or "gzip" not in (request.headers.get("Accept-Encoding") or "").lower()):
+        return resp
+    data = resp.get_data()
+    if len(data) < 1500:
+        return resp
+    resp.set_data(gzip.compress(data, compresslevel=5))
+    resp.headers["Content-Encoding"] = "gzip"
+    resp.headers["Vary"] = "Accept-Encoding"
+    return resp

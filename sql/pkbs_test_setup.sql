@@ -619,6 +619,7 @@ CALL pk_add_index('pk_users', 'pk_idx_users_joined', '(created_at)');
 CALL pk_add_index('pk_users', 'pk_idx_users_seen', '(last_login_at)');
 CALL pk_add_index('pk_requests', 'pk_idx_requests_open', '(status, stage, asked_at)');
 CALL pk_add_index('pk_stories', 'pk_idx_stories_place', '(state, status)');
+CALL pk_add_index('pk_photos', 'pk_idx_photos_main', '(user_id, status, kind, is_main, id)');
 
 DROP PROCEDURE pk_add_column;
 DROP PROCEDURE pk_add_index;

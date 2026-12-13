@@ -181,6 +181,7 @@ def selfie():
 def check_selfies():
     rows = db.query("SELECT s.user_id, s.created_at, p.first_name, p.gender FROM pk_selfies s "
                     "JOIN pk_profiles p ON p.user_id = s.user_id ORDER BY s.id LIMIT 40")
+    members.main_photo_ids([r["user_id"] for r in rows])
     for r in rows:
         r["photo"] = members.main_photo_id(r["user_id"])
     return render_template("extras/check_selfies.html", rows=rows)
@@ -260,6 +261,7 @@ def today():
     if me["role"] >= db.ROLE_ADMIN:
         return render_template("extras/today.html", cards=[], staff=True)
     rows = picks.today(me) if p and p["status"] == "approved" else []
+    members.main_photo_ids([r["user_id"] for r in rows])
     cards = [members.card(r) | {"photo": members.main_photo_id(r["user_id"]) if r["photo_visibility"] == "members" else None}
              for r in rows]
     return render_template("extras/today.html", cards=cards, staff=False, approved=p and p["status"] == "approved")

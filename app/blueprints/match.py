@@ -20,6 +20,7 @@ def _needs_live_profile(me):
 
 
 def _cards(rows):
+    members.main_photo_ids([r["user_id"] for r in rows])      # D107: all photos for the page in one query
     out = []
     for r in rows:
         c = members.card(r)

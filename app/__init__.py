@@ -30,6 +30,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         SITE_URL=os.getenv("SITE_URL", "http://127.0.0.1:5000").rstrip("/"),
         SITE_NAME=os.getenv("SITE_NAME", "PKBS"),
         MAX_CONTENT_LENGTH=8 * 1024 * 1024,          # photo uploads
+        SEND_FILE_MAX_AGE_DEFAULT=60 * 60 * 24,      # D107: browsers keep pictures for a day (the CSS address changes on every deploy)
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=on_render,
@@ -45,7 +46,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     from app import db
     from app.services import org, security, site_switch
 
-    app.teardown_appcontext(db.close)
+    app.teardown_appcontext(db.release)   # D107: MySQL connection kept for the next page
     security.init_app(app)
     site_switch.init_app(app)          # Coming Soon page until pk_site_switch.live = TRUE
 

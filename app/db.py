@@ -6,6 +6,8 @@ MySQL. Text from visitors never becomes part of the SQL itself.
 """
 import os
 import sqlite3
+import threading
+import time
 from datetime import date, datetime, timezone
 
 from flask import current_app, g
@@ -48,24 +50,95 @@ def _connect():
     hostport, name = hostpart.split("/", 1)
     host, port = (hostport.split(":") + ["3306"])[:2]
     args = dict(host=host, port=int(port), user=user, password=password, database=name.split("?")[0],
-                charset="utf8mb4", cursorclass=pymysql.cursors.DictCursor, autocommit=False, connect_timeout=10)
+                charset="utf8mb4", cursorclass=pymysql.cursors.DictCursor, autocommit=True, connect_timeout=10)
     ca = os.getenv("DB_SSL_CA")
     if ca:
         args["ssl"] = {"ca": ca}
     return pymysql.connect(**args)
 
 
+# D107 speed: on MySQL each worker thread keeps its connection open between page loads. Opening a new
+# encrypted connection to Aiven costs several trips across the internet on every page; reusing one costs none.
+# A connection that sat idle for a minute is checked (ping) first; one that broke is opened again.
+# Autocommit is on: every statement is saved by itself (the app never needed longer transactions), so each
+# page sees the newest data and no COMMIT trip is needed.
+_POOL = threading.local()
+IDLE_CHECK_SECONDS = 60
+_GONE = (0, 2006, 2013, 2055)                    # MySQL "server has gone away" / "lost connection" codes
+
+
+def _checkout():
+    url = current_app.config["DB_URL"]
+    c = getattr(_POOL, "c", None)
+    if c is not None and getattr(_POOL, "url", None) == url:
+        if time.time() - getattr(_POOL, "used", 0) > IDLE_CHECK_SECONDS:
+            try:
+                c.ping(reconnect=True)
+            except Exception:                        # noqa: BLE001  open a fresh one below
+                c = None
+        if c is not None:
+            _POOL.used = time.time()
+            return c
+    c = _connect()
+    _POOL.c, _POOL.url, _POOL.used = c, url, time.time()
+    return c
+
+
+def _drop_pooled():
+    c = getattr(_POOL, "c", None)
+    _POOL.c = None
+    if c is not None:
+        try:
+            c.close()
+        except Exception:                            # noqa: BLE001
+            pass
+
+
 def conn():
     if "pkbs_db" not in g:
-        g.pkbs_db = _connect()
+        g.pkbs_db = _checkout() if _is_mysql() else _connect()
     return g.pkbs_db
 
 
-def close(_exc=None):
+def release(exc=None):
+    """End of a page: MySQL keeps its connection for the next page (dropped after an error); SQLite closes."""
     c = g.pop("pkbs_db", None)
+    if c is None:
+        return
+    if _is_mysql():
+        if exc is not None:
+            _drop_pooled()
+        return
+    if not current_app.config["DB_URL"].startswith("sqlite:///:memory:") and current_app.config["DB_URL"] != "sqlite://":
+        c.close()
+
+
+def close(_exc=None):
+    """Really close the connection (scripts use this to start again after a dropped connection)."""
+    c = g.pop("pkbs_db", None)
+    if _is_mysql():
+        _drop_pooled()
+        return
     if c is not None and not current_app.config["DB_URL"].startswith("sqlite:///:memory:") \
             and current_app.config["DB_URL"] != "sqlite://":
         c.close()
+
+
+def _run(q, params):
+    """Run one statement; if a kept MySQL connection turned out to be dead, open a new one and try once more."""
+    try:
+        cur = conn().cursor()
+        cur.execute(_sql(q), tuple(params))
+        return cur
+    except Exception as e:                           # noqa: BLE001
+        code = e.args[0] if getattr(e, "args", None) and isinstance(e.args[0], int) else None
+        if not _is_mysql() or code not in _GONE:
+            raise
+        g.pop("pkbs_db", None)
+        _drop_pooled()
+        cur = conn().cursor()
+        cur.execute(_sql(q), tuple(params))
+        return cur
 
 
 def _sql(q: str) -> str:
@@ -77,9 +150,7 @@ def _row(r):
 
 
 def query(q, params=(), one=False):
-    c = conn()
-    cur = c.cursor()
-    cur.execute(_sql(q), tuple(params))
+    cur = _run(q, params)
     if one:
         return _row(cur.fetchone())
     return [_row(r) for r in cur.fetchall()]
@@ -91,10 +162,9 @@ def scalar(q, params=()):
 
 
 def execute(q, params=()):
-    c = conn()
-    cur = c.cursor()
-    cur.execute(_sql(q), tuple(params))
-    c.commit()
+    cur = _run(q, params)
+    if not _is_mysql():                              # MySQL saves by itself (autocommit, D107)
+        conn().commit()
     return cur.lastrowid
 
 
@@ -704,6 +774,8 @@ INDEXES = [
     "CREATE INDEX pk_idx_users_seen ON pk_users (last_login_at)",
     "CREATE INDEX pk_idx_requests_open ON pk_requests (status, stage, asked_at)",
     "CREATE INDEX pk_idx_stories_place ON pk_stories (state, status)",
+    # main photo of each card read from the index alone - the photo bytes are never touched
+    "CREATE INDEX pk_idx_photos_main ON pk_photos (user_id, status, kind, is_main, id)",
 ]
 
 

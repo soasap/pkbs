@@ -38,9 +38,25 @@ def profile(uid):
                     "WHERE p.user_id = ?", (uid,), one=True)
 
 
+def main_photo_ids(uids) -> dict:
+    """D107: {uid: main approved photo id or None} for a whole page of cards in one query (remembered for the page)."""
+    from app.services.org import _memo
+    memo = _memo("photo")
+    need = [u for u in {x for x in uids if x} if u not in memo]
+    for k in range(0, len(need), 500):
+        part = need[k:k + 500]
+        for r in db.query("SELECT user_id, id FROM pk_photos WHERE user_id IN (" + ",".join("?" * len(part)) + ") "
+                          "AND (kind IS NULL OR kind = 'self') AND status = 'approved' ORDER BY is_main DESC, id", tuple(part)):
+            memo.setdefault(r["user_id"], r["id"])         # the first row per member is the main photo
+        for u in part:
+            memo.setdefault(u, None)
+    return {u: memo.get(u) for u in uids if u}
+
+
 def main_photo_id(uid, approved_only=True):
-    q = "SELECT id FROM pk_photos WHERE user_id = ? AND (kind IS NULL OR kind = 'self')" + \
-        (" AND status = 'approved'" if approved_only else "")
+    if approved_only:
+        return main_photo_ids([uid]).get(uid)
+    q = "SELECT id FROM pk_photos WHERE user_id = ? AND (kind IS NULL OR kind = 'self')"
     return db.scalar(q + " ORDER BY is_main DESC, id LIMIT 1", (uid,))
 
 
