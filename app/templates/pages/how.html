@@ -2,6 +2,7 @@
 {% extends "base.html" %}{% block title %}How it works{% endblock %}
 {% block content %}
 <h1>{{ t('How PKBS works') }}</h1>
+<p><a class="btn small gold" href="{{ url_for('main.guide') }}" download>📘 {{ t('Download the guide (PDF)') }}</a></p>
 <section class="pillars">
   <div class="pillar p1"><h3 lang="te">పెళ్ళిచూపులు</h3><p class="en">{{ t('Meet the right match') }}</p>
     <p>{{ t('Matches that fit your wishes and theirs, both ways. Search by state, language, religion, community and more.') }}</p></div>

@@ -1,0 +1,44 @@
+{# D88/D91: "Needs your approval" - State Coordinator, then Regional Manager, then Super Admin (moves up by itself
+   after {{ hours }} hours or when a post is vacant). A Pelli Pedda asks (for now: a family's home-visit fee,
+   with a note); the Super Admin reads the note and the latest log lines, sets the amount and approves or declines. #}
+{% extends "base.html" %}{% block title %}Needs your approval{% endblock %}
+{% block content %}
+<h1>✅ Needs your approval</h1>{% include "admin/_nav.html" %}
+<p class="muted small">Read what the {{ PEDDA }} wrote, open the profile if you need more, set the amount and approve.
+  Requests go to the State Coordinator first, then the Regional Manager, then the Super Admin. If nobody decides within
+  {{ hours }} hours, or the post is vacant, a request moves up by itself. A higher level can decide anything below it.
+  The usual home-visit fee is <b>${{ site_fee }}</b> (change it on <a href="{{ url_for('billing.plans') }}#visit">Plans</a>).
+  {% if me.role >= ROLE_SUPER %}{% set esc = approvals_n - (rows|selectattr('stage', 'equalto', 'super')|list|length) %}{% endif %}{% if me.role >= ROLE_SUPER and esc > 0 %}Also <a href="{{ url_for('admin.escalations') }}"><b>{{ esc }}</b> customer(s) to validate again</a>.{% endif %}</p>
+
+{% for r in rows %}
+<form class="card stack approval" id="r{{ r.id }}" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rid" value="{{ r.id }}">
+  <div class="row" style="justify-content:space-between">
+    <b>{{ r.what }} · <a href="{{ url_for('profile.view', uid=r.member_id) }}#checks">{{ r.ref }} {{ r.first_name or '' }} {{ r.last_name or '' }}</a></b>
+    <span class="small muted">{{ r.city or '' }}{{ ', ' if r.city and r.state }}{{ r.state or '' }}</span>
+  </div>
+  <div class="small"><span class="pill">Waiting for: {{ r.stage_name }}</span> Asked by <b>{{ r.asked_name or r.asked_email or '—' }}</b> on {{ (r.asked_at|string)[:16] }} UTC ·
+    suggests <b>${{ r.amount if r.amount is not none else '—' }}</b></div>
+  {% if r.note %}<blockquote class="small" style="margin:0;padding:8px 12px;border-left:3px solid #c9a227;background:#fffaf0">{{ r.note }}</blockquote>{% endif %}
+  {% if r.log %}<details class="small"><summary>Latest customer log</summary>
+    {% for l in r.log %}<div>{{ (l.created_at|string)[:16] }} · {{ l.body }}</div>{% endfor %}</details>{% endif %}
+  <div class="row">
+    <label class="small">Amount $ <input name="amount" inputmode="numeric" pattern="[0-9]*" style="width:90px" value="{{ r.amount if r.amount is not none else site_fee }}" aria-label="Amount in dollars"></label>
+    <input name="reply" maxlength="500" placeholder="Reply to the {{ PEDDA }} (optional)" style="flex:1;min-width:200px" aria-label="Reply">
+    <button class="btn small gold" name="action" value="approve">Yes, approve</button>
+    <button class="btn small line" name="action" value="decline">Decline</button>
+    {% if r.stage != 'super' %}<button class="btn small line" name="action" value="up" title="Send to the next level">Pass up ▲</button>{% endif %}
+  </div>
+</form>
+{% else %}<div class="card">Nothing waiting for you today. 🎉</div>{% endfor %}
+
+{% if done %}<h2 style="margin-top:20px">Recently decided</h2>
+<div class="card" style="overflow-x:auto"><table class="table small">
+  <tr><th>When (UTC)</th><th>What</th><th>Family</th><th>Asked</th><th>Decided</th><th>Reply</th></tr>
+  {% for d in done %}<tr><td>{{ (d.decided_at|string)[:16] }}</td><td>{{ kinds.get(d.kind, d.kind) }}</td>
+    <td><a href="{{ url_for('profile.view', uid=d.member_id) }}">{{ d.first_name or '' }} {{ d.last_name or '' }}</a></td>
+    <td>${{ d.amount if d.amount is not none else '—' }}</td>
+    <td>{% if d.status == 'approved' %}<span class="pill ok">${{ d.decided_amount }}</span>{% else %}<span class="pill bad">Declined</span>{% endif %}</td>
+    <td>{{ d.reply or '' }}</td></tr>{% endfor %}
+</table></div>{% endif %}
+{% endblock %}

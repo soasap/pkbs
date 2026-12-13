@@ -63,7 +63,49 @@ def mark_visit(uid):
     _log(uid, "visit", "Home visit done. " + (note or "Family met in person; details checked."))
     security.audit("home_visit", uid)
     flash("Home visit saved. The 'Visited at home' seal now shows on the profile.")
+    if not members.refresh_cleared(uid) and members.checks_needed(uid):
+        flash("Still to tick before this family can use PKBS: " + (", ".join(members.checks_needed(uid)) or "nothing") + ".")
     return redirect(url_for("profile.view", uid=uid) + "#log")
+
+
+# ---------- D95: visit check-in ("Arrived" / "Done" on the matchmaker's phone) ----------
+@bp.route("/checkin/<int:uid>", methods=["POST"])
+@role_required(db.ROLE_ADMIN)
+def visit_checkin(uid):
+    """Arrived: saves the time and, if the phone allows it, the location once. Done: saves the end time (visit length).
+    Only the family's own matchmaker or someone above them."""
+    from app.blueprints.admin import looks_after
+    me = current_user()
+    if not members.profile(uid):
+        abort(404)
+    if not looks_after(me, uid):
+        abort(403)
+    if request.form.get("action") == "done":
+        c = db.query("SELECT id, arrived_at FROM pk_visit_checkins WHERE member_id = ? AND done_at IS NULL "
+                     "ORDER BY id DESC LIMIT 1", (uid,), one=True)
+        if not c:
+            flash("Press Arrived first.")
+        else:
+            db.execute("UPDATE pk_visit_checkins SET done_at = ? WHERE id = ?", (db.now(), c["id"]))
+            start = c["arrived_at"] if not isinstance(c["arrived_at"], str) else datetime.fromisoformat(c["arrived_at"])
+            mins = max(1, int((db.now() - start).total_seconds() // 60))
+            _log(uid, "visit", f"Visit check-out: {mins} minutes at the home.")
+            flash(f"Visit finished: {mins} minutes. Now tick the checks and mark the home visit done.")
+    else:
+        def num(k, lo, hi):
+            try:
+                v = float(request.form.get(k, ""))
+                return v if lo <= v <= hi else None
+            except ValueError:
+                return None
+        lat, lng, acc = num("lat", -90, 90), num("lng", -180, 180), num("acc", 0, 100000)
+        db.execute("INSERT INTO pk_visit_checkins (member_id, staff_id, arrived_at, lat, lng, accuracy_m) VALUES (?, ?, ?, ?, ?, ?)",
+                   (uid, me["id"], db.now(), round(lat, 6) if lat is not None else None,
+                    round(lng, 6) if lng is not None else None, int(acc) if acc is not None else None))
+        _log(uid, "visit", "Visit check-in: arrived" + (" (location saved)" if lat is not None else " (no location)") + ".")
+        flash("Arrived saved" + (" with your location." if lat is not None else ". Your phone did not share the location."))
+    security.audit("visit_checkin", uid, request.form.get("action", "arrived"))
+    return redirect(url_for("profile.view", uid=uid) + "#visit")
 
 
 # ---------- D49: parents' login ----------
@@ -417,6 +459,34 @@ def _slot_time(s):
     return datetime.fromisoformat(v) if isinstance(v, str) else v
 
 
+def send_visit_reminders() -> int:
+    """D95: the day before a booked home visit, remind the family and the matchmaker by email (once per visit).
+    Run by the morning cron job (scripts/send_daily_matches.py)."""
+    tomorrow = date.today() + timedelta(days=1)
+    rows = db.query("SELECT s.id, s.starts_at, s.member_id, s.admin_id, u.email, a.email AS mm_email, p.first_name, "
+                    "p.family_city, p.family_state, p.city, p.state FROM pk_visit_slots s JOIN pk_users u ON u.id = s.member_id "
+                    "LEFT JOIN pk_users a ON a.id = s.admin_id LEFT JOIN pk_profiles p ON p.user_id = s.member_id "
+                    "WHERE s.status = 'booked' AND s.reminded_at IS NULL")
+    sent = 0
+    for r in rows:
+        when = _slot_time(r)
+        if when.date() != tomorrow:
+            continue
+        nice = when.strftime("%A %d %B, %I:%M %p")
+        mailer.send(r["email"], "Reminder: your PKBS home visit is tomorrow", "personal", sender="PKBS",
+                    message=f"Namaste! Your matchmaker visits your family tomorrow, {nice}. Please have the parents at home "
+                            "and keep the original documents ready to show: photo ID, proof of date of birth, visa or "
+                            "citizenship, job (offer letter or work badge) and education. Nothing is copied or kept.")
+        if r["mm_email"]:
+            place = ", ".join(x for x in (r["family_city"] or r["city"], r["family_state"] or r["state"]) if x)
+            mailer.send(r["mm_email"], f"Tomorrow: home visit {r['first_name'] or ''} ({members.ref(r['member_id'])})",
+                        "personal", sender="PKBS", message=f"Reminder: home visit tomorrow, {nice}, in {place}. "
+                        "Press Arrived on the profile when you reach the home and Done when you leave.")
+        db.execute("UPDATE pk_visit_slots SET reminded_at = ? WHERE id = ?", (db.now(), r["id"]))
+        sent += 1
+    return sent
+
+
 def booked_visit(uid: int):
     """The member's booked (not yet done) home visit, with the matchmaker's first name."""
     return db.query("SELECT s.*, p.first_name AS mm_name FROM pk_visit_slots s LEFT JOIN pk_profiles p ON p.user_id = s.admin_id "
@@ -501,6 +571,9 @@ def book_visit():
     if me["role"] != db.ROLE_MEMBER:
         abort(404)
     mine = booked_visit(me["id"])
+    if not mine and not members.visit_unlocked(me["id"]):        # D87: the visit fee comes first
+        flash("Please pay the home-visit fee first. Then you can choose a time.")
+        return redirect(url_for("billing.plans") + "#visit")
     if request.method == "POST":
         if request.form.get("action") == "cancel" and mine:
             db.execute("UPDATE pk_visit_slots SET status = 'open', member_id = NULL, booked_at = NULL WHERE id = ?", (mine["id"],))

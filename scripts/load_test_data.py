@@ -13,12 +13,20 @@ What it adds (every email ends in @example.com, every password is  demo12345):
                         mostly approved profiles, plus some waiting, draft, rejected, hidden and suspended
     plus interests, shortlists, profile views, chats, blocks, reports, login places, and 30 members who left.
 It also sets pk_site_switch.live = TRUE in this database so the full site opens on the laptop.
-member0001 ... member0020 are free, approved and home-visited, ready to test a Premium payment (D79).
+Home visit and checks (D86-D88): approved members are visited, checked and cleared, except
+member0001 ... member0010: new families, not visited yet (test the $50 visit fee and booking; 0001-0005 also have a
+                           matchmaker's fee request waiting in the Super Admin's "Needs your approval" list)
+member0011 ... member0020: cleared and free, ready to test a Premium payment (D79).
+Team structure (D89): 4 Regional Managers; a State Coordinator in every state except Wyoming, Vermont, North Dakota.
+Size (D98): 10,000 members and 1,000 Pelli Peddalu by default (python scripts/load_test_data.py --fresh);
+smaller: --members 1000 --admins 50. Drawn portraits (never real people), mixed heritage, check-ins,
+visits booked for tomorrow (member0006-0010), requests at every approval stage. 10,000 members take a while on Aiven.
 
 Safety: it refuses to run on Render, and refuses any MySQL database that is not DATABASE_URL_TEST.
 """
 import os
 import random
+import re
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -33,8 +41,16 @@ if os.getenv("RENDER"):
 from app import create_app, db  # noqa: E402
 from app.services import choices as C, security  # noqa: E402
 
-N_ADMINS = 50
-N_MEMBERS = 1000
+def _arg(name, default):
+    """--members 10000 / --admins 1000 on the command line (D98); defaults below."""
+    if name in sys.argv and sys.argv.index(name) + 1 < len(sys.argv):
+        return int(sys.argv[sys.argv.index(name) + 1])
+    return default
+
+
+N_ADMINS = _arg("--admins", 1000)
+N_MEMBERS = _arg("--members", 10000)
+SCALE = max(1, N_MEMBERS // 1000)          # interests, chats, views grow with the number of members
 PASSWORD = "demo12345"
 rnd = random.Random(2026)            # same data every time you run it
 
@@ -180,12 +196,79 @@ PROFILE_COLS = ("user_id, status, reject_reason, hidden, created_for, first_name
                 "updated_at, approved_at")
 
 
+_INSERT = re.compile(r"^(\s*INSERT INTO .+?\bVALUES\s*)(\(.*\))\s*$", re.S | re.I)
+_UPDATE = re.compile(r"^\s*UPDATE (\w+) SET (.+?) WHERE (\w+) = \?\s*$", re.S)
+
+
+def _dropped(e) -> bool:
+    """True for MySQL 'server has gone away' / 'lost connection' (2006 / 2013)."""
+    return type(e).__name__ == "OperationalError" and bool(e.args) and e.args[0] in (2006, 2013)
+
+
+def _run_many(sql, rows):
+    """One executemany + commit. If Aiven drops the connection, reconnect and try once more: nothing was committed
+    for the failed call, so trying again is safe."""
+    for attempt in (1, 2):
+        try:
+            cur = db.conn().cursor()
+            cur.executemany(db._sql(sql), rows)
+            db.conn().commit()
+            return
+        except Exception as e:                       # noqa: BLE001
+            if attempt == 2 or not _dropped(e):
+                raise
+            print("  connection dropped, reconnecting...", flush=True)
+            db.close()
+
+
 def many(sql, rows):
-    """Insert many rows in one go (fast on Aiven too)."""
-    if rows:
+    """Insert or update many rows in one go, fast on Aiven too.
+    INSERTs are sent as big multi-row statements. On MySQL, 'UPDATE t SET a = ?, b = ? WHERE key = ?' would be one
+    round trip per row (very slow over the internet), so the new values go into a temporary table in big chunks and
+    one UPDATE ... JOIN applies them all (D98)."""
+    if not rows:
+        return
+    ins = _INSERT.match(sql)
+    if ins and db._is_mysql():
+        # build real multi-row INSERTs ourselves: pymysql only does that when VALUES holds nothing but ?, and
+        # some of ours have fixed values (like 1 or NULL) - without this, every row was its own trip to Aiven
+        head, one = ins.groups()
+        step = 100 if "pk_photos" in sql else 1000
+        for k in range(0, len(rows), step):
+            part = rows[k:k + step]
+            _run_many(head + ", ".join([one] * len(part)), [tuple(v for r in part for v in r)])
+        print(f"  {len(rows)} rows -> {head.split('(')[0].replace('INSERT INTO', '').strip()}", flush=True)
+        return
+    m = _UPDATE.match(sql)
+    if not (m and db._is_mysql()):
+        for k in range(0, len(rows), 2000):
+            _run_many(sql, rows[k:k + 2000])
+        return
+    table, sets, key = m.groups()
+    cols = [part.split("=")[0].strip() for part in sets.split(",")]
+
+    def bulk():
         cur = db.conn().cursor()
-        cur.executemany(db._sql(sql), rows)
+        cur.execute("DROP TEMPORARY TABLE IF EXISTS pk_tmp_bulk")
+        # a primary key, because Aiven refuses tables without one
+        cur.execute(f"CREATE TEMPORARY TABLE pk_tmp_bulk (PRIMARY KEY ({key})) "
+                    f"SELECT {key}, {', '.join(cols)} FROM {table} WHERE 1 = 0")
+        ins = db._sql(f"INSERT INTO pk_tmp_bulk ({', '.join(cols)}, {key}) VALUES ({', '.join('?' * (len(cols) + 1))})")
+        for k in range(0, len(rows), 2000):
+            cur.executemany(ins, rows[k:k + 2000])
+        cur.execute(f"UPDATE {table} t JOIN pk_tmp_bulk x ON t.{key} = x.{key} SET " +
+                    ", ".join(f"t.{c} = x.{c}" for c in cols))
+        cur.execute("DROP TEMPORARY TABLE IF EXISTS pk_tmp_bulk")
         db.conn().commit()
+
+    try:
+        bulk()
+    except Exception as e:                           # noqa: BLE001  dropped connection: temp table gone, start again
+        if not _dropped(e):
+            raise
+        print("  connection dropped, reconnecting...", flush=True)
+        db.close()
+        bulk()
 
 
 app = create_app()
@@ -193,12 +276,25 @@ with app.app_context():
     url = app.config["DB_URL"]
     if not url.startswith("sqlite") and url != os.getenv("DATABASE_URL_TEST"):
         sys.exit("Refusing: this is not the TEST database. Put DATABASE_URL_TEST in .env first.")
-    if url.startswith("sqlite"):
-        db.create_schema()
+    if not url.startswith("sqlite"):                 # the database NAME must say test (never pkbs, the live one)
+        dbname = db.scalar("SELECT DATABASE() AS n") or ""
+        if "test" not in dbname.lower():
+            sys.exit(f"Refusing: DATABASE_URL_TEST points to the database '{dbname}', which is not a test database. "
+                     "Fix .env so it ends with /pkbs_test, then try again. Nothing was changed.")
+    db.create_schema()          # adds any missing table or column first (test database only, never live)
+    if not url.startswith("sqlite"):
+        dbname = db.scalar("SELECT DATABASE() AS n")
+        have = {(r["TABLE_NAME"], r["COLUMN_NAME"]) for r in db.query(
+            "SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()")}
+        missing = [f"{t}.{c}" for t, c, _ in db.ADDED_COLUMNS if (t, c) not in have]
+        print(f"Database: {dbname}. Missing columns after the check: {', '.join(missing) or 'none'}", flush=True)
+        if missing:
+            sys.exit("Stopping: run sql/pkbs_test_setup.sql in Workbench (PKBS Test), then try again.")
+    print("Tables and columns checked.", flush=True)
 
     if "--fresh" in sys.argv:
         db.execute("DELETE FROM pk_users WHERE email LIKE ?", ("%@example.com",))   # links clean up by CASCADE
-        print("Old test data removed.")
+        print("Old test data removed.", flush=True)
     if db.scalar("SELECT COUNT(*) AS n FROM pk_users WHERE email = ?", ("superadmin@example.com",)):
         print("Test data is already there. Use --fresh to rebuild it.")
         sys.exit(0)
@@ -248,10 +344,13 @@ with app.app_context():
         "SELECT user_id, LOWER(city) AS city, state FROM pk_profiles WHERE user_id IN "
         "(SELECT id FROM pk_users WHERE role = 1 AND email LIKE ?)", ("%@example.com",))}
     links = []
+    by_city, by_state = {}, {}
+    for a in admins:
+        by_city.setdefault((a["city"], a["state"]), []).append(a)
+        by_state.setdefault(a["state"], []).append(a)
     for uid, _w, _s in member_ids:
         city, state = where_of.get(uid, (None, None))
-        pool = ([a for a in admins if a["city"] == city and a["state"] == state]
-                or [a for a in admins if a["state"] == state] or admins)
+        pool = by_city.get((city, state)) or by_state.get(state) or admins
         best = min(pool, key=lambda a: (load[a["id"]], a["id"]))
         load[best["id"]] += 1
         links.append((best["id"], uid))
@@ -261,7 +360,7 @@ with app.app_context():
     women = [u for u, w, s in member_ids if w and s == "approved"]
     men = [u for u, w, s in member_ids if not w and s == "approved"]
     pairs = set()
-    while len(pairs) < 6000:
+    while len(pairs) < 6000 * SCALE:
         a, b = rnd.choice(women), rnd.choice(men)
         pairs.add((a, b) if rnd.random() < 0.5 else (b, a))
     interests = []
@@ -273,7 +372,7 @@ with app.app_context():
 
     accepted = [(a, b) for a, b, st, *_ in interests if st == "accepted"]
     msgs = []
-    for a, b in rnd.sample(accepted, min(400, len(accepted))):
+    for a, b in rnd.sample(accepted, min(400 * SCALE, len(accepted))):
         t = now - timedelta(days=rnd.randint(0, 20))
         for k in range(rnd.randint(2, 6)):
             frm, to = (a, b) if k % 2 == 0 else (b, a)
@@ -288,10 +387,10 @@ with app.app_context():
         return list(out)
 
     many("INSERT INTO pk_shortlist (user_id, target_id, created_at) VALUES (?, ?, ?)",
-         [(a, b, now - timedelta(days=rnd.randint(0, 30))) for a, b in random_links(3000)])
+         [(a, b, now - timedelta(days=rnd.randint(0, 30))) for a, b in random_links(3000 * SCALE)])
     many("INSERT INTO pk_views (viewer_id, viewed_id, viewed_at) VALUES (?, ?, ?)",
-         [(a, b, now - timedelta(hours=rnd.randint(1, 900))) for a, b in random_links(8000)])
-    blocks = random_links(40)
+         [(a, b, now - timedelta(hours=rnd.randint(1, 900))) for a, b in random_links(8000 * SCALE)])
+    blocks = random_links(40 * SCALE)
     many("INSERT INTO pk_blocks (user_id, target_id, created_at) VALUES (?, ?, ?)", [(a, b, now) for a, b in blocks])
     many("INSERT INTO pk_reports (reporter_id, target_id, reason, details, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
          [(a, b, rnd.choice(C.REPORT_REASONS), "Made-up report for testing.", rnd.choice(["open", "open", "dismissed"]),
@@ -325,7 +424,8 @@ with app.app_context():
 
     # 3c. thirty members leave, so the Super Admin's "Members who left" page has something to show
     from app.blueprints.auth import LEAVE_REASONS, delete_member
-    for uid in rnd.sample([u for u, _w, s in member_ids if s == "approved"], 30):
+    named = {ids.get(f"member{i:04d}@example.com") for i in range(1, 21)}       # member0001-0020 are used below
+    for uid in rnd.sample([u for u, _w, s in member_ids if s == "approved" and u not in named], 30):
         delete_member(uid, "self", rnd.choice(LEAVE_REASONS + [None]), "test data")
 
     # 3c2. matchmaker scenarios: a few can use the location search, a few are suspended (their families move
@@ -374,13 +474,139 @@ with app.app_context():
          "family_city = ?, family_location = ?, father_caste = ?, mother_caste = ?, brothers = ?, brothers_detail = ?, "
          "brothers_married = ?, sisters = ?, sisters_detail = ?, sisters_married = ? WHERE user_id = ?", rows)
 
-    # 3d. payment testing (D79): member0001 ... member0020 are free, approved and already home-visited,
-    #     so they can press the Premium buttons on the Plans page and pay with Stripe's test card.
-    pay_ids = [ids[f"member{i:04d}@example.com"] for i in range(1, 21)]
-    for uid in pay_ids:
+    # 3d. home visit + document checks (D86/D87): every approved member is visited, checked and cleared ...
+    approved = db.query("SELECT p.user_id, u.admin_id FROM pk_profiles p JOIN pk_users u ON u.id = p.user_id "
+                        "WHERE u.role = 1 AND p.status = 'approved'")
+    sup = ids["superadmin@example.com"]
+    many("UPDATE pk_profiles SET visited_at = ?, visited_by = ?, cleared_at = ? WHERE user_id = ?",
+         [(now, r["admin_id"] or sup, now, r["user_id"]) for r in approved])
+    many("INSERT INTO pk_checks (member_id, item, note, checked_by, checked_at) VALUES (?, ?, NULL, ?, ?)",
+         [(r["user_id"], item, r["admin_id"] or sup, now) for r in approved
+          for item in ("id", "birth", "visa", "job", "education", "marital")])
+    db.execute("UPDATE pk_site_switch SET visit_fee = 50 WHERE id = 1")
+
+    # ... except member0001 ... member0010: new families who still have to pay the $50 visit fee and be visited.
+    for i in range(1, 11):
+        uid = ids[f"member{i:04d}@example.com"]
+        db.execute("UPDATE pk_users SET plan = 'free', plan_until = NULL, is_active = 1, visit_fee = NULL, "
+                   "visit_paid_at = NULL WHERE id = ?", (uid,))
+        db.execute("UPDATE pk_profiles SET status = 'approved', hidden = 0, visited_at = NULL, visited_by = NULL, "
+                   "cleared_at = NULL WHERE user_id = ?", (uid,))
+        db.execute("DELETE FROM pk_checks WHERE member_id = ?", (uid,))
+        if i <= 5:                                   # D88: a matchmaker asks the Super Admin for a different fee
+            asked = db.scalar("SELECT admin_id FROM pk_users WHERE id = ?", (uid,)) or ids["admin001@example.com"]
+            db.execute("INSERT INTO pk_requests (member_id, kind, amount, note, asked_by, asked_at) "
+                       "VALUES (?, 'visit_fee', ?, ?, ?, ?)",
+                       (uid, [0, 25, 75, 100, 0][i - 1], ["Close family friend, please waive.", "Lives 10 minutes away.",
+                        "Two hours drive each way.", "Out of state, flight needed.", "Referred by a married couple."][i - 1],
+                        asked, now))
+
+    # 3e. payment testing (D79): member0011 ... member0020 are cleared and free, ready to pay for Premium.
+    for i in range(11, 21):
+        uid = ids[f"member{i:04d}@example.com"]
         db.execute("UPDATE pk_users SET plan = 'free', plan_until = NULL, is_active = 1 WHERE id = ?", (uid,))
-        db.execute("UPDATE pk_profiles SET status = 'approved', hidden = 0, visited_at = ?, "
-                   "visited_by = ? WHERE user_id = ?", (now, ids["superadmin@example.com"], uid))
+        db.execute("UPDATE pk_profiles SET status = 'approved', hidden = 0, visited_at = ?, visited_by = ?, "
+                   "cleared_at = ? WHERE user_id = ?", (now, sup, now, uid))
+
+    # 3f. team structure (D89): one Regional Manager per region and a State Coordinator in every state except three
+    #     (Wyoming, Vermont, North Dakota stay Vacant to test requests moving up).
+    from app.services import org
+    staff = db.query("SELECT u.id, p.state FROM pk_users u JOIN pk_profiles p ON p.user_id = u.id "
+                     "WHERE u.role = 2 AND u.is_active = 1 ORDER BY u.id")
+    # made-up phone numbers in the 555-01xx range, which is kept for fiction (never a real line)
+    many("UPDATE pk_profiles SET phone = ? WHERE user_id = ?",
+         [(f"({rnd.choice([201, 312, 404, 469, 512, 704, 732, 919, 972])}) 555-01{k % 100:02d}", a["id"]) for k, a in enumerate(staff)])
+    used = set()
+    for region, states in org.REGIONS.items():
+        pick = next((a for a in staff if a["state"] in states and a["id"] not in used), None)
+        if pick:
+            used.add(pick["id"])
+            db.execute("UPDATE pk_users SET staff_level = 'region', staff_area = ?, staff_since = ? WHERE id = ?",
+                       (region, now - timedelta(days=rnd.randint(30, 200)), pick["id"]))
+    vacant = {"Wyoming", "Vermont", "North Dakota"}       # left empty on purpose: requests skip up to the manager
+    for state in [s for states in org.REGIONS.values() for s in states if s not in vacant]:
+        pick = next((a for a in staff if a["state"] == state and a["id"] not in used), None)
+        if pick:
+            used.add(pick["id"])
+            db.execute("UPDATE pk_users SET staff_level = 'state', staff_area = ?, staff_since = ? WHERE id = ?",
+                       (state, now - timedelta(days=rnd.randint(5, 150)), pick["id"]))
+
+    alive = {r["id"] for r in db.query("SELECT id FROM pk_users WHERE role = 1")}
+    member_ids = [m for m in member_ids if m[0] in alive]          # 3c removed the members who "left"
+
+    # 3g. D94 heritage: most parents share it, about 1 in 8 families are mixed, a few left empty; preferences vary
+    herit_rows = []
+    for uid, _w, _st in member_ids:
+        roll = rnd.random()
+        base = rnd.choice(["Telugu"] * 8 + ["Tamil", "Kannada", "Malayalam", "Hindi"])
+        if roll < 0.05:
+            f = m = fc = mc = None
+        elif roll < 0.17:
+            other = rnd.choice(["American", "Tamil", "Kannada", "Marathi", "European", "Punjabi", "Bengali", "East Asian"])
+            f, m = (base, other) if rnd.random() < 0.6 else (other, base)
+            fc = "India" if f in C.HERITAGE[:11] else rnd.choice(["United States", "Canada", "United Kingdom"])
+            mc = "India" if m in C.HERITAGE[:11] else rnd.choice(["United States", "Canada", "United Kingdom"])
+        else:
+            f = m = base
+            fc = mc = "India"
+        herit_rows.append((fc, f, mc, m, rnd.choice(C.MIXED_PREF), uid))
+    many("UPDATE pk_profiles SET father_country = ?, father_heritage = ?, mother_country = ?, mother_heritage = ?, "
+         "pref_mixed = ? WHERE user_id = ?", herit_rows)
+
+    # 3h. D98 drawn portraits (never real people): 70% of members get a main photo, 10% a parents' drawing too
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import test_faces
+    faces = test_faces.pool(80)
+    photo_rows = []
+    for uid, woman, st in member_ids:
+        if rnd.random() < 0.7:
+            full, thumb = rnd.choice(faces["woman" if woman else "man"])
+            photo_rows.append((uid, full, thumb, "approved" if st == "approved" else "pending", 1, now, "self"))
+            if rnd.random() < 0.1:
+                full, thumb = rnd.choice(faces["parents"])
+                photo_rows.append((uid, full, thumb, "approved", 0, now, "parents"))
+    for k in range(0, len(photo_rows), 200):            # small batches: big pictures
+        many("INSERT INTO pk_photos (user_id, data, thumb, status, is_main, created_at, kind) VALUES (?, ?, ?, ?, ?, ?, ?)",
+             photo_rows[k:k + 200])
+
+    # 3i. D95 visit check-ins for a third of the cleared families, and visits booked for tomorrow (reminder test)
+    cleared = [r["user_id"] for r in db.query("SELECT p.user_id FROM pk_profiles p JOIN pk_users u ON u.id = p.user_id "
+                                              "WHERE u.role = 1 AND p.cleared_at IS NOT NULL")]
+    admin_of = {r["id"]: r["admin_id"] for r in db.query("SELECT id, admin_id FROM pk_users WHERE role = 1")}
+    city_of = {r["user_id"]: r["city"] for r in db.query("SELECT user_id, city FROM pk_profiles")}
+    chk = []
+    for uid in rnd.sample(cleared, len(cleared) // 3):
+        lat, lng = COORDS.get(city_of.get(uid), (None, None))
+        t0 = now - timedelta(days=rnd.randint(2, 60), hours=rnd.randint(0, 8))
+        chk.append((uid, admin_of.get(uid), t0, lat, lng, rnd.randint(5, 60) if lat else None, t0 + timedelta(minutes=rnd.randint(45, 150))))
+    many("INSERT INTO pk_visit_checkins (member_id, staff_id, arrived_at, lat, lng, accuracy_m, done_at) "
+         "VALUES (?, ?, ?, ?, ?, ?, ?)", chk)
+    tomorrow = (date.today() + timedelta(days=1))
+    slots = []
+    for i in range(6, 11):                                 # member0006 ... member0010: visit booked for tomorrow
+        uid = ids[f"member{i:04d}@example.com"]
+        db.execute("UPDATE pk_users SET visit_paid_at = ? WHERE id = ?", (now, uid))
+        slots.append((admin_of.get(uid), f"{tomorrow} {9 + i}:00:00", 90, "booked", uid, now, now))
+    many("INSERT INTO pk_visit_slots (admin_id, starts_at, minutes, status, member_id, booked_at, created_at) "
+         "VALUES (?, ?, ?, ?, ?, ?, ?)", slots)
+
+    # 3j. D91 requests at every stage: fresh ones (State Coordinator), 3-day-old ones (move up to the Regional Manager),
+    #     and requests from the vacant states (go straight up)
+    keep = {ids[f"member{i:04d}@example.com"] for i in range(1, 21) if f"member{i:04d}@example.com" in ids}
+    waiting = [u for u in rnd.sample([c for c in cleared if c not in keep], min(2 * N_MEMBERS // 100, len(cleared)))]
+    for uid in waiting:                                    # 2% of families: new, still waiting for the visit
+        db.execute("UPDATE pk_profiles SET cleared_at = NULL, visited_at = NULL, visited_by = NULL WHERE user_id = ?", (uid,))
+        db.execute("DELETE FROM pk_checks WHERE member_id = ?", (uid,))
+        if rnd.random() < 0.5:
+            db.execute("UPDATE pk_users SET visit_paid_at = ? WHERE id = ?", (now, uid))
+    reqs = []
+    for k, uid in enumerate(waiting[:30]):
+        age = timedelta(days=3) if k % 3 == 0 else timedelta(hours=rnd.randint(1, 30))
+        reqs.append((uid, "visit_fee", rnd.choice([0, 25, 40, 60, 100]),
+                     rnd.choice(["Referred by a married couple.", "Lives nearby.", "Two hours away.", "Student family."]),
+                     admin_of.get(uid), now - age))
+    many("INSERT INTO pk_requests (member_id, kind, amount, note, asked_by, asked_at) VALUES (?, ?, ?, ?, ?, ?)", reqs)
+    org.advance_requests()
 
     # 4. open the full site in this (test) database
     from app.services import site_switch
@@ -392,4 +618,5 @@ with app.app_context():
           f"states covered by admins {n('SELECT COUNT(DISTINCT p.state) AS n FROM pk_profiles p JOIN pk_users u ON u.id = p.user_id WHERE u.role = 2')}.")
     print(f"Log in: superadmin@example.com / admin001@example.com / member0001@example.com   password: {PASSWORD}")
     print("pk_site_switch.live = TRUE in this test database (full site open).")
-    print("Payment test: member0001 ... member0020 are free and home-visited; card 4242 4242 4242 4242, code FOUNDING3.")
+    print("Visit fee test: member0001 ... member0010 (fee $50, not visited). Premium test: member0011 ... member0020.")
+    print("Card 4242 4242 4242 4242, code FOUNDING3.")

@@ -1,0 +1,10 @@
+{# D97: a tester's problem report from the test site, with everything the site knows added for us. #}
+{% extends "emails/_base.html" %}{% block body %}
+<p style="font-size:13px;color:#8a6d4a;margin:0 0 6px">Problem report from the PKBS test site</p>
+<p style="font-size:16px;line-height:1.6;white-space:pre-line;background:#fff8ec;border-left:4px solid #c9a227;padding:10px 14px">{{ message }}</p>
+<table style="font-size:13px;border-collapse:collapse;margin-top:12px">
+{% for k, v in facts %}<tr><td style="padding:4px 10px 4px 0;color:#7d1f2c;font-weight:bold;vertical-align:top">{{ k }}</td><td style="padding:4px 0">{{ v }}</td></tr>{% endfor %}
+</table>
+{% if trail %}<p style="font-size:13px;margin:14px 0 4px;color:#7d1f2c"><b>Last pages opened (UTC)</b></p>
+<ol style="font-size:12px;margin:0;padding-left:18px">{% for t in trail %}<li>{{ t }}</li>{% endfor %}</ol>{% endif %}
+{% endblock %}

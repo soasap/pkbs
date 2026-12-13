@@ -88,3 +88,10 @@ SIB_AGE = ["Elder", "Younger"]
 SIB_MARRIED = ["Married", "Not married"]
 SIB_MAX = 5
 
+
+
+# D94: each parent's heritage (optional). Languages / communities first, then "outside India" choices.
+HERITAGE = ["Telugu", "Kannada", "Tamil", "Malayalam", "Marathi", "Hindi", "Gujarati", "Bengali", "Punjabi", "Odia",
+            "Other Indian", "American", "European", "African", "East Asian", "Latin American", "Middle Eastern", "Other"]
+HERITAGE_COUNTRIES = ["India", "United States", "Canada", "United Kingdom", "Sri Lanka", "Nepal", "Other"]
+MIXED_PREF = [DOESNT_MATTER, "Open to mixed", "Same heritage only"]   # each fits pref_mixed VARCHAR(20)

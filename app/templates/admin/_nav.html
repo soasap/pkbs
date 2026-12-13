@@ -1,32 +1,51 @@
-{# Admin menu, in groups, on the left side of every staff page (D83). For now the Super Admin sees every feature of the site here (requirement D64);
-   later we decide which ones each matchmaker (Pelli Pedda) gets. Matchmakers already see the groups
-   they need for daily work: People, Checks, Family and Calls. Super-only links have a gold dot. #}
-{% macro t(endpoint, label, args={}) %}<a href="{{ url_for(endpoint, **args) }}" class="{{ 'on' if request.endpoint == endpoint }}">{{ label }}</a>{% endmacro %}
+{# Staff menu on the left of every staff page (D83, D90 redesign). Order = how often it is used:
+   Today (approvals, my work) -> Organization -> People -> Checks -> Family -> Talk -> Super Admin tools -> Member side.
+   Each group has an icon; gold links are Super Admin / senior-staff tools. #}
+{% macro t(endpoint, label, args={}, icon='') -%}
+<a href="{{ url_for(endpoint, **args) }}" class="{{ 'on' if nav_on(endpoint, args) }}">{% if icon %}<span class="ico" aria-hidden="true">{{ icon }}</span>{% endif %}{{ label }}</a>
+{%- endmacro %}
 {% if in_side or not admin_side %}{# pages still include this file; on staff pages base.html already drew it on the left #}
-{% set sup = me.role >= ROLE_SUPER %}
-<nav class="tabs admin-groups" aria-label="Admin">
-  <div class="grp"><b>People</b>
-    {{ t('admin.my_work', 'My work') }}{% if sup %}<span class="sup">{{ t('admin.dashboard', 'Overview') }}</span>{% endif %}
-    {{ t('admin.customers', 'Customers') }}{{ t('admin.member_list', 'Members') }}{{ t('admin.member_list', 'My members', {'mine': 1}) }}
-    {% if sup %}<span class="sup">{{ t('admin.admins', PEDDALU ~ ' · Matchmakers') }}</span>{% endif %}
-    {{ t('admin.team', 'By area') }}</div>
-  <div class="grp"><b>Checks</b>
-    {{ t('admin.profiles', 'Profiles') }}{{ t('admin.photos', 'Photos') }}{{ t('extras.check_videos', 'Videos') }}
-    {{ t('extras.check_selfies', 'Selfies') }}{{ t('admin.reports', 'Reports') }}
-    {{ t('family.check_stories', 'Stories') }}{{ t('family.check_vendors', 'Businesses') }}</div>
-  <div class="grp"><b>Family</b>
-    {{ t('family.visit_calendar', 'Visit calendar') }}{{ t('family.meetups', 'Meetups') }}
-    {{ t('family.services', 'Wedding services') }}{{ t('family.success_stories', 'Success stories') }}</div>
-  <div class="grp"><b>Talk</b>
-    {{ t('admin.call_list', 'Calls') }}{{ t('extras.notifications', 'My bell') }}
-    {% if sup or me.can_geo %}<span class="sup">{{ t('admin.where', 'Login map') }}</span>{% endif %}</div>
+{% set sup = me.role >= ROLE_SUPER %}{% set senior = sup or me.staff_level %}
+<nav class="tabs admin-groups" aria-label="Staff menu">
+  <div class="grp today-grp"><b>☀️ Today</b>
+    {% if senior %}<span class="sup">{{ t('admin.approvals', 'Needs approval' ~ (' · ' ~ approvals_n if approvals_n else ''), icon='✅') }}</span>{% endif %}
+    {{ t('admin.my_work', 'My work', icon='📋') }}
+    {% if sup %}<span class="sup">{{ t('admin.dashboard', 'Overview', icon='📊') }}</span>{% endif %}
+    {% if sup %}{{ t('admin.escalations', 'To validate', icon='🔎') }}{% endif %}</div>
+  {% if senior %}
+  <div class="grp sup-grp"><b>🏛️ Organization</b>
+    <span class="sup">{{ t('admin.organization', 'Org chart', icon='🌳') }}</span>
+    {{ t('admin.organization_list', 'Regional Managers', {'level': 'region'}, icon='🧭') }}
+    {{ t('admin.organization_list', 'State Coordinators', {'level': 'state'}, icon='📍') }}
+    {{ t('admin.organization_list', 'Pelli Peddalu', {'level': 'pedda'}, icon='🙏') }}
+    {{ t('admin.org_chart', 'All states', icon='🗺️') }}</div>
+  {% endif %}
+  <div class="grp"><b>👨‍👩‍👧 People</b>
+    {{ t('admin.customers', 'Customers', icon='🔍') }}{{ t('admin.member_list', 'My families', {'mine': 1}, icon='💛') }}
+    {% if me.staff_level %}<span class="sup">{{ t('admin.member_list', 'My area', {'area': 1}, icon='📍') }}</span>{% endif %}
+    {{ t('admin.member_list', 'All members', icon='👥') }}
+    {% if sup %}{{ t('admin.admins', 'Matchmakers', icon='🙏') }}{% endif %}
+    {{ t('admin.team', 'By state', icon='🗂️') }}</div>
+  <div class="grp help-grp"><b>📘 Help</b>
+    <span class="sup">{{ t('main.manual', how_label(me), icon='📘') }}</span>
+    <a href="{{ url_for('main.manual', download=1) }}"><span class="ico" aria-hidden="true">⬇️</span>Download PDF</a></div>
+  <div class="grp"><b>✔️ Checks</b>
+    {{ t('admin.profiles', 'Profiles', icon='📝') }}{{ t('admin.photos', 'Photos', icon='🖼️') }}{{ t('extras.check_videos', 'Videos', icon='🎬') }}
+    {{ t('extras.check_selfies', 'Selfies', icon='🤳') }}{{ t('admin.reports', 'Reports', icon='🚩') }}
+    {{ t('family.check_stories', 'Stories', icon='💌') }}{{ t('family.check_vendors', 'Businesses', icon='🏪') }}</div>
+  <div class="grp"><b>🏠 Family</b>
+    {{ t('family.visit_calendar', 'Visit calendar', icon='📅') }}{{ t('family.meetups', 'Meetups', icon='🎉') }}
+    {{ t('family.services', 'Wedding services', icon='💐') }}{{ t('family.success_stories', 'Success stories', icon='💍') }}</div>
+  <div class="grp"><b>📞 Talk</b>
+    {{ t('admin.call_list', 'Calls', icon='☎️') }}{{ t('extras.notifications', 'My bell', icon='🔔') }}
+    {% if sup or me.can_geo %}<span class="sup">{{ t('admin.where', 'Login map', icon='🌎') }}</span>{% endif %}</div>
   {% if sup %}
-  <div class="grp sup-grp"><b>Super Admin</b>
-    {{ t('admin.escalations', 'To validate') }}{{ t('admin.departed', 'Left members') }}{{ t('admin.audit', 'Audit log') }}</div>
-  <div class="grp sup-grp"><b>Member side</b>
-    {{ t('extras.today', "Today's 5") }}{{ t('extras.my_video', 'Video profile') }}{{ t('extras.selfie', 'Selfie check') }}
-    {{ t('extras.install_app', 'Phone app') }}{{ t('main.how', 'How it works') }}{{ t('billing.plans', 'Plans') }}
-    {{ t('family.vendor_join', 'Business sign-up') }}{{ t('main.terms', 'Terms') }}{{ t('main.privacy', 'Privacy') }}</div>
+  <div class="grp sup-grp"><b>🛡️ Super Admin</b>
+    {{ t('billing.plans', 'Prices & fees', icon='💲') }}{{ t('admin.departed', 'Left members', icon='🚪') }}{{ t('admin.audit', 'Audit log', icon='📜') }}</div>
+  <div class="grp sup-grp member-side"><b>📱 Member side</b>
+    {{ t('extras.today', "Today's 5", icon='⭐') }}{{ t('extras.my_video', 'Video profile', icon='🎥') }}{{ t('extras.selfie', 'Selfie check', icon='🤳') }}
+    {{ t('extras.install_app', 'Phone app', icon='📲') }}{{ t('main.how', 'How it works', icon='❓') }}
+    {{ t('family.vendor_join', 'Business sign-up', icon='🏪') }}{{ t('main.terms', 'Terms', icon='📄') }}{{ t('main.privacy', 'Privacy', icon='🔒') }}</div>
   {% endif %}
 </nav>
 {% endif %}

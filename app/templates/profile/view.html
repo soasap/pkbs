@@ -14,16 +14,89 @@
         <div class="pcard"><div class="ph"><span class="ini">{{ name[:1] }}</span></div></div>
         <p class="small muted" style="margin-top:8px">{% if p.photo_visibility == 'accepted' %}Photos are shown after they accept your interest.{% else %}No photos to show.{% endif %}</p>
       {% endif %}
+      {% if parent_pics %}<p class="small" style="margin:10px 0 4px"><b>{{ t("Parents") }}</b></p>
+        <div class="row">{% for ph in parent_pics %}<a href="{{ url_for('profile.photo', photo_id=ph.id, size='full') }}"><img src="{{ url_for('profile.photo', photo_id=ph.id) }}" alt="Parents of {{ name }}" style="width:80px;height:100px;object-fit:cover;border-radius:8px"></a>{% endfor %}</div>{% endif %}
       {% if video %}<p class="small" style="margin:10px 0 4px"><b>{{ t('🎥 Video') }}</b>{{ ' (waiting for check)' if video == 'pending' }}</p>
         <video class="vid" src="{{ url_for('extras.video', uid=p.user_id) }}" controls playsinline preload="metadata"></video>{% endif %}
     </div>
     {% if not mine and me.role >= ROLE_ADMIN %}
+    {% if call_ok %}
     <form class="card stack" method="post" action="{{ url_for('admin.call', uid=p.user_id) }}" target="_blank">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <b>Call {{ name }}</b><span class="small muted">Opens in a new tab. They see a "Join call" bar on PKBS.</span>
+      <b>Call {{ name }} <span class="small muted">(from you, {{ 'the Super Admin' if me.role >= ROLE_SUPER else 'their ' ~ PEDDA }})</span></b><span class="small muted">Opens in a new tab. They see a "Join call" bar on PKBS.</span>
       <div class="row"><button class="btn small" name="kind" value="voice">📞 Voice call</button><button class="btn small gold" name="kind" value="video">🎥 Video call</button></div>
     </form>
+    {% endif %}
+    {% if me.role >= ROLE_SUPER and p.role == ROLE_ADMIN %}
+    <form class="card stack" id="role" method="post" action="{{ url_for('admin.staff_role', uid=p.user_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <b>🧭 Staff role <span class="small muted">· now: {{ staff_title(p) }}</span></b>
+      <select name="level" aria-label="Level">
+        <option value="" {{ 'selected' if not p.staff_level }}>Pelli Pedda (own families)</option>
+        <option value="state" {{ 'selected' if p.staff_level == 'state' }}>State Coordinator (one state)</option>
+        <option value="region" {{ 'selected' if p.staff_level == 'region' }}>Regional Manager (one region)</option></select>
+      <select name="area" aria-label="State or region"><option value="">— state or region —</option>
+        <optgroup label="Regions">{% for r in org_regions %}<option {{ 'selected' if p.staff_area == r }}>{{ r }}</option>{% endfor %}</optgroup>
+        <optgroup label="States">{% for st in us_states %}<option {{ 'selected' if p.staff_area == st }}>{{ st }}</option>{% endfor %}</optgroup></select>
+      <button class="btn small gold">Save role</button>
+      <a class="small" href="{{ url_for('admin.org_chart') }}">See the team structure</a>
+    </form>
+    {% endif %}
+    {% if verify %}
+    <div class="card stack verify" id="checks">
+      <b>🛡️ Verification <span class="small muted">· seen with our own eyes, nothing saved</span></b>
+      {% if p.cleared_at %}<span class="pill ok">✔ Cleared on {{ (p.cleared_at|string)[:10] }}: this family can use PKBS</span>
+      {% else %}<span class="small warn">Not cleared yet. Still needed: {{ ((['Home visit'] if not p.visited_at else []) + verify.needed)|join(', ') or 'nothing' }}.</span>{% endif %}
+      <div class="small"><b>Home-visit fee:</b> ${{ verify.fee }}{{ ' (this family)' if verify.own_fee is not none else ' (usual amount)' }} ·
+        {% if verify.fee == 0 %}<span class="pill ok">Free</span>{% elif verify.paid_at %}<span class="pill ok">Paid {{ (verify.paid_at|string)[:10] }}</span>{% else %}<span class="pill warn">Not paid</span>{% endif %}
+        {% if verify.asked %}<span class="pill">Asked for ${{ verify.asked.amount }} (waiting)</span>{% endif %}</div>
+      {% if verify.edit %}
+      <form method="post" action="{{ url_for('admin.visit_fee', uid=p.user_id) }}" class="row small">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input name="fee" inputmode="numeric" pattern="[0-9]*" style="width:80px" placeholder="$" aria-label="Fee in dollars">
+        {% if me.role < ROLE_SUPER %}<input name="note" maxlength="1000" style="flex:1;min-width:160px" placeholder="Why (for the person who approves)" aria-label="Reason">
+        <button class="btn tiny">Ask for approval</button>{% else %}<button class="btn tiny">Set fee</button>
+        {% if verify.own_fee is not none %}<button class="btn tiny line" name="action" value="default">Use usual amount</button>{% endif %}{% endif %}
+        {% if verify.fee and not verify.paid_at %}<button class="btn tiny line" name="action" value="paid" title="Paid by cash, Zelle or check">Mark paid in person</button>{% endif %}
+      </form>{% endif %}
+      {% for k, name, hint in check_list %}{% set c = checks.get(k) %}
+      <form method="post" action="{{ url_for('admin.check', uid=p.user_id) }}" class="check-row{{ ' done' if c }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="item" value="{{ k }}">
+        <div><b>{{ '✔' if c else '○' }} {{ name }}</b><br><span class="small muted">{{ hint }}</span>
+          {% if c %}<br><span class="small ok">Seen by {{ c.by_name or 'staff' }} on {{ (c.checked_at|string)[:10] }}{{ ' · ' ~ c.note if c.note }}</span>{% endif %}</div>
+        {% if verify.edit %}{% if c %}<button class="btn tiny line" name="action" value="undo">Undo</button>
+        {% else %}<div class="row"><input name="note" maxlength="300" placeholder="Short note, no numbers" aria-label="Note for {{ name }}"><button class="btn tiny gold" name="action" value="seen">✔ We saw it</button></div>{% endif %}{% endif %}
+      </form>{% endfor %}
+      <span class="small muted">Look at the original (in person or on a video call). Do not upload, photograph or write down any document number.</span>
+    </div>
+    {% endif %}
     {% if staff %}
+    {% if call_ok %}
+    <form class="card stack" id="visit" method="post" action="{{ url_for('family.visit_checkin', uid=p.user_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="acc">
+      <b>📍 Visit check-in <span class="small muted">· press on your phone at the door and when you leave</span></b>
+      {% if checkin %}<span class="small">Last: arrived {{ (checkin.arrived_at|string)[:16] }}{{ ' by ' ~ checkin.by_name if checkin.by_name }}
+        {% if checkin.lat is not none %} · <a href="https://www.google.com/maps?q={{ checkin.lat }},{{ checkin.lng }}" target="_blank" rel="noopener">map</a>{% endif %}
+        {% if checkin.done_at %} · left {{ (checkin.done_at|string)[11:16] }}{% endif %}</span>{% endif %}
+      <div class="row"><button class="btn small gold" name="action" value="arrived" data-geo>📍 Arrived</button>
+        <button class="btn small line" name="action" value="done">✅ Done</button>
+        {% if p.city %}<a class="btn small line" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination={{ ((p.family_city or p.city) ~ ', ' ~ (p.family_state or p.state or ''))|urlencode }}">🗺️ Directions</a>{% endif %}</div>
+    </form>
+    <script>
+      /* D95: on "Arrived", ask the phone for its location once, then send the form (it still sends if refused). */
+      document.querySelectorAll("[data-geo]").forEach(function (b) {
+        b.addEventListener("click", function (e) {
+          var f = b.form; if (f.dataset.sent || !navigator.geolocation) return;
+          e.preventDefault();
+          var go = function () { f.dataset.sent = 1; var h = document.createElement("input"); h.type = "hidden"; h.name = "action"; h.value = "arrived"; f.appendChild(h); f.submit(); };
+          navigator.geolocation.getCurrentPosition(function (pos) {
+            f.lat.value = pos.coords.latitude; f.lng.value = pos.coords.longitude; f.acc.value = Math.round(pos.coords.accuracy); go();
+          }, go, {enableHighAccuracy: true, timeout: 8000});
+        });
+      });
+    </script>
+    {% endif %}
     <form class="card stack" method="post" action="{{ url_for('family.mark_visit', uid=p.user_id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <b>🏠 Home visit</b>{% if staff.visit %}<span class="small warn">Booked for {{ (staff.visit.starts_at|string)[:16]|replace('T', ' ') }}{{ ' with ' ~ staff.visit.mm_name if staff.visit.mm_name }}</span>{% endif %}{% if p.visited_at %}<span class="small ok">Done on {{ (p.visited_at|string)[:10] }}{{ ' by ' ~ visited_by if visited_by }}</span>{% endif %}
@@ -120,12 +193,13 @@
   </aside>
   <section class="card">
     <h1>{{ name }}</h1>
-    {% if p.visited_at or refs_ok or p.photo_verified_at %}<div class="badges">{% endif %}
+    {% if p.visited_at or refs_ok or p.photo_verified_at or seen %}<div class="badges">{% endif %}
     {% if p.visited_at %}<div class="seal" title="A PKBS matchmaker visited this family at home and checked the details in person">
       <span class="seal-ico">🏠</span><span><b>{{ t('Visited at home') }}</b><br><small>by {{ PEDDA }}{{ ' ' ~ visited_by if visited_by }} · {{ (p.visited_at|string)[:10] }}</small></span></div>{% endif %}
     {% if refs_ok %}<span class="pill ok">✓ {{ refs_ok }} reference{{ 's' if refs_ok > 1 }} confirmed</span>{% endif %}
     {% if p.photo_verified_at %}<span class="pill ok" title="A live selfie was compared with the photos by a matchmaker">{{ t('✔ Photo verified') }}</span>{% endif %}
-    {% if p.visited_at or refs_ok or p.photo_verified_at %}</div>{% endif %}
+    {% if seen %}<span class="pill ok" title="A PKBS matchmaker looked at the original documents in person. Nothing was copied or kept.">✔ {{ t('Checked by PKBS') }}: {% for x in seen %}{{ t(x) }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}
+    {% if p.visited_at or refs_ok or p.photo_verified_at or seen %}</div>{% endif %}
     {% if match %}<div class="match-box"><span class="score big">{{ match[0] }}% match</span>
       {% if match[1] %}<span class="small">{% for r in match[1] %}✓ {{ r }}{{ ' · ' if not loop.last }}{% endfor %}</span>{% endif %}</div>{% endif %}
     {% if kundli %}<details class="kundli-box"><summary><span class="score big gold">🪔 {{ kundli.total|round(1)|string|replace('.0', '') }} / 36 gunas</span>
@@ -142,7 +216,7 @@
       <div><b>{{ t('Age') }}</b>{{ age }}</div><div><b>{{ t('Height') }}</b>{{ C.height_label(p.height_cm) }}</div>
       <div><b>{{ t('Marital status') }}</b>{{ p.marital_status or '' }}</div><div><b>{{ t('Lives in') }}</b>{{ p.city or '' }}{% if p.state %}, {{ p.state }}{% endif %}</div>
       <div><b>{{ t('Religion') }}</b>{{ p.religion or '' }}</div><div><b>{{ t('Community') }}</b>{{ p.community or '' }}{% if p.community_no_bar %} (no bar){% endif %}</div>
-      <div><b>{{ t('Mother tongue') }}</b>{{ p.mother_tongue or '' }}</div><div><b>{{ t('Residency') }}</b>{{ p.residency or '' }}</div>
+      <div><b>{{ t('Mother tongue') }}</b>{{ p.mother_tongue or '' }}</div>{% if heritage %}<div><b>{{ t('Heritage') }}</b>{{ heritage }}</div>{% endif %}<div><b>{{ t('Residency') }}</b>{{ p.residency or '' }}</div>
       <div><b>{{ t('Education') }}</b>{{ p.education or '' }}{% if p.education_field %}, {{ p.education_field }}{% endif %}</div><div><b>{{ t('Profession') }}</b>{{ p.profession or '' }}</div>
       <div><b>{{ t('Income') }}</b>{{ p.income or '' }}</div><div><b>{{ t('Diet') }}</b>{{ p.diet or '' }}</div>
       <div><b>{{ t('Family') }}</b>{{ p.family_type or '' }}{% if p.family_values %}, {{ p.family_values }}{% endif %}</div><div><b>{{ t('Grew up in') }}</b>{{ p.grew_up_in or '' }}</div>

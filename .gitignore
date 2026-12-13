@@ -21,3 +21,7 @@ member_pictures/
 
 # spoken guide made on the laptop (big file)
 docs/*.wav
+
+# Master Manual: Super Admin only, stays on the laptop (D93). Role manuals and the guide are committed.
+manuals/PKBS_Master_Manual.pdf
+manuals/.cache/

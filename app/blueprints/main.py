@@ -1,5 +1,5 @@
 """Public pages (home, safety, terms, privacy) and the member's own dashboard."""
-from flask import Blueprint, abort, redirect, render_template, url_for
+from flask import Blueprint, abort, redirect, render_template, request, url_for
 
 from app import db
 from app.services import calls, forms, members, photos, picks
@@ -46,14 +46,19 @@ def dashboard():
         "visitors": n("SELECT COUNT(*) AS n FROM pk_views WHERE viewed_id = ?", me["id"]),
     }
     from app.blueprints.family import booked_visit, meetings_of, stories_waiting_for
-    return render_template("pages/dashboard.html", p=p, meetings=meetings_of(me["id"], upcoming_only=True),
+    cleared = bool(p.get("cleared_at"))
+    journey = None if cleared else {           # D87: the steps before the family gets into the site
+        "sent": p["status"] in ("pending", "approved"), "fee": members.visit_fee(me["id"]),
+        "unlocked": members.visit_unlocked(me["id"]), "visited": bool(p.get("visited_at")),
+        "needed": members.checks_needed(me["id"])}
+    return render_template("pages/dashboard.html", p=p, journey=journey, meetings=meetings_of(me["id"], upcoming_only=True),
                            visit=booked_visit(me["id"]), stories_waiting=stories_waiting_for(me["id"]), ref=members.ref(me["id"]), counts=counts,
                            score=members.completeness(p, bool(pics)), missing=members.missing_required(p),
                            has_photo=bool(pics), my_photo=members.main_photo_id(me["id"]), order=forms.ORDER, steps=forms.STEPS,
                            has_video=bool(db.query("SELECT 1 AS x FROM pk_videos WHERE user_id = ?", (me["id"],), one=True)),
                            suggestions=[members.card(r) | {"photo": members.main_photo_id(r["user_id"])
                                                             if r["photo_visibility"] == "members" else None}
-                                        for r in picks.today(me)] if p["status"] == "approved" else [])
+                                        for r in picks.today(me)] if p["status"] == "approved" and cleared else [])
 
 
 @bp.route("/safety")
@@ -93,3 +98,74 @@ def set_lang(code):
     resp.set_cookie("lang", code, max_age=365 * 24 * 3600, samesite="Lax")
     return resp
 
+
+
+@bp.route("/help/how-pkbs-works.pdf")
+def guide():
+    """'How PKBS works' - the Family User Guide as a PDF, open to everyone (D96)."""
+    from pathlib import Path
+    from flask import abort, send_file
+    path = Path(__file__).resolve().parents[2] / "manuals" / "PKBS_Family_User_Guide.pdf"
+    if not path.exists():
+        abort(404)
+    return send_file(path, mimetype="application/pdf", download_name="How_PKBS_works.pdf")
+
+
+@bp.route("/help/manual")
+@login_required
+def manual():
+    """My manual (D93): each person gets the PDF for their own role. The Master Manual is never served by the site."""
+    from pathlib import Path
+    from flask import abort, send_file
+    me = current_user()
+    if me["role"] >= db.ROLE_SUPER:
+        name = "PKBS_Super_Admin_Manual.pdf"
+    elif me["role"] == db.ROLE_ADMIN:
+        name = {"region": "PKBS_Regional_Manager_Manual.pdf", "state": "PKBS_State_Coordinator_Manual.pdf"}.get(
+            me.get("staff_level") or "", "PKBS_Pelli_Pedda_Manual.pdf")
+    else:
+        name = "PKBS_Family_User_Guide.pdf"
+    path = Path(__file__).resolve().parents[2] / "manuals" / name
+    if not path.exists():
+        abort(404)
+    return send_file(path, mimetype="application/pdf", download_name=name, as_attachment=request.args.get("download") == "1")
+
+
+@bp.route("/report-problem", methods=["POST"])
+def report_problem():
+    """D97 test site: 'Report a problem'. The tester types only what went wrong; who they are, their role and area,
+    when they signed in, the page, the browser and the last pages they opened are added by the site and emailed
+    to REPORT_TO (contact@pkbs.com)."""
+    from datetime import datetime, timezone
+    from flask import current_app, flash, session
+    from app.services import mailer, org, security
+    if not current_app.config.get("TEST_SITE"):
+        abort(404)
+    me = current_user()
+    text = (request.form.get("message") or "").strip()[:4000]
+    if not text:
+        flash("Please write what went wrong.")
+        return redirect(request.referrer or url_for("main.home"))
+    if security.too_many(f"problem:{request.remote_addr}", 10, 3600):
+        flash("Thank you - we already have several reports from you this hour.")
+        return redirect(request.referrer or url_for("main.home"))
+    p = members.profile(me["id"]) if me else None
+    login_at = session.get("login_at")
+    facts = [
+        ("Reported by", f"{(p or {}).get('first_name') or ''} {(p or {}).get('last_name') or ''}".strip() or "Not signed in"),
+        ("Email", me["email"] if me else "-"), ("Account no.", members.ref(me["id"]) if me else "-"),
+        ("Role", org.title(me) if me else "Visitor"),
+        ("Area", (me.get("staff_area") or (p or {}).get("state") or "-") if me else "-"),
+        ("Signed in at (UTC)", datetime.fromtimestamp(login_at, timezone.utc).strftime("%Y-%m-%d %H:%M") if login_at else "-"),
+        ("Sent at (UTC)", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")),
+        ("Page", (request.form.get("page") or request.referrer or "-")[:300]),
+        ("Screen", (request.form.get("screen") or "-")[:40]),
+        ("Browser", (request.headers.get("User-Agent") or "-")[:300]),
+        ("Site", current_app.config["SITE_URL"]),
+    ]
+    trail = session.get("trail") or []
+    mailer.send(current_app.config["REPORT_TO"], f"[PKBS test] Problem from {facts[3][1]}: {text[:60]}", "problem",
+                message=text, facts=facts, trail=trail)
+    security.audit("problem_report", me["id"] if me else None, text[:300])
+    flash("Thank you! Your report was sent to the PKBS team.")
+    return redirect(request.referrer or url_for("main.home"))

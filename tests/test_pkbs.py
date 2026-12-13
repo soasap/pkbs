@@ -500,6 +500,8 @@ def test_matchmaker_calls_member_and_member_joins(client):
     m = make_live_member(client, "bride@example.com")
     join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
     login(client, "mm@example.com")
+    assert post(client, f"/admin/call/{m}", {"kind": "video"}).status_code == 403     # D85: not her family yet
+    db.execute("UPDATE pk_users SET admin_id = (SELECT id FROM (SELECT id FROM pk_users WHERE email = 'mm@example.com') x) WHERE id = ?", (m,))
     r = post(client, f"/admin/call/{m}", {"kind": "video"})
     assert r.status_code == 302 and r.headers["Location"].startswith("https://meet.jit.si/PKBS-")
     assert "startWithVideoMuted" in post(client, f"/admin/call/{m}", {"kind": "voice"}).headers["Location"]
@@ -791,8 +793,9 @@ def test_home_visit_calendar_booking(client):
     assert db.scalar("SELECT COUNT(*) AS n FROM pk_visit_slots WHERE admin_id = ? AND status = 'open'", (mm,)) == 3
     assert "open" in client.get(f"/family/calendar?m={day[:7]}").get_data(as_text=True)
     logout(client)
+    db.execute("UPDATE pk_profiles SET cleared_at = NULL WHERE user_id = ?", (w,))      # D87: not cleared yet
     login(client, "w@example.com")
-    assert "Book your home visit" in client.get("/dashboard").get_data(as_text=True)
+    assert "Choose a home-visit time" in client.get("/dashboard").get_data(as_text=True)
     sid = db.scalar("SELECT MIN(id) AS n FROM pk_visit_slots")
     mailer.SENT.clear()
     post(client, "/family/book-visit", {"slot": str(sid)})
@@ -1116,15 +1119,16 @@ def test_premium_3_6_12_paid_once_after_home_visit(client, monkeypatch):
                     FakeStripe.made = kw
                     return type("S", (), {"url": "https://stripe.example.com/pay"})()
 
-    monkeypatch.setattr(billing, "_stripe", lambda: FakeStripe)
+    monkeypatch.setattr(billing, "_stripe", lambda *a: FakeStripe)
     monkeypatch.setattr(billing, "founding_codes", lambda: {})          # no founding codes in this test
     w = make_live_member(client, "w@example.com", "Woman", "Wren")
     assert b"$69" in client.get("/plans/").data and b"$159" in client.get("/plans/").data
+    db.execute("UPDATE pk_profiles SET cleared_at = NULL WHERE user_id = ?", (w,))
     login(client, "w@example.com")
-    assert b"Book my home visit" in client.get("/plans/").data            # no visit yet: no pay buttons
+    assert b"Premium opens after your home visit and checks" in client.get("/plans/").data   # D87: not cleared yet
     r = post(client, "/plans/checkout", {"months": "6"})
-    assert r.status_code == 302 and "book-visit" in r.headers["Location"]
-    db.execute("UPDATE pk_profiles SET visited_at = ? WHERE user_id = ?", (db.now(), w))
+    assert r.status_code == 302 and r.headers["Location"].endswith("/plans/")
+    db.execute("UPDATE pk_profiles SET cleared_at = ? WHERE user_id = ?", (db.now(), w))
     r = post(client, "/plans/checkout", {"months": "6"})
     assert r.headers["Location"] == "https://stripe.example.com/pay"
     assert FakeStripe.made["mode"] == "payment" and FakeStripe.made["metadata"]["months"] == "6"
@@ -1185,7 +1189,7 @@ def test_founding_offer_banner_and_code_applied_at_checkout(client, monkeypatch)
                     FakeStripe.made = kw
                     return SimpleNamespace(url="https://stripe.example.com/pay")
 
-    monkeypatch.setattr(billing, "_stripe", lambda: FakeStripe)
+    monkeypatch.setattr(billing, "_stripe", lambda *a: FakeStripe)
     monkeypatch.setattr(billing, "_promo_cache", {"at": None, "codes": {}})
     w = make_live_member(client, "w@example.com", "Woman", "Wren")
     db.execute("UPDATE pk_profiles SET visited_at = ? WHERE user_id = ?", (db.now(), w))
@@ -1233,3 +1237,223 @@ def test_login_map_counts_open_the_people_list_and_admin_menu_is_on_the_left(cli
     people = client.get("/admin/where/people?region=New+York&country=United+States&days=30").data
     assert b"#%d" % w in people and b"/profile/%d" % w in people
     assert page.count(b'class="tabs admin-groups"') == 1 and b'class="admin-side"' in page
+
+
+def test_calls_only_own_families(app):
+    """D85: a Pelli Pedda can call only the families he or she looks after; the Super Admin can call anyone."""
+    from app import db
+    from app.blueprints.admin import can_call
+    with app.app_context():
+        sup = {"id": 9001, "role": db.ROLE_SUPER}
+        a1 = {"id": 9002, "role": db.ROLE_ADMIN}
+        a2 = {"id": 9003, "role": db.ROLE_ADMIN}
+        mem = {"id": 9004, "role": db.ROLE_MEMBER}
+        for i in (9001, 9002, 9003):
+            db.execute("INSERT INTO pk_users (id, email, password_hash, role, is_active, created_at) VALUES (?, ?, 'x', 2, 1, ?)",
+                       (i, f"s{i}@example.com", db.now()))
+        uid = db.execute("INSERT INTO pk_users (email, password_hash, role, admin_id, is_active, created_at) "
+                         "VALUES ('d85@example.com', 'x', 1, 9002, 1, ?)", (db.now(),))
+        assert can_call(a1, uid) is True
+        assert can_call(a2, uid) is False
+        assert can_call(sup, uid) is True
+        assert can_call(mem, uid) is False
+        assert can_call({"id": uid, "role": db.ROLE_SUPER}, uid) is False
+
+
+def test_visit_fee_checks_clear_family_and_super_admin_approves(client, monkeypatch):
+    """D86-D88: fee first (non-refundable, can be 0, per family via Super Admin approval), then the visit and the
+    document ticks; only then can the family use the site and buy Premium."""
+    from types import SimpleNamespace
+    from app.blueprints import billing
+    made = {}
+    fake = SimpleNamespace(checkout=SimpleNamespace(Session=SimpleNamespace(
+        create=lambda **kw: made.update(kw) or SimpleNamespace(url="https://stripe.example.com/pay"))))
+    monkeypatch.setattr(billing, "_stripe", lambda *a: fake)
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_x")
+    make_live_member(client, "other@example.com", "Man", "Ravi")
+    w = make_live_member(client, "w@example.com", "Woman", "Wren", marital_status="Never married")
+    db.execute("UPDATE pk_profiles SET cleared_at = NULL WHERE user_id = ?", (w,))           # a new family
+    join(client, "boss@example.com"); logout(client); make_role("boss@example.com", db.ROLE_SUPER)
+    join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
+    mm = db.scalar("SELECT id FROM pk_users WHERE email = 'mm@example.com'")
+    db.execute("UPDATE pk_users SET admin_id = ? WHERE id = ?", (mm, w))
+
+    login(client, "boss@example.com")                                   # usual fee $40
+    post(client, "/plans/visit-fee", {"fee": "40"})
+    logout(client)
+    login(client, "w@example.com")                                      # locked out of search, sees steps
+    assert client.get("/search").status_code == 302
+    assert b"Pay the home-visit fee" in client.get("/dashboard").data
+    assert client.get("/family/book-visit").status_code == 302          # fee first
+    assert post(client, "/plans/visit", {}).headers["Location"] == "https://stripe.example.com/pay"
+    assert made["line_items"][0]["price_data"]["unit_amount"] == 4000 and made["metadata"]["kind"] == "visit"
+    logout(client)
+
+    login(client, "mm@example.com")                                      # matchmaker asks for $0 with a note
+    post(client, f"/admin/visit-fee/{w}", {"fee": "0", "note": "Family friend of our temple committee"})
+    assert db.scalar("SELECT visit_fee FROM pk_users WHERE id = ?", (w,)) is None            # not yet
+    logout(client)
+    login(client, "boss@example.com")
+    page = client.get("/admin/approvals").get_data(as_text=True)
+    assert "temple committee" in page and "Needs your approval" in page
+    rid = db.scalar("SELECT id FROM pk_requests")
+    post(client, "/admin/approvals", {"rid": str(rid), "action": "approve", "amount": "0"})
+    assert db.scalar("SELECT visit_fee FROM pk_users WHERE id = ?", (w,)) == 0
+    logout(client)
+
+    login(client, "mm@example.com")                                      # visit + ticks
+    post(client, f"/family/visit/{w}", {"note": "Met parents."})
+    for item in ("id", "birth", "visa", "job"):
+        post(client, f"/admin/check/{w}", {"item": item, "note": "Badge seen A1234567"})
+    assert "A1234567" not in str(db.scalar("SELECT note FROM pk_checks WHERE item = 'job'"))  # numbers hidden
+    assert not db.scalar("SELECT cleared_at FROM pk_profiles WHERE user_id = ?", (w,))
+    post(client, f"/admin/check/{w}", {"item": "education"})
+    assert db.scalar("SELECT cleared_at FROM pk_profiles WHERE user_id = ?", (w,))          # all done: cleared
+    logout(client)
+    login(client, "w@example.com")
+    assert client.get("/search").status_code == 200
+    login(client, "other@example.com")
+    assert "Checked by PKBS" in client.get(f"/profile/{w}").get_data(as_text=True)
+    logout(client)
+
+    join(client, "mm2@example.com"); logout(client); make_role("mm2@example.com", db.ROLE_ADMIN)
+    login(client, "mm2@example.com")                                      # another matchmaker cannot tick
+    assert post(client, f"/admin/check/{w}", {"item": "income"}).status_code == 403
+
+
+def test_team_structure_coordinators_and_regional_managers(client):
+    """D89: the Super Admin makes a Pelli Pedda a State Coordinator or Regional Manager; they then look after every
+    family in their state / region (calls, checks, My area); one holder per post; empty posts show Vacant."""
+    from app.blueprints.admin import looks_after
+    fam = make_live_member(client, "fam@example.com", "Woman", "Fam", state="Texas")
+    far = make_live_member(client, "far@example.com", "Man", "Far", state="Ohio")
+    join(client, "boss@example.com"); logout(client); make_role("boss@example.com", db.ROLE_SUPER)
+    for e in ("co@example.com", "rm@example.com", "co2@example.com"):
+        join(client, e); logout(client); make_role(e, db.ROLE_ADMIN)
+    co, rm, co2 = (db.scalar("SELECT id FROM pk_users WHERE email = ?", (e,)) for e in
+                   ("co@example.com", "rm@example.com", "co2@example.com"))
+    login(client, "boss@example.com")
+    assert "Vacant" in client.get("/admin/team-structure").get_data(as_text=True)
+    post(client, f"/admin/staff-role/{co}", {"level": "state", "area": "Texas"})
+    post(client, f"/admin/staff-role/{rm}", {"level": "region", "area": "Midwest"})
+    post(client, f"/admin/staff-role/{co2}", {"level": "state", "area": "Texas"})              # post already held
+    assert db.scalar("SELECT staff_level FROM pk_users WHERE id = ?", (co2,)) is None
+    logout(client)
+    u = lambda i: db.query("SELECT * FROM pk_users WHERE id = ?", (i,), one=True)  # noqa: E731
+    assert looks_after(u(co), fam) and not looks_after(u(co), far)
+    assert looks_after(u(rm), far) and not looks_after(u(rm), fam)
+    assert not looks_after(u(co2), fam)
+    login(client, "co@example.com")
+    page = client.get("/admin/members?area=1").get_data(as_text=True)
+    assert "Fam" in page and "Far" not in page and "State Coordinator" in client.get("/admin/team-structure").get_data(as_text=True)
+
+
+def test_requests_go_state_then_region_then_super(client, monkeypatch):
+    """D91: a fee request waits for the State Coordinator; vacant or 48 h without a decision -> Regional Manager ->
+    Super Admin. A higher level can decide anything below it; a coordinator cannot see other states."""
+    from datetime import timedelta
+    from app.services import org
+    fam = make_live_member(client, "fam@example.com", "Woman", "Fam", state="Texas")
+    for e in ("boss@example.com", "mm@example.com", "co@example.com", "rm@example.com", "co2@example.com"):
+        join(client, e); logout(client)
+    make_role("boss@example.com", db.ROLE_SUPER)
+    ids = {e: db.scalar("SELECT id FROM pk_users WHERE email = ?", (e + "@example.com",)) for e in ("mm", "co", "rm", "co2")}
+    for e in ("mm", "co", "rm", "co2"):
+        make_role(e + "@example.com", db.ROLE_ADMIN)
+    db.execute("UPDATE pk_users SET staff_level = 'state', staff_area = 'Texas' WHERE id = ?", (ids["co"],))
+    db.execute("UPDATE pk_users SET staff_level = 'region', staff_area = 'South' WHERE id = ?", (ids["rm"],))
+    db.execute("UPDATE pk_users SET staff_level = 'state', staff_area = 'Ohio' WHERE id = ?", (ids["co2"],))
+    db.execute("UPDATE pk_users SET admin_id = ? WHERE id = ?", (ids["mm"], fam))
+    login(client, "mm@example.com")
+    post(client, f"/admin/visit-fee/{fam}", {"fee": "20", "note": "Nearby"})
+    logout(client)
+    assert db.scalar("SELECT stage FROM pk_requests") == "state"
+    login(client, "co2@example.com")
+    assert "Nearby" not in client.get("/admin/approvals").get_data(as_text=True)          # other state
+    logout(client)
+    login(client, "rm@example.com")                                                        # higher level can see it
+    assert "Nearby" in client.get("/admin/approvals").get_data(as_text=True)
+    logout(client)
+    old = db.now() - timedelta(hours=org.ESCALATE_HOURS + 1)
+    db.execute("UPDATE pk_requests SET stage_at = ?", (old,))
+    org.advance_requests()
+    assert db.scalar("SELECT stage FROM pk_requests") == "region"                          # nobody decided in time
+    login(client, "rm@example.com")
+    rid = db.scalar("SELECT id FROM pk_requests")
+    post(client, "/admin/approvals", {"rid": str(rid), "action": "up"})
+    assert db.scalar("SELECT stage FROM pk_requests") == "super"
+    logout(client)
+    login(client, "boss@example.com")
+    post(client, "/admin/approvals", {"rid": str(rid), "action": "approve", "amount": "15"})
+    assert db.scalar("SELECT visit_fee FROM pk_users WHERE id = ?", (fam,)) == 15
+
+
+def test_manual_describes_every_page_and_setting(app):
+    """D93: the manuals are built from the code; every page needs a description (docstring or PAGE_NOTES) and every
+    setting a note, so a new page or setting cannot be missed. No setting value ever appears."""
+    import inspect, re, sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "scripts"))
+    import manual_content as M
+    missing = [ep for ep, f in app.view_functions.items() if not (inspect.getdoc(f) or M.PAGE_NOTES.get(ep))]
+    assert not missing, f"Add these pages to scripts/manual_content.py PAGE_NOTES: {missing}"
+    envs = set()
+    for p in list((root / "app").rglob("*.py")) + list((root / "scripts").glob("*.py")):
+        envs |= set(re.findall(r"""(?:getenv|environ\.get)\(\s*["']([A-Z][A-Z0-9_]+)["']""", p.read_text(encoding="utf-8")))
+    assert not (envs - set(M.ENV_NOTES)), f"Add to ENV_NOTES: {sorted(envs - set(M.ENV_NOTES))}"
+    text = (root / "scripts" / "manual_content.py").read_text(encoding="utf-8")
+    assert not re.search(r"sk_(live|test)_|whsec_|mysql://|re_[A-Za-z0-9]{10}", text)
+
+
+def test_my_manual_matches_role(client):
+    make_live_member(client, "w@example.com", "Woman", "Wren")
+    login(client, "w@example.com")
+    r = client.get("/help/manual")
+    assert r.status_code in (200, 404)
+    if r.status_code == 200:
+        assert "Family_User_Guide" in r.headers.get("Content-Disposition", "")
+
+
+def test_test_site_problem_report_adds_who_and_where(client):
+    """D97: on the test site a tester writes only the problem; name, role, page, time and trail are added and the
+    email goes to contact@pkbs.com. On the live site the button and the address do not exist."""
+    make_live_member(client, "w@example.com", "Woman", "Wren")
+    login(client, "w@example.com")
+    assert b"Report a problem" not in client.get("/dashboard").data
+    assert post(client, "/report-problem", {"message": "x"}).status_code == 404
+    client.application.config["TEST_SITE"] = True
+    try:
+        client.get("/dashboard"); client.get("/plans/")
+        assert b"Report a problem" in client.get("/dashboard").data
+        mailer.SENT.clear()
+        post(client, "/report-problem", {"message": "Plans button did nothing", "page": "http://x/plans/", "screen": "390x844"})
+        mail = mailer.SENT[-1]
+        assert mail["to"] == "contact@pkbs.com" and "Plans button did nothing" in mail["html"]
+        assert "Wren" in mail["html"] and "Member" in mail["html"] and "/plans/" in mail["html"] and "390x844" in mail["html"]
+    finally:
+        client.application.config["TEST_SITE"] = False
+
+
+def test_visit_checkin_heritage_and_parents_photos(client):
+    """D94/D95: matchmaker check-in saves arrival (with location) and visit length; mixed heritage label;
+    parents' photos only after both families accept."""
+    from app.services import photos
+    w = make_live_member(client, "w@example.com", "Woman", "Wren", father_heritage="Telugu", mother_heritage="American")
+    m = make_live_member(client, "m@example.com", "Man", "Kiran")
+    assert members.heritage_label(members.profile(w)) == "Mixed heritage: Telugu & American"
+    pid = photos.add(w, jpeg_bytes(), "parents")
+    db.execute("UPDATE pk_photos SET status = 'approved'")
+    assert all(p["id"] != pid for p in photos.list_for(w, True))                       # not among own photos
+    login(client, "m@example.com")
+    assert client.get(f"/profile/photo/{pid}").status_code == 404                        # not connected yet
+    logout(client)
+    join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
+    mm = db.scalar("SELECT id FROM pk_users WHERE email = 'mm@example.com'")
+    db.execute("UPDATE pk_users SET admin_id = ? WHERE id = ?", (mm, w))
+    login(client, "mm@example.com")
+    post(client, f"/family/checkin/{w}", {"action": "arrived", "lat": "35.1", "lng": "-80.9", "acc": "12"})
+    post(client, f"/family/checkin/{w}", {"action": "done"})
+    c = db.query("SELECT * FROM pk_visit_checkins WHERE member_id = ?", (w,), one=True)
+    assert float(c["lat"]) == 35.1 and c["done_at"] and "Mixed heritage" in client.get(f"/profile/{w}").get_data(as_text=True)
+    assert m

@@ -1,0 +1,197 @@
+"""Team structure (D89): Customers -> Pelli Pedda (matchmaker) -> State Coordinator -> Regional Manager -> Super Admin.
+
+All three middle levels are staff accounts with role 2 (ROLE_ADMIN); pk_users.staff_level says which:
+    NULL      Pelli Pedda        looks after the families assigned to them (pk_users.admin_id)
+    'state'   State Coordinator  looks after every family in one US state (pk_users.staff_area = the state)
+    'region'  Regional Manager   looks after every family in one of the 4 regions (staff_area = the region)
+The Super Admin (role 3) is above everyone. Posts can stay empty ("Vacant") until there is work for them.
+
+A family's state is their Pelli Pedda's state when they have one, otherwise the family's own state.
+"""
+from app import db
+from app.services.choices import US_STATES
+
+# The 4 US Census regions.
+REGIONS = {
+    "Northeast": ["Connecticut", "Maine", "Massachusetts", "New Hampshire", "New Jersey", "New York",
+                  "Pennsylvania", "Rhode Island", "Vermont"],
+    "Midwest": ["Illinois", "Indiana", "Iowa", "Kansas", "Michigan", "Minnesota", "Missouri", "Nebraska",
+                "North Dakota", "Ohio", "South Dakota", "Wisconsin"],
+    "South": ["Alabama", "Arkansas", "Delaware", "District of Columbia", "Florida", "Georgia", "Kentucky", "Louisiana",
+              "Maryland", "Mississippi", "North Carolina", "Oklahoma", "South Carolina", "Tennessee", "Texas",
+              "Virginia", "West Virginia"],
+    "West": ["Alaska", "Arizona", "California", "Colorado", "Hawaii", "Idaho", "Montana", "Nevada", "New Mexico",
+             "Oregon", "Utah", "Washington", "Wyoming"],
+}
+TITLES = {None: "Pelli Pedda", "": "Pelli Pedda", "state": "State Coordinator", "region": "Regional Manager"}
+
+# SQL for a family's state; needs "p" = the family's pk_profiles and "ap" = their Pelli Pedda's pk_profiles.
+FAMILY_STATE = "COALESCE(ap.state, p.state)"
+
+
+def region_of(state: str | None) -> str | None:
+    return next((r for r, states in REGIONS.items() if state in states), None)
+
+
+def title(u) -> str:
+    """The person's job title as shown on the site."""
+    if not u:
+        return ""
+    if u["role"] >= db.ROLE_SUPER:
+        return "Super Admin"
+    if u["role"] == db.ROLE_ADMIN:
+        t = TITLES.get(u.get("staff_level"), "Pelli Pedda")
+        return t + (f" · {u['staff_area']}" if u.get("staff_level") and u.get("staff_area") else "")
+    return "Member"
+
+
+def area_states(u) -> list | None:
+    """States this staff member covers: None = everywhere (Super Admin), [] = only their own families."""
+    if u["role"] >= db.ROLE_SUPER:
+        return None
+    level, area = u.get("staff_level"), u.get("staff_area")
+    if level == "state" and area:
+        return [area]
+    if level == "region" and area in REGIONS:
+        return list(REGIONS[area])
+    return []
+
+
+def family_state(uid: int) -> str | None:
+    return db.scalar(f"SELECT {FAMILY_STATE} AS s FROM pk_users u JOIN pk_profiles p ON p.user_id = u.id "
+                     "LEFT JOIN pk_profiles ap ON ap.user_id = u.admin_id WHERE u.id = ?", (uid,))
+
+
+def covers(u, uid: int) -> bool:
+    """True when this State Coordinator / Regional Manager covers this family's state."""
+    states = area_states(u)
+    return bool(states) and family_state(uid) in states
+
+
+def holder(level: str, area: str):
+    """Who holds this post now (or None = Vacant)."""
+    return db.query("SELECT u.id, u.email, u.created_at, u.staff_since, p.first_name, p.last_name, p.phone FROM pk_users u "
+                    "LEFT JOIN pk_profiles p ON p.user_id = u.id "
+                    "WHERE u.role = 2 AND u.is_active = 1 AND u.staff_level = ? AND u.staff_area = ?", (level, area), one=True)
+
+
+def tree() -> list:
+    """The whole structure for the Team structure page: regions -> states, with holders and counts."""
+    peddas = {r["state"]: r["n"] for r in db.query(
+        "SELECT p.state, COUNT(*) AS n FROM pk_users u JOIN pk_profiles p ON p.user_id = u.id "
+        "WHERE u.role = 2 AND u.is_active = 1 AND (u.staff_level IS NULL OR u.staff_level = '') GROUP BY p.state")}
+    fams = {r["s"]: r["n"] for r in db.query(
+        f"SELECT {FAMILY_STATE} AS s, COUNT(*) AS n FROM pk_users u JOIN pk_profiles p ON p.user_id = u.id "
+        "LEFT JOIN pk_profiles ap ON ap.user_id = u.admin_id WHERE u.role = 1 AND u.is_active = 1 "
+        f"GROUP BY {FAMILY_STATE}")}
+    out = []
+    for region, states in REGIONS.items():
+        rows = [{"state": s, "coordinator": holder("state", s), "peddas": peddas.get(s, 0), "families": fams.get(s, 0)}
+                for s in states if s in US_STATES]
+        out.append({"region": region, "manager": holder("region", region), "states": rows,
+                    "peddas": sum(r["peddas"] for r in rows), "families": sum(r["families"] for r in rows)})
+    return out
+
+
+def people(level: str, states: list | None = None) -> list:
+    """Staff at one level ('region', 'state' or 'pedda'), optionally only inside some states, with counts."""
+    cond = {"region": "u.staff_level = 'region'", "state": "u.staff_level = 'state'",
+            "pedda": "(u.staff_level IS NULL OR u.staff_level = '')"}[level]
+    rows = db.query(
+        "SELECT u.id, u.email, u.is_active, u.last_login_at, u.staff_level, u.staff_area, p.first_name, p.last_name, "
+        "p.city, p.state, p.phone, u.created_at, u.staff_since, "
+        "(SELECT COUNT(*) FROM pk_users m WHERE m.admin_id = u.id AND m.role = 1) AS families "
+        f"FROM pk_users u LEFT JOIN pk_profiles p ON p.user_id = u.id WHERE u.role = 2 AND {cond} "
+        "ORDER BY u.staff_area, p.state, p.first_name")
+    for r in rows:
+        r["region"] = r["staff_area"] if level == "region" else region_of(r["staff_area"] if level == "state" else r["state"])
+        r["title"] = title(dict(r, role=2))
+    if states is not None:
+        rows = [r for r in rows if (r["staff_area"] if level == "state" else r["state"]) in states
+                or (level == "region" and r["staff_area"] in {region_of(s) for s in states})]
+    return rows
+
+
+def peddas_in(state: str) -> list:
+    return [r for r in people("pedda") if r["state"] == state and r["is_active"]]
+
+
+# ---------- D91: who decides a request (Pelli Pedda asks -> State Coordinator -> Regional Manager -> Super Admin) ----------
+# A request waits at the first level that has someone in the post. If nobody there decides within ESCALATE_HOURS,
+# or the post is vacant, it moves up by itself. The Super Admin can decide any request at any time.
+ESCALATE_HOURS = 48
+STAGES = ("state", "region", "super")
+STAGE_NAMES = {"state": "State Coordinator", "region": "Regional Manager", "super": "Super Admin"}
+
+
+def _decider(stage: str, state: str | None):
+    if stage == "state":
+        return holder("state", state) if state else None
+    if stage == "region":
+        reg = region_of(state)
+        return holder("region", reg) if reg else None
+    return {"id": None}                                   # the Super Admin always exists
+
+
+def advance_requests() -> None:
+    """Move waiting requests up when their post is vacant or nobody decided in time. Cheap; run on page loads."""
+    from datetime import timedelta
+    from app.services import notify
+    rows = db.query("SELECT id, member_id, stage, stage_at, asked_at FROM pk_requests WHERE status = 'pending'")
+    for r in rows:
+        stage = r["stage"] or "state"
+        since = r["stage_at"] or r["asked_at"]
+        if isinstance(since, str):
+            from datetime import datetime
+            since = datetime.fromisoformat(since)
+        state = family_state(r["member_id"]) if r["member_id"] else None
+        moved = r["stage"] is None
+        while stage != "super" and (not _decider(stage, state) or since + timedelta(hours=ESCALATE_HOURS) < db.now()):
+            stage = STAGES[STAGES.index(stage) + 1]
+            since, moved = db.now(), True
+        if moved:
+            db.execute("UPDATE pk_requests SET stage = ?, stage_at = ? WHERE id = ?", (stage, since, r["id"]))
+            d = _decider(stage, state)
+            if d and d.get("id"):
+                notify.add(d["id"], "A request needs your approval.", "/admin/approvals")
+
+
+def pass_up(rid: int) -> str:
+    """Send a request to the next level now. Returns the new stage."""
+    r = db.query("SELECT stage FROM pk_requests WHERE id = ?", (rid,), one=True)
+    stage = STAGES[min(STAGES.index(r["stage"] or "state") + 1, 2)]
+    db.execute("UPDATE pk_requests SET stage = ?, stage_at = ? WHERE id = ?", (stage, db.now(), rid))
+    advance_requests()                                     # skips a vacant level straight away
+    return db.scalar("SELECT stage FROM pk_requests WHERE id = ?", (rid,))
+
+
+def can_decide(u, req, own_only: bool = False) -> bool:
+    """A higher level can always do a lower level's work (D91): the Super Admin decides anything; a Regional Manager
+    anything in their region (also what still waits for a State Coordinator); a State Coordinator their state.
+    own_only = only what waits at this person's own level (the number on their green button)."""
+    stage = req["stage"] or "state"
+    if u["role"] >= db.ROLE_SUPER:
+        return stage == "super" if own_only else True
+    state = family_state(req["member_id"]) if req["member_id"] else None
+    if u.get("staff_level") == "state":
+        return stage == "state" and u.get("staff_area") == state
+    if u.get("staff_level") == "region":
+        return (stage == "region" or (not own_only and stage == "state")) and u.get("staff_area") == region_of(state)
+    return False
+
+
+def waiting_for(u, own_only: bool = False) -> list:
+    """Pending requests this person may decide now."""
+    advance_requests()
+    rows = db.query("SELECT * FROM pk_requests WHERE status = 'pending' ORDER BY asked_at")
+    return [r for r in rows if can_decide(u, r, own_only)]
+
+
+def how_label(u) -> str:
+    """Left-menu link to the person's own manual (D96): 'How a Pelli Pedda works', ..."""
+    if u["role"] >= db.ROLE_SUPER:
+        return "How the Super Admin works"
+    if u["role"] == db.ROLE_ADMIN:
+        t = TITLES.get(u.get("staff_level"), "Pelli Pedda")
+        return f"How a {t} works"
+    return "How PKBS works"

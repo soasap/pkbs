@@ -1,0 +1,27 @@
+{# D89: team structure - Super Admin -> 4 Regional Managers -> State Coordinators -> Pelli Peddalu -> families.
+   Empty posts show "Vacant"; they are filled as the work grows. The Super Admin fills a post from that person's profile. #}
+{% extends "base.html" %}{% block title %}Team structure{% endblock %}
+{% block content %}
+<h1>🧭 Team structure</h1>{% include "admin/_nav.html" %}
+<p class="muted small">Families → {{ PEDDALU }} (matchmakers) → State Coordinators → Regional Managers → Super Admin.
+  {% if me.role >= ROLE_SUPER %}To fill a post, open a {{ PEDDA }}'s profile and use <b>Staff role</b>.{% endif %}</p>
+<div class="org-top card"><b>👑 Super Admin</b></div>
+<div class="org-grid">
+  {% for r in tree %}
+  <section class="card org-region{{ ' mine' if mine == r.region }}">
+    <h2>{{ r.region }}</h2>
+    <p class="small">Regional Manager:
+      {% if r.manager %}<a href="{{ url_for('profile.view', uid=r.manager.id) }}"><b>{{ r.manager.first_name or r.manager.email }} {{ r.manager.last_name or '' }}</b></a>
+      {% else %}<span class="pill warn">Vacant</span>{% endif %}</p>
+    <p class="small muted">{{ r.peddas }} {{ PEDDALU }} · {{ r.families }} families</p>
+    <table class="table small">
+      <tr><th>State</th><th>Coordinator</th><th title="{{ PEDDALU }}">Peddalu</th><th>Families</th></tr>
+      {% for s in r.states %}<tr class="{{ 'mine' if mine == s.state }}{{ ' quiet' if not s.peddas and not s.families }}">
+        <td><a href="{{ url_for('admin.team', state=s.state) }}">{{ s.state }}</a></td>
+        <td>{% if s.coordinator %}<a href="{{ url_for('profile.view', uid=s.coordinator.id) }}">{{ s.coordinator.first_name or s.coordinator.email }}</a>{% else %}<span class="muted">Vacant</span>{% endif %}</td>
+        <td>{{ s.peddas or '' }}</td><td>{{ s.families or '' }}</td></tr>{% endfor %}
+    </table>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

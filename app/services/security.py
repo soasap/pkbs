@@ -42,6 +42,7 @@ def login_user(user: dict) -> None:
     session["uid"] = user["id"]
     session["sv"] = user["session_version"]
     session["seen"] = int(time.time())
+    session["login_at"] = int(time.time())          # D97: shown in test-site problem reports
     db.execute("UPDATE pk_users SET last_login_at = ? WHERE id = ?", (db.now(), user["id"]))
 
 

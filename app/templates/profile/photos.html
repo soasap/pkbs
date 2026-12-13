@@ -25,6 +25,26 @@
     <div class="form-actions"><button class="btn">{{ t('Upload') }}</button></div>
   </form>
   {% endif %}
+  <h2 style="margin-top:24px">{{ t("Parents' photos (optional)") }}</h2>
+  <p class="small muted">{{ t("Some families like to see the parents too. These show only after both families accept an interest. You can skip this.") }}</p>
+  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
+    {% for ph in parent_photos %}
+      <div class="card" style="padding:8px">
+        <img src="{{ url_for('profile.photo', photo_id=ph.id) }}" alt="Parents photo {{ loop.index }}" style="border-radius:10px;aspect-ratio:4/5;object-fit:cover">
+        <p class="small"><span class="pill {{ 'ok' if ph.status == 'approved' else 'warn' }}">{{ 'Approved' if ph.status == 'approved' else 'Being checked' }}</span></p>
+        <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="photo_id" value="{{ ph.id }}">
+          <button class="btn small line" name="action" value="delete">{{ t('Delete') }}</button></form>
+      </div>
+    {% endfor %}
+  </div>
+  {% if parent_photos|length < max_parent %}
+  <form method="post" enctype="multipart/form-data" style="margin-top:10px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="upload"><input type="hidden" name="kind" value="parents">
+    <label for="pphoto">{{ t("Add a parents' photo") }}</label>
+    <input id="pphoto" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required>
+    <div class="form-actions"><button class="btn line">{{ t('Upload') }}</button></div>
+  </form>
+  {% endif %}
   <form method="post" style="margin-top:20px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="visibility">
     <label for="vis">{{ t('Who can see my photos') }}</label>
     <select id="vis" name="photo_visibility">{% for k, v in C.PHOTO_VISIBILITY.items() %}<option value="{{ k }}" {{ 'selected' if p.photo_visibility == k }}>{{ v }}</option>{% endfor %}</select>

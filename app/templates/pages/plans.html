@@ -1,7 +1,27 @@
-{# Free and Premium plans (3 / 6 / 12 months, paid once; home visit first, D36) #}
+{# Plans (D87): 1) home-visit fee (non-refundable, set by the Super Admin, can be 0)  2) visit + checks  3) Premium 3/6/12 months #}
 {% extends "base.html" %}{% block title %}Plans{% endblock %}
 {% block content %}
 <h1>{{ t('Plans') }}</h1>
+{% if visit and not cleared %}
+<div class="card stack visit-fee" id="visit" style="max-width:860px;margin-bottom:16px">
+  <h2>🏠 {{ t('Step 1: Home visit') }}</h2>
+  <p class="small">{{ t('Your matchmaker visits your family at home and looks at your documents in person (nothing is copied or kept). Your profile opens to other families only after this.') }}</p>
+  {% if visit.fee == 0 %}<p><span class="pill ok">{{ t('No fee for your family') }}</span></p>
+    {% if not visit.visited %}<a class="btn gold" href="{{ url_for('family.book_visit') }}">{{ t('Book my home visit') }}</a>{% endif %}
+  {% elif visit.paid %}<p><span class="pill ok">✔ {{ t('Visit fee paid') }}</span></p>
+    {% if not visit.visited %}<a class="btn gold" href="{{ url_for('family.book_visit') }}">{{ t('Book my home visit') }}</a>{% endif %}
+  {% else %}<p><b class="offer-price">${{ visit.fee }}</b> · <b>{{ t('non-refundable') }}</b></p>
+    <p class="small muted">{{ t('The visit fee pays for your matchmaker\'s time and travel. It is not refunded, even if the checks are not passed.') }}</p>
+    {% if card_ok %}<form method="post" action="{{ url_for('billing.pay_visit') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn gold">{{ t('Pay the visit fee') }} · ${{ visit.fee }}</button></form>
+    {% else %}<p class="pill">{{ t('Coming soon') }}</p>{% endif %}{% endif %}
+</div>{% endif %}
+{% if me and me.role >= 3 %}
+<form class="card row small" id="visit" method="post" action="{{ url_for('billing.site_visit_fee') }}" style="max-width:860px;margin-bottom:16px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <b>Super Admin only · usual home-visit fee:</b> $<input name="fee" inputmode="numeric" pattern="[0-9]*" style="width:90px" value="{{ site_fee }}" aria-label="Usual home-visit fee in dollars">
+  <button class="btn tiny">Save</button><span class="muted">0 = free. A family's own amount (on their profile) wins over this.</span>
+</form>{% endif %}
 <div class="grid" style="max-width:860px">
   <div class="card">
     <h2>{{ t('Free') }}</h2>
@@ -16,7 +36,6 @@
     <h2>{{ t('Premium ★') }}</h2>
     {% if premium_until %}<p class="premium-on">★ {{ t('You are Premium until') }} <b>{{ premium_until.strftime('%d %b %Y') }}</b>. {{ t('Buying again adds the months after this date.') }}</p>{% endif %}
     <ul class="small">
-      <li>{{ t('Home visit by your matchmaker included') }}</li>
       <li>{{ t('See contact details and chat with everyone you connect with') }}</li><li>{{ t('Unlimited interests') }}</li>
       <li>{{ t('See who viewed your profile') }}</li><li>{{ t('Show higher in search') }}</li>
     </ul>
@@ -28,13 +47,12 @@
     </table>
     {% if offer %}<p class="founding-note">🎉 <b>{{ t('Founding families offer') }}</b>: {{ t('the lower price is applied for you at payment.') }}{% if offer.left %} <b>{{ t('Only') }} {{ offer.left }} {{ t('spots left!') }}</b>{% endif %}</p>{% endif %}
     <p class="small">{{ t('One payment, no auto-renew.') }}</p>
-    {% if ready and me and me.role == 1 and visited %}
+    {% if ready and me and me.role == 1 and cleared %}
       <form method="post" action="{{ url_for('billing.checkout') }}" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% for m, p in plans.items() %}<button class="btn{% if m == '12' %} gold{% endif %}" name="months" value="{{ m }}">{% if premium_until %}{{ t('Add') }} {% endif %}{{ m }} {{ t('months') }} · ${{ offer.prices[m] if offer and m in offer.prices else p[1] }}</button>{% endfor %}
       </form>
     {% elif ready and me and me.role == 1 %}
-      <p class="small">{{ t('Premium opens after your home visit.') }}</p>
-      <a class="btn" href="{{ url_for('family.book_visit') }}">{{ t('Book my home visit') }}</a>
+      <p class="small">{{ t('Premium opens after your home visit and checks are complete.') }}</p>
     {% elif ready and not me %}<a class="btn" href="{{ url_for('auth.join') }}">{{ t('Join to upgrade') }}</a>
     {% elif not ready %}<p class="pill">{{ t('Coming soon') }}</p>{% endif %}
     {% if missing %}<p class="small" style="color:#8a1538">Super Admin only: this server cannot see {{ missing|join(', ') }}. Check the names in Render &gt; Environment, save, and deploy.</p>

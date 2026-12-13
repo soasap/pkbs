@@ -1,0 +1,18 @@
+{# D90: Organization sub-menu lists - all Regional Managers, State Coordinators or Pelli Peddalu, with calls. #}
+{% extends "base.html" %}{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="small"><a href="{{ url_for('admin.organization') }}">◂ Organization chart</a></p>
+<div class="card" style="overflow-x:auto"><table class="table small">
+  <tr><th>Name</th><th>{{ 'Region' if level == 'region' else 'State' }}</th><th>Region</th><th>Phone</th><th>Email</th><th>Families</th><th>Last login</th><th>Call</th></tr>
+  {% for r in rows %}<tr class="{{ '' if r.is_active else 'quiet' }}">
+    <td><a href="{{ url_for('profile.view', uid=r.id) }}">{{ r.first_name or '' }} {{ r.last_name or '' }}</a>{% if not r.is_active %} <span class="pill bad">Suspended</span>{% endif %}</td>
+    <td>{{ r.staff_area if level != 'pedda' else (r.state or '') }}</td><td>{{ r.region or '' }}</td>
+    <td>{{ r.phone or '' }}</td><td>{{ r.email }}</td>
+    <td>{% if r.families %}<a href="{{ url_for('admin.member_list', admin=r.id) }}">{{ r.families }}</a>{% else %}0{% endif %}</td>
+    <td>{{ (r.last_login_at|string)[:10] if r.last_login_at else '—' }}</td>
+    <td class="nowrap">{% if r.call and r.is_active %}<form method="post" action="{{ url_for('admin.call', uid=r.id) }}" target="_blank" style="display:inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny line" name="kind" value="voice">📞</button><button class="btn tiny line" name="kind" value="video">🎥</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="8">No one in this post yet (Vacant).</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

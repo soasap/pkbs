@@ -80,8 +80,19 @@
         <button class="btn small gold" name="answer" value="yes">{{ t('I agree') }}</button><button class="btn small line" name="answer" value="no">{{ t('No, thank you') }}</button></form></div>{% endfor %}
     {% if visit %}<div class="card meet-card"><b>🏠 Home visit booked: {{ (visit.starts_at|string)[:16]|replace('T', ' ') }}</b>
       <span class="small"> with {{ PEDDA }}{{ ' ' ~ visit.mm_name if visit.mm_name }} · <a href="{{ url_for('family.book_visit') }}">change</a></span></div>
-    {% elif not p.visited_at %}<div class="card meet-card"><b>🏠 {{ t('Book your home visit.') }}</b> Your {{ PEDDA }} meets your family at home before Premium opens.
-      <a class="btn small gold" href="{{ url_for('family.book_visit') }}" style="margin-left:8px">{{ t('Choose a time') }}</a></div>{% endif %}
+    {% endif %}
+    {% if journey %}<div class="card stack journey" id="steps">
+      <b>🪔 {{ t('Your steps to open your profile') }}</b>
+      <ol class="steps-list">
+        <li class="{{ 'done' if journey.sent }}">{{ '✔' if journey.sent else '1' }} · {{ t('Finish your profile and send it for checking') }}</li>
+        <li class="{{ 'done' if journey.unlocked }}">{{ '✔' if journey.unlocked else '2' }} · {% if journey.fee == 0 %}{{ t('Home visit: no fee for your family') }}{% else %}{{ t('Pay the home-visit fee') }} (${{ journey.fee }}, {{ t('non-refundable') }}){% endif %}
+          {% if not journey.unlocked %}<a class="btn small gold" href="{{ url_for('billing.plans') }}#visit">{{ t('Pay now') }}</a>{% endif %}</li>
+        <li class="{{ 'done' if visit or journey.visited }}">{{ '✔' if visit or journey.visited else '3' }} · {{ t('Choose a home-visit time') }}
+          {% if journey.unlocked and not visit and not journey.visited %}<a class="btn small gold" href="{{ url_for('family.book_visit') }}">{{ t('Choose a time') }}</a>{% endif %}</li>
+        <li class="{{ 'done' if journey.visited and not journey.needed }}">{{ '✔' if journey.visited and not journey.needed else '4' }} · {{ t('Your matchmaker visits and looks at your documents (ID, visa, job, education). Nothing is copied or kept.') }}</li>
+        <li>5 · {{ t('Your profile opens to families. Then you can choose Premium.') }}</li>
+      </ol>
+    </div>{% endif %}
     {% if meetings %}<div class="card meet-card"><b>💐 {{ t('Your pellichupulu') }}</b>
       {% for m in meetings %}<div>{{ (m.meet_at|string)[:16] }} · with <a href="{{ url_for('profile.view', uid=m.other_id) }}">{{ m.other }}</a>'s family · {{ m.place }}</div>{% endfor %}</div>{% endif %}
     {% if not has_photo %}<div class="card"><b>{{ t('Add a photo.') }}</b> {{ t('Profiles with a photo get many more interests.') }} <a href="{{ url_for('profile.my_photos') }}">{{ t('Add one now') }}</a>.</div>{% endif %}

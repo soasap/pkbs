@@ -24,6 +24,7 @@ Suresh garu on PKBS. Paste or attach this file at the start of a new chat. No pa
 - Email: contact@pkbs.com on Zoho (SPF + DKIM verified 11 Dec 2026); site mail via Resend (pkbs.com verified,
   PKBS sending key in `.env`).
 - Test logins (test data only): superadmin@example.com, admin001@example.com, member0001@example.com.
+- Test data (D87): member0001-0010 = new families ($50 visit fee, not visited; 0001-0005 have fee requests in Needs your approval). member0011-0020 = cleared and free (Premium payment test). member0001's matchmaker is admin013 in the last local load.
 - Tests: `python -m pytest -q` (69 on 11 Dec 2026). PDF: `python scripts\build_requirements_pdf.py`.
 - Audio guide: `powershell -ExecutionPolicy Bypass -File scripts\make_audio_guide.ps1`.
 
@@ -51,3 +52,17 @@ Suresh garu on PKBS. Paste or attach this file at the start of a new chat. No pa
 ## Still open
 - Premium prices; matchmaker % and bonus; business fee amounts; lawyer review of Terms/Privacy;
   finish go-live (Super Admin account, pkbs.com DNS, daily-email cron), Stripe; business bank account; real phone push notifications; AI matching steps 2–3.
+
+## Manuals (D93) - every change
+- After any change: update scripts/manual_content.py if needed, then `python scripts/make_manuals.py` (screens: `python scripts/make_manual_screens.py` against the test db first).
+- manuals/PKBS_Master_Manual.pdf is git-ignored (Super Admin only). Never put key values in manual_content.py (a test checks).
+- Approval chain D91: State Coordinator -> Regional Manager -> Super Admin, 48 h or vacant moves up.
+
+## Test site (D97) - Render setup (user does it)
+- New Web Service "pkbs-test" from the same repo/branch, same Build/Start commands, Starter plan.
+- Environment: same as pkbs, but DATABASE_URL -> /pkbs_test, SITE_URL -> https://pkbs-test.onrender.com, TEST_SITE=1. No Stripe live keys (test keys fine), no cron job.
+- Test logins: superadmin@example.com, regional / state / admin / member accounts, password demo12345.
+- Test data: python scripts/load_test_data.py --fresh  (10,000 members; long on Aiven).
+
+## Render Build Command (both pkbs and pkbs-test) - D100
+pip install -r requirements.txt && python scripts/get_geoip.py && python scripts/make_manuals.py --build

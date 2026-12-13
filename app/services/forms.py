@@ -61,6 +61,10 @@ STEPS = {
         ("father_caste", "Father's caste", "caste", C.CASTES, False),
         ("mother_occupation", "Mother's occupation", "text", None, False),
         ("mother_caste", "Mother's caste", "caste", C.CASTES, False),
+        ("father_country", "Father's country of origin", "select", C.HERITAGE_COUNTRIES, False),
+        ("father_heritage", "Father's heritage (language / community)", "select", C.HERITAGE, False),
+        ("mother_country", "Mother's country of origin", "select", C.HERITAGE_COUNTRIES, False),
+        ("mother_heritage", "Mother's heritage (language / community)", "select", C.HERITAGE, False),
         ("brothers", "Brothers", "siblings", C.COUNTS, False),
         ("sisters", "Sisters", "siblings", C.COUNTS, False),
         ("siblings", "More about brothers and sisters", "text", None, False),
@@ -109,6 +113,7 @@ STEPS = {
         ("pref_drink", "Drinking", "select", [C.DOESNT_MATTER, "No", "Occasionally is fine"], False),
         ("pref_manglik", "Manglik", "select", [C.DOESNT_MATTER, "No", "Yes"], False),
         ("pref_physical", "Physical status", "select", [C.DOESNT_MATTER, "Normal"], False),
+        ("pref_mixed", "Mixed heritage (one parent from another community or country)", "select", C.MIXED_PREF, False),
         ("pref_about", "What we are looking for, in our words", "textarea", None, False),
     ]),
 }

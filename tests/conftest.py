@@ -62,13 +62,13 @@ FULL = {"last_name": "Rao", "height_cm": 165, "marital_status": "Never married",
 
 
 def make_live_member(client, email, gender="Woman", first="Asha", birth="1995-04-01", **extra):
-    """A member with a complete, approved profile (fast, straight in the database)."""
+    """A member with a complete, approved and cleared profile (fast, straight in the database)."""
     join(client, email, gender, first, birth)
     uid = db.scalar("SELECT id FROM pk_users WHERE email = ?", (email,))
     vals = dict(FULL, **extra)
     sets = ", ".join(f"{k} = ?" for k in vals)
-    db.execute(f"UPDATE pk_profiles SET {sets}, status = 'approved', approved_at = ? WHERE user_id = ?",
-               (*vals.values(), db.now(), uid))
+    db.execute(f"UPDATE pk_profiles SET {sets}, status = 'approved', approved_at = ?, cleared_at = ? WHERE user_id = ?",
+               (*vals.values(), db.now(), db.now(), uid))       # cleared = home visit + checks done (D87)
     db.execute("UPDATE pk_users SET email_verified = 1 WHERE id = ?", (uid,))
     logout(client)
     return uid

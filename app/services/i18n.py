@@ -9,7 +9,7 @@ How it works:
 """
 from flask import request, session
 
-LANGS = {"en": "English", "te": "తెలుగు"}
+LANGS = {"en": "English", "te": "తెలుగు"}       # filled from app/services/markets.py at the bottom (D92)
 
 TE = {
     # ---- header, footer, common ----
@@ -440,6 +440,34 @@ TE = {
     'Message': 'సందేశం',
     'Subject': 'విషయం',
     'Paid by': 'చెల్లించిన విధానం',
+    'Checked by PKBS': 'PKBS తనిఖీ చేసింది',
+    'Photo ID': 'ఫోటో ID',
+    'Date of birth': 'పుట్టిన తేదీ',
+    'Visa / immigration status': 'వీసా / ఇమ్మిగ్రేషన్ స్థితి',
+    'Job and employer': 'ఉద్యోగం, కంపెనీ',
+    'Marital status': 'వైవాహిక స్థితి',
+    'Your steps to open your profile': 'మీ ప్రొఫైల్ తెరుచుకోవడానికి మీ అడుగులు',
+    'Finish your profile and send it for checking': 'ప్రొఫైల్ పూర్తి చేసి తనిఖీకి పంపండి',
+    'Home visit: no fee for your family': 'ఇంటి సందర్శన: మీ కుటుంబానికి ఫీజు లేదు',
+    'Pay the home-visit fee': 'ఇంటి సందర్శన ఫీజు చెల్లించండి',
+    'non-refundable': 'తిరిగి ఇవ్వబడదు',
+    'Pay now': 'ఇప్పుడు చెల్లించండి',
+    'Choose a home-visit time': 'ఇంటి సందర్శన సమయం ఎంచుకోండి',
+    'Your matchmaker visits and looks at your documents (ID, visa, job, education). Nothing is copied or kept.': 'మీ పెళ్ళి పెద్ద ఇంటికి వచ్చి మీ పత్రాలు (ID, వీసా, ఉద్యోగం, చదువు) చూస్తారు. ఏదీ కాపీ చేయరు, దాచరు.',
+    'Your profile opens to families. Then you can choose Premium.': 'మీ ప్రొఫైల్ కుటుంబాలకు తెరుచుకుంటుంది. తర్వాత Premium ఎంచుకోవచ్చు.',
+    'Step 1: Home visit': 'మొదటి అడుగు: ఇంటి సందర్శన',
+    'Your matchmaker visits your family at home and looks at your documents in person (nothing is copied or kept). Your profile opens to other families only after this.': 'మీ పెళ్ళి పెద్ద మీ ఇంటికి వచ్చి పత్రాలు స్వయంగా చూస్తారు (ఏదీ కాపీ చేయరు, దాచరు). ఆ తర్వాతే మీ ప్రొఫైల్ ఇతర కుటుంబాలకు కనిపిస్తుంది.',
+    'No fee for your family': 'మీ కుటుంబానికి ఫీజు లేదు',
+    'Visit fee paid': 'సందర్శన ఫీజు చెల్లించారు',
+    "The visit fee pays for your matchmaker's time and travel. It is not refunded, even if the checks are not passed.": 'ఈ ఫీజు పెళ్ళి పెద్ద సమయం, ప్రయాణం కోసం. తనిఖీలు పాస్ కాకపోయినా ఇది తిరిగి ఇవ్వబడదు.',
+    'Pay the visit fee': 'సందర్శన ఫీజు చెల్లించండి',
+    'Premium opens after your home visit and checks are complete.': 'ఇంటి సందర్శన, తనిఖీలు పూర్తయ్యాక Premium తెరుచుకుంటుంది.',
+    'User guide': 'వాడుక గైడ్',
+    'How PKBS works': 'PKBS ఎలా పనిచేస్తుంది',
+    'Heritage': 'వారసత్వం',
+    "Parents' photos (optional)": 'తల్లిదండ్రుల ఫోటోలు (ఐచ్ఛికం)',
+    'Parents': 'తల్లిదండ్రులు',
+    'How PKBS Works': 'PKBS ఎలా పనిచేస్తుంది',
 }
 
 
@@ -455,8 +483,15 @@ def lang() -> str:
         return "en"
 
 
+# One word list per language. A new community (D92): add e.g. KN = {...} and "kn": KN here, and open it in markets.py.
+DICTS = {"te": TE}
+from app.services.markets import site_languages  # noqa: E402
+LANGS = site_languages(DICTS)
+
+
 def t(text: str) -> str:
-    """Telugu for this text when the visitor chose Telugu, else the text as it is."""
-    if lang() == "te" and text:
-        return TE.get(text) or TE.get(" ".join(text.split())) or text     # line breaks in templates don't matter
+    """The text in the visitor's language when we have it, else the text as it is (English)."""
+    words = DICTS.get(lang())
+    if words and text:
+        return words.get(text) or words.get(" ".join(text.split())) or text     # line breaks in templates don't matter
     return text

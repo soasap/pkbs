@@ -46,7 +46,15 @@
     <form method="get" action="{{ url_for('match.go_to_ref') }}" class="row" style="margin-bottom:12px"><label for="ref" class="small">{{ t('Profile number') }}</label><input id="ref" type="text" name="ref" placeholder="PK10042" style="max-width:180px"><button class="btn small line">{{ t('Open') }}</button></form>
     <p class="muted">{{ total }} profile{{ '' if total == 1 else 's' }} found</p>
     <div class="grid">{% for c in cards %}{% include "partials/card.html" %}{% endfor %}</div>
-    {% if pages > 1 %}<p class="row" style="margin-top:16px">{% for n in range(1, pages + 1) %}{% set args = dict(f, page=n) %}<a class="btn small {{ '' if n == page else 'line' }}" href="{{ url_for('match.search', **args) }}">{{ n }}</a>{% endfor %}</p>{% endif %}
+    {% if pages > 1 %}{# first, last and the pages around this one (thousands of profiles stay tidy) #}
+    <p class="row pager" style="margin-top:16px">
+      {% if page > 1 %}<a class="btn small line" href="{{ url_for('match.search', **dict(f, page=page - 1)) }}">‹ {{ t('Previous') }}</a>{% endif %}
+      {% for n in range(1, pages + 1) if n == 1 or n == pages or (n - page)|abs <= 2 %}
+        {% if loop.previtem is defined and n - loop.previtem > 1 %}<span class="muted">…</span>{% endif %}
+        <a class="btn small {{ '' if n == page else 'line' }}" href="{{ url_for('match.search', **dict(f, page=n)) }}">{{ n }}</a>
+      {% endfor %}
+      {% if page < pages %}<a class="btn small line" href="{{ url_for('match.search', **dict(f, page=page + 1)) }}">{{ t('Next') }} ›</a>{% endif %}
+    </p>{% endif %}
   </section>
 </div>
 {% endblock %}

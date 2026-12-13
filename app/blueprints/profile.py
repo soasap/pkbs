@@ -2,7 +2,7 @@
 from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
 
 from app import db
-from app.services import forms, members, photos, security
+from app.services import choices as C, forms, members, org, photos, security
 from app.services.security import current_user, login_required
 
 bp = Blueprint("profile", __name__)
@@ -80,8 +80,10 @@ def my_photos():
                 flash("Please choose a photo.")
             else:
                 try:
-                    photos.add(me["id"], f.read())
-                    flash("Photo added. It will show to others after a quick check.")
+                    kind = request.form.get("kind", "self")
+                    photos.add(me["id"], f.read(), kind)
+                    flash("Parents' photo added. Families see it only after both of you accept an interest."
+                          if kind == "parents" else "Photo added. It will show to others after a quick check.")
                 except photos.PhotoError as e:
                     flash(str(e))
         elif action in ("delete", "main"):
@@ -103,7 +105,8 @@ def my_photos():
                 flash("Photo privacy saved.")
         return redirect(url_for("profile.my_photos"))
     return render_template("profile/photos.html", p=p, photos=photos.list_for(me["id"], approved_only=False),
-                           max_photos=photos.MAX_PHOTOS, order=forms.ORDER, steps=forms.STEPS, step="photos")
+                           parent_photos=photos.list_for(me["id"], approved_only=False, kind="parents"),
+                           max_photos=photos.MAX_PHOTOS, max_parent=photos.MAX_PARENT_PHOTOS, order=forms.ORDER, steps=forms.STEPS, step="photos")
 
 
 @bp.route("/photo/<int:photo_id>")
@@ -112,7 +115,7 @@ def my_photos():
 def photo(photo_id, size="thumb"):
     """Sends a photo only to someone allowed to see it."""
     me = current_user()
-    ph = db.query("SELECT id, user_id, status, data, thumb FROM pk_photos WHERE id = ?", (photo_id,), one=True)
+    ph = db.query("SELECT id, user_id, status, data, thumb, kind FROM pk_photos WHERE id = ?", (photo_id,), one=True)
     if not ph:
         abort(404)
     owner = members.profile(ph["user_id"])
@@ -120,6 +123,8 @@ def photo(photo_id, size="thumb"):
     if me["id"] != ph["user_id"] and not is_staff:
         if ph["status"] != "approved" or not members.can_view(me, owner) or not members.can_see_photos(me, owner):
             abort(404)
+        if ph["kind"] == "parents" and not members.can_see_contact(me, owner):
+            abort(404)                                   # D94: parents' photos only after both accept
     data = ph["data"] if size == "full" else ph["thumb"]
     resp = Response(bytes(data), mimetype="image/jpeg")
     resp.headers["Cache-Control"] = "private, max-age=3600"
@@ -161,6 +166,8 @@ def view(uid):
         db.execute("INSERT INTO pk_views (viewer_id, viewed_id, viewed_at) VALUES (?, ?, ?)", (me["id"], uid, db.now()))
     show_photos = members.can_see_photos(me, p)
     pics = photos.list_for(uid, approved_only=(me["id"] != uid and me["role"] < db.ROLE_ADMIN)) if show_photos else []
+    parent_pics = photos.list_for(uid, approved_only=(me["id"] != uid and me["role"] < db.ROLE_ADMIN), kind="parents") \
+        if me["id"] == uid or me["role"] >= db.ROLE_ADMIN or members.can_see_contact(me, p) else []
     interest = members.interest_between(me["id"], uid)
     contact = members.can_see_contact(me, p)
     shortlisted = bool(db.query("SELECT 1 AS x FROM pk_shortlist WHERE user_id = ? AND target_id = ?",
@@ -198,9 +205,27 @@ def view(uid):
         video = v["status"]
     elif v and v["status"] == "approved" and show_photos:
         video = "approved"
+    from app.blueprints.admin import looks_after
+    call_ok = me["role"] >= db.ROLE_ADMIN and looks_after(me, uid)
+    checks = members.checks_of(uid) if p["role"] == db.ROLE_MEMBER else {}
+    seen = [name for k, name, _ in members.CHECKS if k in checks]       # shown to everyone as ticks (labels only)
+    checkin = None                                                        # D95: last visit check-in
+    if staff is not None:
+        checkin = db.query("SELECT c.*, p2.first_name AS by_name FROM pk_visit_checkins c LEFT JOIN pk_profiles p2 "
+                           "ON p2.user_id = c.staff_id WHERE c.member_id = ? ORDER BY c.id DESC LIMIT 1", (uid,), one=True)
+    verify = None                                                         # D86/D87 panel, staff only
+    if staff is not None and p["role"] == db.ROLE_MEMBER:
+        u = db.query("SELECT visit_fee, visit_paid_at FROM pk_users WHERE id = ?", (uid,), one=True)
+        verify = {"edit": call_ok, "needed": members.checks_needed(uid), "fee": members.visit_fee(uid),
+                  "own_fee": u["visit_fee"], "paid_at": u["visit_paid_at"], "unlocked": members.visit_unlocked(uid),
+                  "asked": db.query("SELECT amount, asked_at FROM pk_requests WHERE member_id = ? AND kind = 'visit_fee' "
+                                    "AND status = 'pending'", (uid,), one=True)}
     refs_ok = db.scalar("SELECT COUNT(*) AS n FROM pk_references WHERE member_id = ? AND status = 'confirmed'", (uid,)) or 0
     return render_template("profile/view.html", p=p, pics=pics, show_photos=show_photos, interest=interest,
                            contact=contact, shortlisted=shortlisted, age=members.age(p), name=name,
                            ref=members.ref(uid), mine=(me["id"] == uid), log=log, staff=staff,
                            blurred=blurred, visited_by=visited_by, refs_ok=refs_ok, match=match,
-                           kundli=kundli, video=video, now_str=str(db.now()))
+                           kundli=kundli, video=video, now_str=str(db.now()), call_ok=call_ok,
+                           checks=checks, check_list=members.CHECKS, seen=seen, verify=verify,
+                           org_regions=org.REGIONS, us_states=C.US_STATES,
+                           parent_pics=parent_pics, heritage=members.heritage_label(p), checkin=checkin)

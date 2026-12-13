@@ -35,6 +35,8 @@ with app.app_context():
         sys.exit("Refusing: this is not the TEST database. Put DATABASE_URL_TEST in .env first.")
     if url.startswith("sqlite"):
         db.create_schema()
+    elif "test" not in (db.scalar("SELECT DATABASE() AS n") or "").lower():
+        sys.exit("Refusing: DATABASE_URL_TEST does not point to a test database (its name must contain 'test').")
 
     count = db.scalar("SELECT COUNT(*) AS n FROM pk_users WHERE email LIKE ?", ("%@example.com",))
     print(f"Test accounts found: {count}")

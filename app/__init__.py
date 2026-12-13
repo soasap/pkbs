@@ -35,13 +35,15 @@ def create_app(test_config: dict | None = None) -> Flask:
         SESSION_COOKIE_SECURE=on_render,
         PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 14,
         FREE_INTERESTS_PER_DAY=int(os.getenv("FREE_INTERESTS_PER_DAY", "5")),
+        TEST_SITE=(os.getenv("TEST_SITE") or "").strip().lower() in ("1", "true", "yes"),   # D97: the test copy
+        REPORT_TO=os.getenv("REPORT_TO") or "contact@pkbs.com",
         TESTING=False,
     )
     if test_config:
         app.config.update(test_config)
 
     from app import db
-    from app.services import security, site_switch
+    from app.services import org, security, site_switch
 
     app.teardown_appcontext(db.close)
     security.init_app(app)
@@ -93,7 +95,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                 "PEDDA": "పెళ్ళి పెద్ద", "PEDDALU": "పెళ్ళి పెద్దలు", "ringing": _ringing(), "bell": _bell(),
                 "t": i18n.t, "LANG": i18n.lang(), "LANGS": i18n.LANGS,
                 "STEP_ICONS": forms.STEP_ICONS, "founding": _founding(), "admin_side": _admin_side(),
-                "member_side": _member_side(), "css_v": css_v}
+                "member_side": _member_side(), "css_v": css_v, "approvals_n": _approvals(), "staff_title": org.title, "nav_on": _nav_on, "how_label": org.how_label}
 
     def _side(u):
         """Which left menu this page gets (D83/D84): "admin" for staff, "member" for members, on every
@@ -140,6 +142,61 @@ def create_app(test_config: dict | None = None) -> Flask:
             return notify.unread(u["id"]) if u else 0
         except Exception:
             return 0
+
+    def _nav_on(endpoint, args=None):
+        """Is this menu link the page we are on? Links that differ only by ?mine=1 / ?area=1 / level are told apart."""
+        if request.endpoint != endpoint:
+            return False
+        here = {**request.args.to_dict(), **(request.view_args or {})}
+        if args:
+            return all(str(here.get(k)) == str(v) for k, v in args.items())
+        return not any(here.get(k) for k in ("mine", "area", "admin", "unassigned"))
+
+    def _approvals():
+        """D88: how many requests wait for the Super Admin (the glowing button in the header)."""
+        from app.services.security import current_user
+        try:
+            u = current_user()
+            if not u or u["role"] < db.ROLE_ADMIN or (u["role"] < db.ROLE_SUPER and not u.get("staff_level")):
+                return 0
+            n = len(org.waiting_for(u, own_only=True))   # D91: what waits at this person's own level
+            if u["role"] >= db.ROLE_SUPER:
+                n += db.scalar("SELECT COUNT(*) AS n FROM pk_member_log WHERE kind = 'escalate' AND resolved_at IS NULL") or 0
+            return n
+        except Exception:
+            return 0
+
+    @app.before_request
+    def _trail():
+        """D97 test site: remember the last pages a tester opened, so a problem report shows how they got there."""
+        if not app.config.get("TEST_SITE") or request.method != "GET" or (request.endpoint or "") in ("static", None):
+            return None
+        from flask import session
+        from datetime import datetime as _dt, timezone as _tz
+        trail = (session.get("trail") or [])[-11:]
+        trail.append(f"{_dt.now(_tz.utc):%H:%M:%S} {request.full_path.rstrip('?')[:120]}")
+        session["trail"] = trail
+        return None
+
+    # D87: a family gets into the site only after the home visit and the checks ("cleared").
+    # Until then they can still sign in to finish the profile, pay the visit fee, book the visit and see Plans.
+    LOCKED = ("match.", "extras.today", "family.meetups", "family.rsvp")
+
+    @app.before_request
+    def _until_cleared():
+        from flask import flash, redirect, url_for
+        from app.services import members
+        from app.services.security import current_user
+        ep = request.endpoint or ""
+        if not (ep.startswith(LOCKED) or ep == "profile.view"):
+            return None
+        u = current_user()
+        if not u or u["role"] != db.ROLE_MEMBER or members.is_cleared(u["id"]):
+            return None
+        if ep == "profile.view" and (request.view_args or {}).get("uid") == u["id"]:
+            return None                        # their own profile is fine
+        flash("Your profile opens to other families after your home visit and document checks. Here are your next steps.")
+        return redirect(url_for("main.dashboard") + "#steps")
 
     def _ringing():
         """An open call for the signed-in person (shows the "Join call" bar on every page)."""

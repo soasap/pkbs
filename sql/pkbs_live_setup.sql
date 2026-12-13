@@ -439,6 +439,46 @@ CREATE TABLE IF NOT EXISTS pk_saved_searches (
   created_at DATETIME NOT NULL,
   FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS pk_checks (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  member_id BIGINT NOT NULL,
+  item VARCHAR(20) NOT NULL,
+  note VARCHAR(300) NULL,
+  checked_by BIGINT NULL,
+  checked_at DATETIME NOT NULL,
+  UNIQUE (member_id, item),
+  FOREIGN KEY (member_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (checked_by) REFERENCES pk_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS pk_requests (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  member_id BIGINT NULL,
+  kind VARCHAR(20) NOT NULL,
+  amount INTEGER NULL,
+  note VARCHAR(1000) NULL,
+  asked_by BIGINT NULL,
+  asked_at DATETIME NOT NULL,
+  status VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'declined')),
+  decided_by BIGINT NULL,
+  decided_at DATETIME NULL,
+  decided_amount INTEGER NULL,
+  reply VARCHAR(500) NULL,
+  FOREIGN KEY (member_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (asked_by) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (decided_by) REFERENCES pk_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS pk_visit_checkins (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  member_id BIGINT NOT NULL,
+  staff_id BIGINT NULL,
+  arrived_at DATETIME NOT NULL,
+  lat DECIMAL(9,6) NULL,
+  lng DECIMAL(9,6) NULL,
+  accuracy_m INTEGER NULL,
+  done_at DATETIME NULL,
+  FOREIGN KEY (member_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (staff_id) REFERENCES pk_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS pk_site_switch (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
   live BOOLEAN NOT NULL DEFAULT FALSE CHECK (live IN (0, 1))
@@ -467,6 +507,22 @@ END$$
 DELIMITER ;
 
 -- ---------- columns added after the first release ----------
+CALL pk_add_column('pk_users', 'staff_since', 'DATETIME NULL');
+CALL pk_add_column('pk_profiles', 'father_country', 'VARCHAR(40) NULL');
+CALL pk_add_column('pk_profiles', 'father_heritage', 'VARCHAR(40) NULL');
+CALL pk_add_column('pk_profiles', 'mother_country', 'VARCHAR(40) NULL');
+CALL pk_add_column('pk_profiles', 'mother_heritage', 'VARCHAR(40) NULL');
+CALL pk_add_column('pk_profiles', 'pref_mixed', 'VARCHAR(20) NULL');
+CALL pk_add_column('pk_photos', 'kind', 'VARCHAR(10) NULL');
+CALL pk_add_column('pk_visit_slots', 'reminded_at', 'DATETIME NULL');
+CALL pk_add_column('pk_requests', 'stage', 'VARCHAR(10) NULL');
+CALL pk_add_column('pk_requests', 'stage_at', 'DATETIME NULL');
+CALL pk_add_column('pk_users', 'staff_level', 'VARCHAR(10) NULL');
+CALL pk_add_column('pk_users', 'staff_area', 'VARCHAR(40) NULL');
+CALL pk_add_column('pk_profiles', 'cleared_at', 'DATETIME NULL');
+CALL pk_add_column('pk_users', 'visit_fee', 'INTEGER NULL');
+CALL pk_add_column('pk_users', 'visit_paid_at', 'DATETIME NULL');
+CALL pk_add_column('pk_site_switch', 'visit_fee', 'INTEGER NULL');
 CALL pk_add_column('pk_users', 'family_hash', 'VARCHAR(255) NULL');
 CALL pk_add_column('pk_profiles', 'visited_at', 'DATETIME NULL');
 CALL pk_add_column('pk_profiles', 'visited_by', 'BIGINT NULL');

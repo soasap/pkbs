@@ -1,0 +1,49 @@
+{# D90: Organization chart. Super Admin at the top -> 4 Regional Managers -> State Coordinators -> Pelli Peddalu -> families.
+   Click a box to go one level down; every filled box has profile, voice-call and video-call buttons. #}
+{% extends "base.html" %}{% block title %}Organization{% endblock %}
+{% macro person_box(b, head=false) %}
+<div class="org-box{{ ' head' if head }}{{ ' vacant' if not b.person }}{{ ' quiet' if b.quiet }}" data-band="{{ b.band or '' }}">
+  <div class="org-label">{{ b.label }}</div>
+  {% if b.person %}{% set nm = (b.person.first_name or b.person.email or '?') %}
+    <span class="org-avatar" aria-hidden="true">{{ nm[:1]|upper }}{{ (b.person.last_name or '')[:1]|upper }}</span>
+    <a class="org-name" href="{{ url_for('profile.view', uid=b.person.id) }}">{{ b.person.first_name or b.person.email }} {{ b.person.last_name or '' }}</a>
+    {% if b.call %}<form method="post" action="{{ url_for('admin.call', uid=b.person.id) }}" target="_blank" class="org-calls">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn tiny line" name="kind" value="voice" title="Voice call">📞</button><button class="btn tiny line" name="kind" value="video" title="Video call">🎥</button></form>{% endif %}
+  {% else %}<span class="org-avatar empty" aria-hidden="true">+</span><div class="org-name muted">Vacant</div>{% endif %}
+  {% if b.sub %}<div class="small muted">{{ b.sub }}</div>{% endif %}
+  {% if b.href %}<a class="org-open" href="{{ b.href }}">{{ b.open or 'See their team' }} ▾</a>{% endif %}
+</div>
+{% endmacro %}
+{% block content %}
+<div class="org-hero"><h1>🏛️ Organization</h1>
+  <p class="small">Click a box to see the people under them. 📞 voice · 🎥 video call anyone you look after.</p></div>
+<nav class="small org-crumbs">
+  {% if not top_region %}<a href="{{ url_for('admin.organization') }}">Super Admin</a>{% endif %}
+  {% if view.region %} › {% if not top_state %}<a href="{{ url_for('admin.organization', region=view.region) }}">{{ view.region }}</a>{% else %}{{ view.region }}{% endif %}{% endif %}
+  {% if view.state %} › {{ view.state }}{% endif %}
+</nav>
+<div class="org-chart">
+  {% if not view.region %}<div class="org-box head apex"><div class="org-label">PKBS</div><span class="org-avatar crown" aria-hidden="true">👑</span><div class="org-name">Super Admin</div><div class="small">Above everyone</div></div>
+  {% else %}{{ person_box(view.head, true) }}{% endif %}
+  <div class="org-stem"></div>
+  <div class="org-row{{ ' many' if view.boxes|length > 6 }}">
+    {% for b in view.boxes %}{{ person_box(b) }}{% else %}<p class="muted">No {{ 'Pelli Peddalu' if view.state else 'one' }} here yet{{ ' — the State Coordinator or Regional Manager looks after these families' if view.state }}.</p>{% endfor %}
+  </div>
+</div>
+{% if view.table %}
+<div class="card org-table" style="margin-top:18px;overflow-x:auto">
+  <table class="table small">
+    <tr>{% for h in view.table_head %}<th>{{ h }}</th>{% endfor %}<th></th></tr>
+    {% for row in view.table %}<tr class="{{ 'vacant-row' if row.cells[1] is none and view.table_head[1] != 'City' }}">
+      {% for c in row.cells %}<td>{% if c is mapping %}<a href="{{ url_for('profile.view', uid=c.id) }}">{{ c.first_name or c.email }} {{ c.last_name or '' }}</a>
+        {% elif c is none and loop.index == 2 %}<span class="pill warn">Vacant</span>
+        {% elif c is none %}—{% elif c.__class__.__name__ in ('datetime', 'date') or (c is string and c[:2] == '20' and c[4:5] == '-') %}{{ (c|string)[:10] }}
+        {% else %}{{ c }}{% endif %}</td>{% endfor %}
+      <td><a class="small" href="{{ row.href }}">Open ▸</a></td></tr>{% endfor %}
+  </table>
+</div>{% endif %}
+<p class="small muted" style="margin-top:14px">Lists: <a href="{{ url_for('admin.organization_list', level='region') }}">Regional Managers</a> ·
+  <a href="{{ url_for('admin.organization_list', level='state') }}">State Coordinators</a> ·
+  <a href="{{ url_for('admin.organization_list', level='pedda') }}">Pelli Peddalu</a>{% if me.role >= ROLE_SUPER %} · To fill a post: open the person's profile → Staff role.{% endif %}</p>
+{% endblock %}

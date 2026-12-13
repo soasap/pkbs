@@ -44,18 +44,25 @@ def process(raw: bytes) -> tuple[bytes, bytes]:
     return _to_jpeg(img, FULL_SIZE, 82), _to_jpeg(img, THUMB_SIZE, 78)
 
 
-def add(user_id: int, raw: bytes) -> int:
-    count = db.scalar("SELECT COUNT(*) AS n FROM pk_photos WHERE user_id = ?", (user_id,)) or 0
-    if count >= MAX_PHOTOS:
-        raise PhotoError(f"You can have up to {MAX_PHOTOS} photos. Please delete one first.")
+MAX_PARENT_PHOTOS = 2      # D94: optional photos of the parents, shown only after both families accept
+
+
+def add(user_id: int, raw: bytes, kind: str = "self") -> int:
+    kind = "parents" if kind == "parents" else "self"
+    same = "kind = 'parents'" if kind == "parents" else "(kind IS NULL OR kind = 'self')"
+    count = db.scalar(f"SELECT COUNT(*) AS n FROM pk_photos WHERE user_id = ? AND {same}", (user_id,)) or 0
+    limit = MAX_PARENT_PHOTOS if kind == "parents" else MAX_PHOTOS
+    if count >= limit:
+        raise PhotoError(f"You can have up to {limit} {'parents’ ' if kind == 'parents' else ''}photos. Please delete one first.")
     full, thumb = process(raw)
-    is_main = 1 if count == 0 else 0
-    return db.execute("INSERT INTO pk_photos (user_id, data, thumb, status, is_main, created_at) "
-                      "VALUES (?, ?, ?, 'pending', ?, ?)", (user_id, full, thumb, is_main, db.now()))
+    is_main = 1 if count == 0 and kind == "self" else 0
+    return db.execute("INSERT INTO pk_photos (user_id, data, thumb, status, is_main, created_at, kind) "
+                      "VALUES (?, ?, ?, 'pending', ?, ?, ?)", (user_id, full, thumb, is_main, db.now(), kind))
 
 
-def list_for(user_id: int, approved_only: bool):
-    q = "SELECT id, status, is_main FROM pk_photos WHERE user_id = ?"
+def list_for(user_id: int, approved_only: bool, kind: str = "self"):
+    q = "SELECT id, status, is_main FROM pk_photos WHERE user_id = ? AND " + \
+        ("kind = 'parents'" if kind == "parents" else "(kind IS NULL OR kind = 'self')")
     if approved_only:
         q += " AND status = 'approved'"
     return db.query(q + " ORDER BY is_main DESC, id", (user_id,))

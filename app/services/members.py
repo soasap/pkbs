@@ -6,8 +6,8 @@ from app.services import choices
 
 PAGE_SIZE = 12
 
-# A profile is shown to others only when approved, not hidden, and its account is active.
-VISIBLE = ("p.status = 'approved' AND p.hidden = 0 AND u.is_active = 1 "
+# A profile is shown to others only when approved, cleared (home visit + checks, D87), not hidden, and active.
+VISIBLE = ("p.status = 'approved' AND p.cleared_at IS NOT NULL AND p.hidden = 0 AND u.is_active = 1 "
            "AND NOT EXISTS (SELECT 1 FROM pk_blocks b WHERE (b.user_id = ? AND b.target_id = p.user_id) "
            "OR (b.user_id = p.user_id AND b.target_id = ?))")
 
@@ -34,12 +34,13 @@ def age(p) -> int | None:
 
 def profile(uid):
     return db.query("SELECT p.*, u.email, u.is_active, u.plan, u.plan_until, u.boost_until, u.role, u.email_verified, "
-                    "u.created_at AS joined_at, u.last_login_at FROM pk_profiles p JOIN pk_users u ON u.id = p.user_id "
+                    "u.created_at AS joined_at, u.last_login_at, u.staff_level, u.staff_area FROM pk_profiles p JOIN pk_users u ON u.id = p.user_id "
                     "WHERE p.user_id = ?", (uid,), one=True)
 
 
 def main_photo_id(uid, approved_only=True):
-    q = "SELECT id FROM pk_photos WHERE user_id = ?" + (" AND status = 'approved'" if approved_only else "")
+    q = "SELECT id FROM pk_photos WHERE user_id = ? AND (kind IS NULL OR kind = 'self')" + \
+        (" AND status = 'approved'" if approved_only else "")
     return db.scalar(q + " ORDER BY is_main DESC, id LIMIT 1", (uid,))
 
 
@@ -67,7 +68,7 @@ def can_view(viewer, target_profile) -> bool:
         return True
     if not viewer:
         return False
-    return (target_profile["status"] == "approved" and not target_profile["hidden"]
+    return (target_profile["status"] == "approved" and target_profile.get("cleared_at") and not target_profile["hidden"]
             and target_profile["is_active"] and not blocked_either(viewer["id"], target_profile["user_id"]))
 
 
@@ -159,7 +160,8 @@ def search(viewer, f: dict, page: int = 1):
         where.append("p.approved_at > ?")
         params.append(f["_since"])
     if f.get("with_photo"):
-        where.append("EXISTS (SELECT 1 FROM pk_photos ph WHERE ph.user_id = p.user_id AND ph.status = 'approved')")
+        where.append("EXISTS (SELECT 1 FROM pk_photos ph WHERE ph.user_id = p.user_id AND ph.status = 'approved' "
+                     "AND (ph.kind IS NULL OR ph.kind = 'self'))")
     sql_where = " AND ".join(where)
     total = db.scalar(f"SELECT COUNT(*) AS n FROM pk_profiles p JOIN pk_users u ON u.id = p.user_id WHERE {sql_where}",
                       params) or 0
@@ -250,3 +252,82 @@ def display_name(p) -> str:
 def ref(uid) -> str:
     """A friendly profile number like PK10042 (not the internal id)."""
     return f"PK{10000 + int(uid)}"
+
+
+# ---------- D86 / D87: verification checks and "cleared" ----------
+# A matchmaker looks at each document in person (or on a video call) and ticks it. The document itself is never
+# uploaded, copied or kept (D43): only the tick, who ticked it, when, and a short note without numbers.
+CHECKS = [
+    ("id", "Photo ID", "Driver's license, passport or green card. Name and age match the profile."),
+    ("birth", "Date of birth", "Birth certificate or passport. Date of birth matches the profile."),
+    ("visa", "Visa / immigration status", "Citizen, green card, H-1B, H-4, F-1... matches what the profile says."),
+    ("job", "Job and employer", "Offer letter, work badge or company email. Company and job title match."),
+    ("income", "Income", "Recent pay stub or W-2 is close to the income on the profile. (Optional)"),
+    ("education", "Education", "Degree certificate or transcript matches the profile."),
+    ("marital", "Marital status", "Divorce or other papers. Needed only when the profile says divorced or widowed."),
+]
+CHECK_NAMES = {k: name for k, name, _ in CHECKS}
+REQUIRED = ("id", "birth", "visa", "job", "education")      # income is optional
+
+
+def checks_of(uid: int) -> dict:
+    """item -> row (note, checked_at, by_name) for one member."""
+    rows = db.query("SELECT c.item, c.note, c.checked_at, p.first_name AS by_name FROM pk_checks c "
+                    "LEFT JOIN pk_profiles p ON p.user_id = c.checked_by WHERE c.member_id = ?", (uid,))
+    return {r["item"]: r for r in rows if r["item"] in CHECK_NAMES}
+
+
+def checks_needed(uid: int) -> list:
+    """Names of the required checks still missing (marital only for divorced / widowed / separated)."""
+    need = list(REQUIRED)
+    status = (db.scalar("SELECT marital_status FROM pk_profiles WHERE user_id = ?", (uid,)) or "").lower()
+    if status and "never" not in status:
+        need.append("marital")
+    done = checks_of(uid)
+    return [CHECK_NAMES[k] for k in need if k not in done]
+
+
+def refresh_cleared(uid: int, may_close: bool = False) -> bool:
+    """Open the member to the site once the home visit is done and every required check is ticked. With may_close
+    (a tick was taken back) a cleared member is closed again. Returns True when the member is cleared."""
+    row = db.query("SELECT visited_at, cleared_at FROM pk_profiles WHERE user_id = ?", (uid,), one=True)
+    if not row:
+        return False
+    ok = bool(row["visited_at"]) and not checks_needed(uid)
+    if ok and not row["cleared_at"]:
+        db.execute("UPDATE pk_profiles SET cleared_at = ? WHERE user_id = ?", (db.now(), uid))
+        from app.services import notify
+        notify.add(uid, "Your home visit and checks are complete. Your profile is now open to families on PKBS!",
+                   "/dashboard")
+    elif not ok and row["cleared_at"] and may_close:
+        db.execute("UPDATE pk_profiles SET cleared_at = NULL WHERE user_id = ?", (uid,))
+    return ok or bool(row["cleared_at"] and not may_close)
+
+
+def is_cleared(uid: int) -> bool:
+    return bool(db.scalar("SELECT cleared_at FROM pk_profiles WHERE user_id = ?", (uid,)))
+
+
+# ---------- D87: home-visit fee (set by the Super Admin; can be 0; can differ per family) ----------
+def visit_fee(uid: int) -> int:
+    """US dollars this family pays before the home visit. The family's own amount wins over the site amount."""
+    own = db.scalar("SELECT visit_fee FROM pk_users WHERE id = ?", (uid,))
+    if own is not None:
+        return int(own)
+    return int(db.scalar("SELECT visit_fee FROM pk_site_switch WHERE id = 1") or 0)
+
+
+def visit_unlocked(uid: int) -> bool:
+    """True when the family may book the home visit: fee paid, or the fee is 0."""
+    return visit_fee(uid) == 0 or bool(db.scalar("SELECT visit_paid_at FROM pk_users WHERE id = ?", (uid,)))
+
+
+# ---------- D94: heritage of the two parents ----------
+def heritage_label(p) -> str | None:
+    """'Telugu' when both parents share it, 'Mixed heritage: Telugu & American' when they differ, None when unknown."""
+    f, m = (p or {}).get("father_heritage"), (p or {}).get("mother_heritage")
+    if not f and not m:
+        return None
+    if f and m and f != m:
+        return f"Mixed heritage: {f} & {m}"
+    return f or m

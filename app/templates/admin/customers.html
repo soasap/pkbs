@@ -45,7 +45,7 @@
     <td>{{ r.status or '' }}</td><td>{{ r.plan }}</td>
     <td class="small">{% if r.admin_id %}<a href="{{ url_for('admin.member_list', admin=r.admin_id) }}">{{ r.admin_email }}</a>{% else %}—{% endif %}</td>
     {% if geo %}<td class="small">{{ r.last_place or '—' }}</td>{% endif %}
-    <td class="nowrap">{% if r.is_active %}<button class="btn tiny line" formaction="{{ url_for('admin.call', uid=r.id) }}" formtarget="_blank" name="kind" value="voice" title="Voice call">📞</button><button class="btn tiny line" formaction="{{ url_for('admin.call', uid=r.id) }}" formtarget="_blank" name="kind" value="video" title="Video call">🎥</button>{% endif %}</td></tr>
+    <td class="nowrap">{% if r.is_active and r.id != me.id and (me.role >= ROLE_SUPER or r.admin_id == me.id) %}<button class="btn tiny line" formaction="{{ url_for('admin.call', uid=r.id) }}" formtarget="_blank" name="kind" value="voice" title="Voice call">📞</button><button class="btn tiny line" formaction="{{ url_for('admin.call', uid=r.id) }}" formtarget="_blank" name="kind" value="video" title="Video call">🎥</button>{% endif %}</td></tr>
   {% else %}<tr><td colspan="13">No one matches. Try fewer boxes.</td></tr>{% endfor %}
 </table>
 </div>

@@ -9,7 +9,7 @@ Every admin action is written to pk_audit.
 from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
 
 from app import db
-from app.services import calls, charts, mailer, members, notify, security
+from app.services import calls, charts, mailer, members, notify, org, security
 from app.services.security import current_user, role_required
 
 bp = Blueprint("admin", __name__)
@@ -131,9 +131,14 @@ def member_list():
     q = (request.args.get("q") or "").strip().lower()
     sql = ("SELECT u.id, u.email, u.role, u.is_active, u.plan, u.created_at, u.last_login_at, p.first_name, "
            "p.last_name, p.status, p.city, p.state, a.email AS admin_email FROM pk_users u "
-           "LEFT JOIN pk_profiles p ON p.user_id = u.id LEFT JOIN pk_users a ON a.id = u.admin_id")
+           "LEFT JOIN pk_profiles p ON p.user_id = u.id LEFT JOIN pk_users a ON a.id = u.admin_id "
+           "LEFT JOIN pk_profiles ap ON ap.user_id = u.admin_id")
     where, params, title = [], [], "All members"
-    if request.args.get("mine"):
+    area = org.area_states(current_user())
+    if request.args.get("area") and area:                # D89: a coordinator's / manager's whole area
+        where.append(f"u.role = 1 AND {org.FAMILY_STATE} IN ({','.join('?' * len(area))})"); params += area
+        title = "Families in my area · " + (current_user()["staff_area"] or "")
+    elif request.args.get("mine"):
         where.append("u.admin_id = ?"); params.append(current_user()["id"]); title = "My members"
     elif request.args.get("admin", type=int):
         aid = request.args.get("admin", type=int)
@@ -463,7 +468,99 @@ def photo(pid):
     return Response(bytes(ph["data"]), mimetype="image/jpeg", headers={"Cache-Control": "private, no-store"})
 
 
-# ---------- voice / video calls (matchmakers and the Super Admin) ----------
+# ---------- who looks after whom ----------
+def looks_after(me, uid: int) -> bool:
+    """D85/D89: the Super Admin looks after everyone; a Regional Manager or State Coordinator every family in their
+    region or state; a Pelli Pedda only the families assigned to him or her."""
+    if me["id"] == uid:
+        return False
+    if me["role"] >= db.ROLE_SUPER:
+        return True
+    if me["role"] != db.ROLE_ADMIN:
+        return False
+    return db.scalar("SELECT admin_id FROM pk_users WHERE id = ?", (uid,)) == me["id"] or org.covers(me, uid)
+
+
+can_call = looks_after          # calls follow the same rule
+
+
+# ---------- verification panel: "we saw it with our own eyes" (D86) ----------
+def _no_numbers(note: str) -> str:
+    """Keep document numbers out of the note: any word of 5+ letters/digits that has a digit in it is hidden."""
+    import re
+    return re.sub(r"\b(?=[A-Za-z0-9-]*\d)[A-Za-z0-9-]{5,}\b", "•••", note)[:300]
+
+
+@bp.route("/check/<int:uid>", methods=["POST"])
+@role_required(db.ROLE_ADMIN)
+def check(uid):
+    """Tick (or untick) one item in the verification panel on a profile."""
+    me = current_user()
+    item, action = request.form.get("item", ""), request.form.get("action", "seen")
+    if item not in members.CHECK_NAMES or not db.query("SELECT id FROM pk_users WHERE id = ? AND role = 1", (uid,), one=True):
+        abort(404)
+    if not looks_after(me, uid):
+        abort(403)
+    name = members.CHECK_NAMES[item]
+    db.execute("DELETE FROM pk_checks WHERE member_id = ? AND item = ?", (uid, item))
+    if action == "undo":
+        text = f"Verification removed: {name}."
+        flash(f"{name}: tick removed.")
+    else:
+        note = _no_numbers((request.form.get("note") or "").strip())
+        db.execute("INSERT INTO pk_checks (member_id, item, note, checked_by, checked_at) VALUES (?, ?, ?, ?, ?)",
+                   (uid, item, note or None, me["id"], db.now()))
+        text = f"Seen with our own eyes: {name}." + (f" Note: {note}" if note else "")
+        notify.add(uid, f"PKBS checked your {name.lower()}. A tick now shows on your profile.",
+                   url_for("profile.view", uid=uid))
+        flash(f"{name}: ticked as seen with your own eyes. Nothing was saved except the tick.")
+    db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, ?, 'note', ?, ?)",
+               (uid, me["id"], text, db.now()))
+    security.audit("check_" + ("undo" if action == "undo" else "seen"), uid, text)
+    if members.refresh_cleared(uid, may_close=(action == "undo")) and action != "undo":
+        flash("All checks and the home visit are done: this family can now use PKBS.")
+    return redirect(url_for("profile.view", uid=uid) + "#checks")
+
+
+@bp.route("/visit-fee/<int:uid>", methods=["POST"])
+@role_required(db.ROLE_ADMIN)
+def visit_fee(uid):
+    """D87: set this family's own home-visit fee (0 = free), go back to the site amount, or mark it paid in person."""
+    me = current_user()
+    if not db.query("SELECT id FROM pk_users WHERE id = ? AND role = 1", (uid,), one=True):
+        abort(404)
+    if not looks_after(me, uid):
+        abort(403)
+    action = request.form.get("action", "")
+    if action == "paid":
+        how = (request.form.get("how") or "in person").strip()[:40]
+        db.execute("UPDATE pk_users SET visit_paid_at = ? WHERE id = ?", (db.now(), uid))
+        text = f"Home-visit fee marked paid ({how})."
+    elif action == "default":
+        db.execute("UPDATE pk_users SET visit_fee = NULL WHERE id = ?", (uid,))
+        text = f"Home-visit fee back to the site amount (${members.visit_fee(uid)})."
+    elif (request.form.get("fee") or "").strip().isdigit() and int(request.form["fee"]) <= 5000:
+        fee = int(request.form["fee"])
+        if me["role"] >= db.ROLE_SUPER:
+            db.execute("UPDATE pk_users SET visit_fee = ? WHERE id = ?", (fee, uid))
+            text = f"Home-visit fee for this family set to ${fee}."
+        else:                                    # D88/D91: a matchmaker asks; coordinator / manager / Super Admin decides
+            note = (request.form.get("note") or "").strip()[:1000]
+            db.execute("DELETE FROM pk_requests WHERE member_id = ? AND kind = 'visit_fee' AND status = 'pending'", (uid,))
+            db.execute("INSERT INTO pk_requests (member_id, kind, amount, note, asked_by, asked_at) VALUES (?, 'visit_fee', ?, ?, ?, ?)",
+                       (uid, fee, note or None, me["id"], db.now()))
+            text = f"Asked for approval: this family's home-visit fee ${fee}." + (f" Note: {note}" if note else "")
+            org.advance_requests()                      # D91: goes to the State Coordinator, or up if vacant
+    else:
+        flash("Please type the fee in whole dollars (0 for free).")
+        return redirect(url_for("profile.view", uid=uid) + "#checks")
+    db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, ?, 'note', ?, ?)",
+               (uid, me["id"], text, db.now()))
+    security.audit("visit_fee", uid, text)
+    flash(text)
+    return redirect(url_for("profile.view", uid=uid) + "#checks")
+
+
 @bp.route("/call/<int:uid>", methods=["POST"])
 @role_required(db.ROLE_ADMIN)
 def call(uid):
@@ -473,6 +570,8 @@ def call(uid):
     target = db.query("SELECT id FROM pk_users WHERE id = ? AND is_active = 1", (uid,), one=True)
     if kind not in calls.KINDS or not target or uid == me["id"]:
         abort(404)
+    if not can_call(me, uid):
+        abort(403)
     return redirect(calls.url(calls.start(me, uid, kind)))
 
 
@@ -814,3 +913,198 @@ def _bulk_email(me):
     done = sum(1 for uid in ids if _send_personal(me, uid, subject, message))
     flash(f"Email sent to {done} of {len(ids)} people.")
     return redirect(request.referrer or url_for("admin.customers"))
+
+
+# ---------- D88/D91: "Needs your approval" - State Coordinator -> Regional Manager -> Super Admin ----------
+REQUEST_KINDS = {"visit_fee": "Home-visit fee"}
+
+
+def pending_requests() -> int:
+    return db.scalar("SELECT COUNT(*) AS n FROM pk_requests WHERE status = 'pending'") or 0
+
+
+@bp.route("/approvals", methods=["GET", "POST"])
+@role_required(db.ROLE_ADMIN)
+def approvals():
+    """What the Pelli Peddalu have asked for: read their note, set the amount, approve, decline or pass up.
+    A State Coordinator sees requests from their state, a Regional Manager those passed up from their region,
+    the Super Admin everything (D91)."""
+    me = current_user()
+    if me["role"] < db.ROLE_SUPER and not me.get("staff_level"):
+        abort(403)
+    if request.method == "POST":
+        r = db.query("SELECT * FROM pk_requests WHERE id = ? AND status = 'pending'",
+                     (int(request.form.get("rid", "0") or 0),), one=True)
+        if not r:
+            flash("That request was already decided.")
+            return redirect(url_for("admin.approvals"))
+        if not org.can_decide(me, r):
+            abort(403)
+        if request.form.get("action") == "up":
+            stage = org.pass_up(r["id"])
+            db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, ?, 'note', ?, ?)",
+                       (r["member_id"], me["id"], f"Request passed up to the {org.STAGE_NAMES[stage]}.", db.now()))
+            flash(f"Sent to the {org.STAGE_NAMES[stage]}.")
+            return redirect(url_for("admin.approvals"))
+        approve = request.form.get("action") == "approve"
+        amount = (request.form.get("amount") or "").strip()
+        if approve and (not amount.isdigit() or int(amount) > 5000):
+            flash("Please type the amount in whole dollars (0 for free).")
+            return redirect(url_for("admin.approvals") + f"#r{r['id']}")
+        reply = (request.form.get("reply") or "").strip()[:500]
+        amt = int(amount) if approve else None
+        db.execute("UPDATE pk_requests SET status = ?, decided_by = ?, decided_at = ?, decided_amount = ?, reply = ? "
+                   "WHERE id = ?", ("approved" if approve else "declined", me["id"], db.now(), amt, reply or None, r["id"]))
+        what = REQUEST_KINDS.get(r["kind"], r["kind"])
+        if approve and r["kind"] == "visit_fee":
+            db.execute("UPDATE pk_users SET visit_fee = ? WHERE id = ?", (amt, r["member_id"]))
+        text = f"{org.title(me)} {'approved' if approve else 'declined'}: {what}" + (f" ${amt}" if approve else "") + \
+               "." + (f" Reply: {reply}" if reply else "")
+        if r["member_id"]:
+            db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, ?, 'note', ?, ?)",
+                       (r["member_id"], me["id"], text, db.now()))
+        if r["asked_by"]:
+            notify.add(r["asked_by"], text[:200], url_for("profile.view", uid=r["member_id"]) if r["member_id"] else None)
+        security.audit("request_" + ("approve" if approve else "decline"), r["member_id"], text)
+        flash(text)
+        return redirect(url_for("admin.approvals"))
+    rows = db.query(
+        "SELECT r.*, p.first_name, p.last_name, p.city, p.state, a.first_name AS asked_name, au.email AS asked_email "
+        "FROM pk_requests r LEFT JOIN pk_profiles p ON p.user_id = r.member_id "
+        "LEFT JOIN pk_profiles a ON a.user_id = r.asked_by LEFT JOIN pk_users au ON au.id = r.asked_by "
+        "WHERE r.status = 'pending' ORDER BY r.asked_at")
+    mine = {r["id"] for r in org.waiting_for(me)}
+    rows = [r for r in rows if r["id"] in mine]
+    for r in rows:
+        r["stage_name"] = org.STAGE_NAMES.get(r["stage"] or "state", "")
+        r["ref"] = members.ref(r["member_id"]) if r["member_id"] else ""
+        r["what"] = REQUEST_KINDS.get(r["kind"], r["kind"])
+        r["log"] = db.query("SELECT body, created_at FROM pk_member_log WHERE member_id = ? ORDER BY id DESC LIMIT 5",
+                            (r["member_id"],)) if r["member_id"] else []
+    done = db.query("SELECT r.*, p.first_name, p.last_name FROM pk_requests r LEFT JOIN pk_profiles p ON p.user_id = r.member_id "
+                    "WHERE r.status <> 'pending' AND (? = 1 OR r.decided_by = ?) ORDER BY r.decided_at DESC LIMIT 20",
+                    (1 if me["role"] >= db.ROLE_SUPER else 0, me["id"]))
+    site_fee = int(db.scalar("SELECT visit_fee FROM pk_site_switch WHERE id = 1") or 0)
+    return render_template("admin/approvals.html", rows=rows, done=done, kinds=REQUEST_KINDS, site_fee=site_fee,
+                           hours=org.ESCALATE_HOURS)
+
+
+# ---------- D89: team structure (Pelli Pedda -> State Coordinator -> Regional Manager -> Super Admin) ----------
+@bp.route("/team-structure")
+@role_required(db.ROLE_ADMIN)
+def org_chart():
+    """Everyone sees the structure: 4 regions, their states, who holds each post (or Vacant), and counts."""
+    return render_template("admin/org.html", tree=org.tree(), mine=current_user().get("staff_area"))
+
+
+@bp.route("/staff-role/<int:uid>", methods=["POST"])
+@role_required(db.ROLE_SUPER)
+def staff_role(uid):
+    """Super Admin: make a Pelli Pedda a State Coordinator or Regional Manager, or back to Pelli Pedda."""
+    t = db.query("SELECT id, role, email FROM pk_users WHERE id = ?", (uid,), one=True)
+    if not t or t["role"] != db.ROLE_ADMIN:
+        abort(404)
+    level, area = request.form.get("level") or None, (request.form.get("area") or "").strip() or None
+    if level == "state" and area not in org.US_STATES:
+        flash("Please choose the state.")
+    elif level == "region" and area not in org.REGIONS:
+        flash("Please choose the region.")
+    elif level and (h := org.holder(level, area)) and h["id"] != uid:
+        flash(f"{area} already has a {org.TITLES[level]} ({h['first_name'] or h['email']}). Change that person first.")
+    else:
+        if not level:
+            area = None
+        db.execute("UPDATE pk_users SET staff_level = ?, staff_area = ?, staff_since = ? WHERE id = ?",
+                   (level, area, db.now() if level else None, uid))
+        text = f"{t['email']} is now {org.TITLES[level]}" + (f" for {area}" if area else "") + "."
+        security.audit("staff_role", uid, text)
+        notify.add(uid, f"You are now {org.TITLES[level]}" + (f" for {area}" if area else "") + " on PKBS.",
+                   url_for("admin.org_chart"))
+        flash(text)
+    return redirect(url_for("profile.view", uid=uid) + "#role")
+
+
+# ---------- D90: Organization - a picture of the hierarchy you can click down through ----------
+def _org_scope(me):
+    """Where this person's organization chart starts: Super Admin = top; Regional Manager = their region;
+    State Coordinator = their state. A Pelli Pedda has no chart."""
+    if me["role"] >= db.ROLE_SUPER:
+        return None, None
+    if me.get("staff_level") == "region":
+        return me["staff_area"], None
+    if me.get("staff_level") == "state":
+        return org.region_of(me["staff_area"]), me["staff_area"]
+    abort(403)
+
+
+@bp.route("/organization")
+@bp.route("/organization/<region>")
+@bp.route("/organization/<region>/<state>")
+@role_required(db.ROLE_ADMIN)
+def organization(region=None, state=None):
+    me = current_user()
+    top_region, top_state = _org_scope(me)
+    if top_region and region != top_region:
+        return redirect(url_for("admin.organization", region=top_region, state=top_state))
+    if top_state and state != top_state:
+        return redirect(url_for("admin.organization", region=top_region, state=top_state))
+    if region and region not in org.REGIONS or state and state not in org.REGIONS.get(region, []):
+        abort(404)
+    tree = {t["region"]: t for t in org.tree()}
+    view = {"region": region, "state": state}
+    if not region:                                    # Super Admin -> 4 Regional Managers
+        view["boxes"] = [{"label": r, "person": t["manager"], "sub": f"{len(t['states'])} states · {t['peddas']} Peddalu · "
+                          f"{t['families']} families", "href": url_for("admin.organization", region=r), "band": r, "open": "See State Coordinators"}
+                         for r, t in tree.items()]
+    elif not state:                                   # Regional Manager -> State Coordinators
+        view["head"] = {"label": f"{region} · Regional Manager", "person": tree[region]["manager"], "band": region}
+        view["boxes"] = [{"label": s["state"], "person": s["coordinator"], "sub": f"{s['peddas']} Peddalu · {s['families']} families",
+                          "href": url_for("admin.organization", region=region, state=s["state"]), "band": region,
+                          "open": "See Pelli Peddalu",
+                          "quiet": not s["peddas"] and not s["families"]} for s in tree[region]["states"]]
+    else:                                             # State Coordinator -> Pelli Peddalu
+        row = next(s for s in tree[region]["states"] if s["state"] == state)
+        view["head"] = {"label": f"{state} · State Coordinator", "person": row["coordinator"], "band": region}
+        view["boxes"] = [{"label": (p["city"] or state), "person": p, "sub": f"{p['families']} families",
+                          "href": url_for("admin.member_list", admin=p["id"]), "band": region,
+                          "open": "See families"} for p in org.peddas_in(state)]
+        for holder_row in (row["coordinator"], tree[region]["manager"]):      # senior staff can keep families too
+            n = holder_row and db.scalar("SELECT COUNT(*) AS n FROM pk_users u JOIN pk_profiles p ON p.user_id = u.id "
+                                         "WHERE u.admin_id = ? AND u.role = 1 AND p.state = ?", (holder_row["id"], state))
+            if n:
+                view["boxes"].insert(0, {"label": "Own families", "person": holder_row, "sub": f"{n} families in {state}",
+                                         "href": url_for("admin.member_list", admin=holder_row["id"]), "band": region,
+                                         "open": "See families"})
+    for b in view["boxes"] + ([view["head"]] if view.get("head") else []):
+        b["call"] = bool(b.get("person")) and looks_after(me, b["person"]["id"])
+    # D99: the same level as a table under the chart (works for Vacant posts too)
+    if not region:
+        view["table_head"] = ["Region", "Regional Manager", "In post since", "States", "Coordinators", "Pelli Peddalu", "Families"]
+        view["table"] = [{"href": url_for("admin.organization", region=r), "cells": [
+            r, t["manager"], t["manager"] and (t["manager"]["staff_since"] or t["manager"]["created_at"]), len(t["states"]),
+            sum(1 for x in t["states"] if x["coordinator"]), t["peddas"], t["families"]]} for r, t in tree.items()]
+    elif not state:
+        view["table_head"] = ["State", "State Coordinator", "In post since", "Phone", "Pelli Peddalu", "Families"]
+        view["table"] = [{"href": url_for("admin.organization", region=region, state=x["state"]), "cells": [
+            x["state"], x["coordinator"], x["coordinator"] and (x["coordinator"]["staff_since"] or x["coordinator"]["created_at"]),
+            x["coordinator"] and x["coordinator"]["phone"], x["peddas"], x["families"]]} for x in tree[region]["states"]]
+    else:
+        view["table_head"] = ["Pelli Pedda", "City", "Joined PKBS", "Phone", "Families"]
+        view["table"] = [{"href": url_for("admin.member_list", admin=p["id"]), "cells": [
+            p, p["city"], p["created_at"], p["phone"], p["families"]]} for p in org.peddas_in(state)]
+    return render_template("admin/organization.html", view=view, top_region=top_region, top_state=top_state)
+
+
+@bp.route("/organization/list/<level>")
+@role_required(db.ROLE_ADMIN)
+def organization_list(level):
+    """Organization sub-menu: every Regional Manager / State Coordinator / Pelli Pedda in one table, with calls."""
+    me = current_user()
+    if level not in ("region", "state", "pedda"):
+        abort(404)
+    _org_scope(me)
+    rows = org.people(level, org.area_states(me))
+    for r in rows:
+        r["call"] = looks_after(me, r["id"])
+    names = {"region": "Regional Managers", "state": "State Coordinators", "pedda": "Pelli Peddalu (matchmakers)"}
+    return render_template("admin/organization_list.html", rows=rows, level=level, title=names[level])

@@ -19,6 +19,9 @@ def send(to: str, subject: str, template: str, **ctx) -> bool:
     key = os.getenv("RESEND_API_KEY")
     SENT.append({"to": to, "subject": subject, "html": html})
     del SENT[:-50]
+    if to.lower().endswith("@example.com"):              # test accounts: never really sent (D97)
+        print(f"[email not sent: test address] to={to} subject={subject}")
+        return False
     if not key or current_app.config.get("TESTING"):
         print(f"[email not sent: no RESEND_API_KEY] to={to} subject={subject}")
         return False

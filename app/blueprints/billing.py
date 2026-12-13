@@ -4,8 +4,10 @@ Settings (Render Environment): STRIPE_SECRET_KEY, STRIPE_PRICE_3M, STRIPE_PRICE_
 STRIPE_WEBHOOK_SECRET. Each price is a one-time Stripe Price. Card details are typed on Stripe's own page and
 never touch PKBS. Until the keys are set, the Plans page shows the plans with a "coming soon" note.
 
-Rules:
-- The home visit comes first (D36): a member can pay only after their matchmaker has visited the family.
+Rules (D87):
+- Step 1: the family pays the home-visit fee (non-refundable; set by the Super Admin, can be 0, can differ per family).
+- Step 2: the matchmaker visits and ticks the checks. Only then does the family get into the site (cleared).
+- Step 3: Premium can be bought only after the family is cleared, so nobody pays for Premium and then fails.
 - Paying again while Premium is still on adds the months on top (same as the Super Admin's manual Premium).
 - The launch "founding families" price is a Stripe promotion code typed on Stripe's page (no code change).
 """
@@ -17,7 +19,7 @@ from datetime import date, datetime
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 
 from app import db
-from app.services import mailer, notify
+from app.services import mailer, members, notify
 from app.services.security import current_user, login_required
 
 bp = Blueprint("billing", __name__)
@@ -39,9 +41,9 @@ def missing_settings() -> list:
     return [name for name in SETTINGS if not (os.getenv(name) or "").strip()]
 
 
-def _stripe():
+def _stripe(plans_needed: bool = True):
     key = (os.getenv("STRIPE_SECRET_KEY") or "").strip()
-    if not key or not all((os.getenv(env) or "").strip() for env, _ in PLANS.values()):
+    if not key or (plans_needed and not all((os.getenv(env) or "").strip() for env, _ in PLANS.values())):
         return None
     import stripe
     stripe.api_key = key
@@ -85,6 +87,14 @@ def visited(uid: int) -> bool:
     return bool(db.scalar("SELECT visited_at FROM pk_profiles WHERE user_id = ?", (uid,)))
 
 
+def visit_paid(uid: int, how: str) -> None:
+    """D87: the home-visit fee is paid; the family can now choose a visit time."""
+    db.execute("UPDATE pk_users SET visit_paid_at = ? WHERE id = ?", (db.now(), uid))
+    db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, NULL, 'note', ?, ?)",
+               (uid, f"Home-visit fee ${members.visit_fee(uid)} paid online ({how}). Non-refundable.", db.now()))
+    notify.add(uid, "Thank you! Your home-visit fee is paid. Please choose a visit time.", url_for("family.book_visit"))
+
+
 def add_premium(uid: int, months: int, how: str) -> date:
     """Turn Premium on for `months`, on top of any time still left. Returns the new end date."""
     from app.blueprints.admin import members_months
@@ -117,8 +127,8 @@ def _plain(s) -> dict:
 def _apply_session(s: dict) -> bool:
     """Give Premium for one paid Checkout session, only once (the page and Stripe's webhook both call this)."""
     meta = s.get("metadata") or {}
-    uid, months = meta.get("user_id", ""), meta.get("months", "")
-    if s.get("payment_status") != "paid" or not uid.isdigit() or months not in PLANS:
+    uid, months, kind = meta.get("user_id", ""), meta.get("months", ""), meta.get("kind", "premium")
+    if s.get("payment_status") != "paid" or not uid.isdigit() or (kind != "visit" and months not in PLANS):
         return False
     if meta.get("site", current_app.config["SITE_URL"]) != current_app.config["SITE_URL"]:
         return False                                   # paid on another copy (laptop test), not this site
@@ -126,7 +136,10 @@ def _apply_session(s: dict) -> bool:
         return False                                   # unknown account or staff: never change it
     if db.scalar("SELECT COUNT(*) AS n FROM pk_audit WHERE action = 'stripe_paid' AND details = ?", (s["id"],)):
         return False                                   # already done for this payment
-    add_premium(int(uid), int(months), "Stripe")
+    if kind == "visit":
+        visit_paid(int(uid), "Stripe")
+    else:
+        add_premium(int(uid), int(months), "Stripe")
     db.execute("INSERT INTO pk_audit (actor_id, action, target_id, details, created_at) VALUES (?, 'stripe_paid', ?, ?, ?)",
                (int(uid), int(uid), s["id"], db.now()))
     return True
@@ -138,9 +151,15 @@ def plans():
     until = None
     if me and me["role"] == db.ROLE_MEMBER and me["plan"] == "premium" and me["plan_until"]:
         until = me["plan_until"] if not isinstance(me["plan_until"], str) else datetime.fromisoformat(me["plan_until"])
+    fam = me and me["role"] == db.ROLE_MEMBER
+    visit = None
+    if fam:
+        visit = {"fee": members.visit_fee(me["id"]), "paid": bool(me.get("visit_paid_at")),
+                 "unlocked": members.visit_unlocked(me["id"]), "visited": visited(me["id"])}
+    site_fee = int(db.scalar("SELECT visit_fee FROM pk_site_switch WHERE id = 1") or 0)
     return render_template("pages/plans.html", ready=_stripe() is not None, plans=PLANS, offer=founding_offer(),
-                           premium_until=until,
-                           visited=bool(me and me["role"] == db.ROLE_MEMBER and visited(me["id"])),
+                           premium_until=until, visit=visit, site_fee=site_fee, card_ok=bool((os.getenv("STRIPE_SECRET_KEY") or "").strip()),
+                           cleared=bool(fam and members.is_cleared(me["id"])),
                            missing=missing_settings() if me and me["role"] >= db.ROLE_SUPER else [])
 
 
@@ -152,9 +171,9 @@ def checkout():
     me = current_user()
     if not stripe or months not in PLANS or me["role"] != db.ROLE_MEMBER:
         abort(400)
-    if not visited(me["id"]):
-        flash("Premium opens after your home visit. Please book a time with your matchmaker first.")
-        return redirect(url_for("family.book_visit"))
+    if not members.is_cleared(me["id"]):
+        flash("Premium opens after your home visit and checks are complete.")
+        return redirect(url_for("billing.plans"))
     s = stripe.checkout.Session.create(
         mode="payment",
         line_items=[{"price": (os.getenv(PLANS[months][0]) or "").strip(), "quantity": 1}],
@@ -167,18 +186,64 @@ def checkout():
     return redirect(s.url, code=303)
 
 
+@bp.route("/visit", methods=["POST"])
+@login_required
+def pay_visit():
+    """D87: pay the home-visit fee on Stripe's page (the amount comes from PKBS, no Stripe product needed)."""
+    stripe = _stripe(False)
+    me = current_user()
+    if not stripe or me["role"] != db.ROLE_MEMBER:
+        abort(400)
+    if members.visit_unlocked(me["id"]):
+        return redirect(url_for("family.book_visit"))
+    fee = members.visit_fee(me["id"])
+    s = stripe.checkout.Session.create(
+        mode="payment",
+        line_items=[{"quantity": 1, "price_data": {"currency": "usd", "unit_amount": fee * 100, "product_data": {
+            "name": "PKBS home visit (non-refundable)",
+            "description": "Your matchmaker visits your family and checks your details in person."}}}],
+        customer_email=me["email"], client_reference_id=str(me["id"]),
+        metadata={"user_id": str(me["id"]), "kind": "visit", "site": current_app.config["SITE_URL"]},
+        success_url=url_for("billing.success", _external=True) + "?session_id={CHECKOUT_SESSION_ID}",
+        cancel_url=url_for("billing.plans", _external=True) + "#visit")
+    return redirect(s.url, code=303)
+
+
+@bp.route("/visit-fee", methods=["POST"])
+@login_required
+def site_visit_fee():
+    """Super Admin: the usual home-visit fee for every family (0 = free). A family's own amount still wins."""
+    from app.services import security
+    me = current_user()
+    if me["role"] < db.ROLE_SUPER:
+        abort(403)
+    fee = (request.form.get("fee") or "").strip()
+    if not fee.isdigit() or int(fee) > 5000:
+        flash("Please type the fee in whole dollars (0 for free).")
+    else:
+        db.execute("UPDATE pk_site_switch SET visit_fee = ? WHERE id = 1", (int(fee),))
+        security.audit("site_visit_fee", None, f"${int(fee)}")
+        flash(f"Usual home-visit fee is now ${int(fee)}.")
+    return redirect(url_for("billing.plans") + "#visit")
+
+
 @bp.route("/success")
 @login_required
 def success():
-    stripe = _stripe()
+    stripe = _stripe(False)
     sid = request.args.get("session_id", "")
+    kind = "premium"
     if stripe and sid:
         try:
             s = _plain(stripe.checkout.Session.retrieve(sid))
             if s["metadata"].get("user_id") == str(current_user()["id"]):
+                kind = s["metadata"].get("kind", "premium")
                 _apply_session(s)
         except Exception as e:
             print(f"checkout check failed: {e}")
+    if kind == "visit":
+        flash("Thank you! Your home-visit fee is paid. Please choose a visit time.")
+        return redirect(url_for("family.book_visit"))
     flash("Thank you! Your payment is received and Premium is on.")
     return redirect(url_for("main.dashboard"))
 
@@ -186,7 +251,7 @@ def success():
 @bp.route("/webhook", methods=["POST"])
 def webhook():
     """Stripe confirms each payment here too (in case the member closed the page). Checked with the webhook secret."""
-    stripe = _stripe()
+    stripe = _stripe(False)
     if not stripe:
         abort(400)
     payload = request.get_data()
