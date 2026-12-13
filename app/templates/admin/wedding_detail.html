@@ -1,4 +1,5 @@
-{# D105: one couple - wedding date and place, both members (links to their profiles), their Matchmakers, the story. #}
+{# D105: one couple - wedding date and place, both members (links to their profiles), their Matchmakers, the story.
+   D109: the wedding's services (hall, decorator ...) - through a PKBS vendor or outside, who booked it - and a form to add one. #}
 {% extends "base.html" %}{% block title %}{{ r.a_name }} & {{ r.b_name }}{% endblock %}
 {% block content %}
 <p class="small"><a href="javascript:history.back()">◂ Back</a></p>
@@ -22,4 +23,34 @@
     <div class="comment"><div>{{ r.story }}</div></div>
   </section>
 </div>
+<section class="card" id="services" style="margin-top:14px">
+  {% set via = services|selectattr('source', 'equalto', 'pkbs')|list %}
+  <b>Wedding services</b> <span class="small muted">· {{ services|length }} recorded{% if services %} · {{ via|length }} through PKBS vendors,
+    {{ services|length - via|length }} outside{% endif %}</span>
+  <div style="overflow-x:auto"><table class="table small org-table">
+    <tr><th>Service</th><th>Business</th><th>Through</th><th>Booked by</th><th>Amount</th><th>Note</th><th></th></tr>
+    {% for x in services %}<tr>
+      <td><b>{{ x.kind }}</b></td>
+      <td>{% if x.source == 'pkbs' %}{{ x.vendor_name or '(vendor removed)' }}{% if x.vendor_city %} <span class="muted">· {{ x.vendor_city }}</span>{% endif %}
+          {% else %}{{ x.outside_name }}{% endif %}</td>
+      <td>{% if x.source == 'pkbs' %}<span class="pill ok">PKBS vendor</span>{% else %}<span class="pill">Outside</span>{% endif %}</td>
+      <td>{{ booked.get(x.booked_by, '—') }}</td><td>{{ '$' ~ '{:,}'.format(x.amount) if x.amount else '—' }}</td><td>{{ x.note or '' }}</td>
+      <td><form method="post" action="{{ url_for('admin.wedding_service', sid=r.id) }}" style="display:inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="sid" value="{{ x.id }}">
+        <button class="btn tiny line" name="action" value="remove" title="Remove">✕</button></form></td></tr>
+    {% else %}<tr><td colspan="7" class="muted">No services recorded yet - add the hall, decorator, caterer ... below.</td></tr>{% endfor %}
+  </table></div>
+  <form method="post" action="{{ url_for('admin.wedding_service', sid=r.id) }}" class="wed-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Service <select name="kind">{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
+    <label><input type="radio" name="source" value="pkbs" checked> PKBS vendor
+      <select name="vendor_id"><option value="">— choose —</option>{% for v in vendors %}<option value="{{ v.id }}">{{ v.kind }} · {{ v.name }}{{ ' · ' ~ v.city if v.city }}</option>{% endfor %}</select></label>
+    <label><input type="radio" name="source" value="outside"> Outside <input name="outside_name" placeholder="Business name" maxlength="120"></label>
+    <label>Booked by <select name="booked_by"><option value="">— nobody from PKBS —</option>{% for i, n in helpers.items() %}<option value="{{ i }}" {{ 'selected' if i == me.id }}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Amount $ <input name="amount" type="number" min="0" step="1" style="width:90px"></label>
+    <label>Note <input name="note" maxlength="300" placeholder="optional"></label>
+    <button class="btn small gold">Add service</button>
+  </form>
+  {% if not vendors %}<p class="small muted">No approved PKBS vendors in {{ r.state }} yet - use "Outside" or add vendors under Wedding businesses.</p>{% endif %}
+</section>
 {% endblock %}

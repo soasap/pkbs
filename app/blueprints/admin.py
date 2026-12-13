@@ -1237,8 +1237,12 @@ def weddings_list():
         rows = [r for r in rows if admin_id in (r["a_admin"], r["b_admin"])]
         who = _asker_title(admin_id)
     names = _staff_names({x for r in rows for x in (r["a_admin"], r["b_admin"]) if x})   # one query for all (D107)
+    svc = {}                                                  # D109: services per couple, one query
+    for x in db.query("SELECT story_id, source, COUNT(*) AS n FROM pk_wedding_services GROUP BY story_id, source"):
+        svc.setdefault(x["story_id"], {})[x["source"]] = x["n"]
     for r in rows:
         r["matchmakers"] = ", ".join(names[x] for x in dict.fromkeys((r["a_admin"], r["b_admin"])) if x in names)
+        r["svc"] = svc.get(r["id"], {})
     what = {"done": "Weddings Done", "engaged": "Engaged"}.get(kind, "Weddings")
     where = who or state or region or "All regions"
     return render_template("admin/weddings.html", rows=rows, what=what, where=where, kind=kind)
@@ -1255,7 +1259,50 @@ def wedding_detail(sid):
     if not r or (mine is not None and r["state"] not in mine):
         abort(404)
     names = _staff_names({r["a_admin"], r["b_admin"]} - {None})
-    return render_template("admin/wedding_detail.html", r=r, names=names)
+    services = db.query("SELECT w.*, v.name AS vendor_name, v.city AS vendor_city, v.phone AS vendor_phone FROM pk_wedding_services w "
+                        "LEFT JOIN pk_vendors v ON v.id = w.vendor_id WHERE w.story_id = ? ORDER BY w.id", (sid,))
+    booked = _staff_names({x["booked_by"] for x in services} - {None})
+    vendors = db.query("SELECT id, kind, name, city FROM pk_vendors WHERE status = 'approved' AND (state = ? OR state IS NULL) "
+                       "ORDER BY kind, name", (r["state"],))
+    helpers = _staff_names(({r["a_admin"], r["b_admin"], me["id"]}) - {None})
+    return render_template("admin/wedding_detail.html", r=r, names=names, services=services, booked=booked,
+                           vendors=vendors, helpers=helpers, kinds=WEDDING_SERVICE_KINDS)
+
+
+WEDDING_SERVICE_KINDS = ["Hall", "Decorator", "Caterer", "Photographer", "Priest", "Mehendi", "Music", "Other"]
+
+
+@bp.route("/weddings/<int:sid>/services", methods=["POST"])
+@role_required(db.ROLE_ADMIN)
+def wedding_service(sid):
+    """D109: add or remove one service of a wedding - the hall, decorator, caterer ... - through a PKBS vendor
+    or an outside business, and which staff member booked it."""
+    me = current_user()
+    _org_scope(me)
+    r = next((x for x in org.weddings() if x["id"] == sid), None)
+    mine = org.area_states(me)
+    if not r or (mine is not None and r["state"] not in mine):
+        abort(404)
+    if request.form.get("action") == "remove":
+        db.execute("DELETE FROM pk_wedding_services WHERE id = ? AND story_id = ?", (request.form.get("sid", type=int), sid))
+        flash("Service removed.")
+        return redirect(url_for("admin.wedding_detail", sid=sid) + "#services")
+    kind = request.form.get("kind")
+    source = request.form.get("source")
+    vendor_id = request.form.get("vendor_id", type=int) if source == "pkbs" else None
+    outside = (request.form.get("outside_name") or "").strip()[:120] if source == "outside" else None
+    if kind not in WEDDING_SERVICE_KINDS or source not in ("pkbs", "outside") or (source == "pkbs" and not vendor_id) \
+            or (source == "outside" and not outside):
+        flash("Please choose the service and either a PKBS vendor or the outside business name.")
+        return redirect(url_for("admin.wedding_detail", sid=sid) + "#services")
+    amount = request.form.get("amount", type=int)
+    db.execute("INSERT INTO pk_wedding_services (story_id, kind, source, vendor_id, outside_name, booked_by, amount, note, "
+               "added_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+               (sid, kind, source, vendor_id, outside, request.form.get("booked_by", type=int) or None,
+                amount if amount and amount > 0 else None, (request.form.get("note") or "").strip()[:300] or None,
+                me["id"], db.now()))
+    flash(f"{kind} added.")
+    return redirect(url_for("admin.wedding_detail", sid=sid) + "#services")
 
 
 def _staff_names(ids) -> dict:

@@ -1479,3 +1479,33 @@ def test_overview_charts_and_weddings_list(client):
     assert "Ravi K" in html and "Sita M" in html
     sid = db.scalar("SELECT id FROM pk_stories")
     assert "Dallas" in client.get(f"/admin/weddings/{sid}").get_data(as_text=True)
+
+
+def test_mysql_placeholders_keep_literal_percent(app):
+    """D108: a % inside the SQL (LIKE '[Request %') must survive PyMySQL's % formatting on Aiven."""
+    old = app.config["DB_URL"]
+    app.config["DB_URL"] = "mysql://u:p@h:3306/pkbs_test"
+    try:
+        q = db._sql("SELECT 1 FROM t WHERE a = ? AND b LIKE '[Request %'")
+        assert q == "SELECT 1 FROM t WHERE a = %s AND b LIKE '[Request %%'"
+        assert q % ("'x'",) == "SELECT 1 FROM t WHERE a = 'x' AND b LIKE '[Request %'"
+    finally:
+        app.config["DB_URL"] = old
+
+
+def test_wedding_services_added_and_listed(client):
+    """D109: staff record a wedding's hall / decorator ... - through a PKBS vendor or outside."""
+    join(client, "boss@example.com"); make_role("boss@example.com", db.ROLE_SUPER)
+    a = make_live_member(client, "groom2@example.com"); b = make_live_member(client, "bride2@example.com")
+    db.execute("INSERT INTO pk_stories (a_id, b_id, a_name, b_name, city, state, wedding_date, story, b_agreed, status, "
+               "created_at) VALUES (?, ?, 'Ravi K', 'Sita M', 'Dallas', 'Texas', '2026-01-10', 'Happy', 1, 'approved', ?)",
+               (a, b, db.now()))
+    vid = db.execute("INSERT INTO pk_vendors (kind, name, state, status, created_at) VALUES ('Hall', 'Lotus Hall', 'Texas', "
+                     "'approved', ?)", (db.now(),))
+    sid = db.scalar("SELECT id FROM pk_stories")
+    login(client, "boss@example.com")
+    post(client, f"/admin/weddings/{sid}/services", {"kind": "Hall", "source": "pkbs", "vendor_id": vid, "amount": "5000"})
+    post(client, f"/admin/weddings/{sid}/services", {"kind": "Decorator", "source": "outside", "outside_name": "Friends"})
+    html = client.get(f"/admin/weddings/{sid}").get_data(as_text=True)
+    assert "Lotus Hall" in html and "Friends" in html and "$5,000" in html and "1 through PKBS vendors" in html
+    assert "PKBS 1" in client.get("/admin/weddings?kind=done").get_data(as_text=True)

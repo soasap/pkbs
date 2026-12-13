@@ -77,7 +77,7 @@ TABLE_NOTES = {
     "pk_references": "Two family references per member.", "pk_meetings": "Pellichupulu meetings arranged by staff.",
     "pk_vendors": "Wedding businesses.", "pk_vendor_reviews": "Reviews of wedding businesses.",
     "pk_events": "Meetups.", "pk_event_rsvps": "Who is coming to a meetup.", "pk_visit_slots": "Home-visit times opened by matchmakers.",
-    "pk_stories": "Success stories.", "pk_videos": "30-second profile videos.", "pk_selfies": "Live selfies, deleted after the check.",
+    "pk_stories": "Success stories.", "pk_wedding_services": "Each wedding's services (hall, decorator ...): through a PKBS vendor or outside, who booked it.", "pk_videos": "30-second profile videos.", "pk_selfies": "Live selfies, deleted after the check.",
     "pk_notifications": "Bell notifications.", "pk_daily_picks": "Today's 5 picks per member per day.",
     "pk_saved_searches": "Saved searches and their email alerts.",
     "pk_checks": "Verification ticks: which document a matchmaker saw, who, when, short note (no documents, no numbers).",

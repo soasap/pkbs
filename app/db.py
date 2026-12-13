@@ -142,7 +142,9 @@ def _run(q, params):
 
 
 def _sql(q: str) -> str:
-    return q.replace("?", "%s") if _is_mysql() else q
+    """? -> %s for MySQL. A % written in the SQL itself (LIKE 'photo_%') is doubled first, because PyMySQL fills
+    the values in with Python's % formatting and a lone % there breaks the page (D108 fix)."""
+    return q.replace("%", "%%").replace("?", "%s") if _is_mysql() else q
 
 
 def _row(r):
@@ -577,6 +579,23 @@ CREATE TABLE IF NOT EXISTS pk_stories (
   FOREIGN KEY (b_id) REFERENCES pk_users(id) ON DELETE SET NULL,
   FOREIGN KEY (approved_by) REFERENCES pk_users(id) ON DELETE SET NULL
 );
+CREATE TABLE IF NOT EXISTS pk_wedding_services (
+  id {ID},
+  story_id {REF} NOT NULL,
+  kind VARCHAR(20) NOT NULL CHECK (kind IN ('Hall', 'Decorator', 'Caterer', 'Photographer', 'Priest', 'Mehendi', 'Music', 'Other')),
+  source VARCHAR(10) NOT NULL CHECK (source IN ('pkbs', 'outside')),
+  vendor_id {REF} NULL,
+  outside_name VARCHAR(120) NULL,
+  booked_by {REF} NULL,
+  amount INTEGER NULL,
+  note VARCHAR(300) NULL,
+  added_by {REF} NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (story_id) REFERENCES pk_stories(id) ON DELETE CASCADE,
+  FOREIGN KEY (vendor_id) REFERENCES pk_vendors(id) ON DELETE SET NULL,
+  FOREIGN KEY (booked_by) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (added_by) REFERENCES pk_users(id) ON DELETE SET NULL
+);
 CREATE TABLE IF NOT EXISTS pk_videos (
   id {ID},
   user_id {REF} NOT NULL UNIQUE,
@@ -776,6 +795,8 @@ INDEXES = [
     "CREATE INDEX pk_idx_stories_place ON pk_stories (state, status)",
     # main photo of each card read from the index alone - the photo bytes are never touched
     "CREATE INDEX pk_idx_photos_main ON pk_photos (user_id, status, kind, is_main, id)",
+    "CREATE INDEX pk_idx_wedsvc_story ON pk_wedding_services (story_id, kind)",
+    "CREATE INDEX pk_idx_wedsvc_vendor ON pk_wedding_services (vendor_id)",
 ]
 
 

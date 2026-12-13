@@ -39,6 +39,7 @@ PLAIN = {  # one line per table, in words
     "pk_event_rsvps": "Which family is coming to which meetup, and how many people.",
     "pk_visit_slots": "Home-visit calendar: times each matchmaker opens, and which family booked each one.",
     "pk_stories": "Success stories: written by one partner, agreed by the other, published by a matchmaker.",
+    "pk_wedding_services": "D109: services used at each wedding - hall, decorator, caterer ... - through a PKBS vendor or outside, and which staff member booked it.",
     "pk_videos": "Video profile: one short video per member, checked by a matchmaker before it shows.",
     "pk_selfies": "Selfie photo check: a live selfie waiting for the matchmaker; deleted right after the check.",
     "pk_notifications": "The bell: new interests, acceptances, messages and today's matches for each member.",

@@ -392,6 +392,23 @@ CREATE TABLE IF NOT EXISTS pk_stories (
   FOREIGN KEY (b_id) REFERENCES pk_users(id) ON DELETE SET NULL,
   FOREIGN KEY (approved_by) REFERENCES pk_users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS pk_wedding_services (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  story_id BIGINT NOT NULL,
+  kind VARCHAR(20) NOT NULL CHECK (kind IN ('Hall', 'Decorator', 'Caterer', 'Photographer', 'Priest', 'Mehendi', 'Music', 'Other')),
+  source VARCHAR(10) NOT NULL CHECK (source IN ('pkbs', 'outside')),
+  vendor_id BIGINT NULL,
+  outside_name VARCHAR(120) NULL,
+  booked_by BIGINT NULL,
+  amount INTEGER NULL,
+  note VARCHAR(300) NULL,
+  added_by BIGINT NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (story_id) REFERENCES pk_stories(id) ON DELETE CASCADE,
+  FOREIGN KEY (vendor_id) REFERENCES pk_vendors(id) ON DELETE SET NULL,
+  FOREIGN KEY (booked_by) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (added_by) REFERENCES pk_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS pk_videos (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   user_id BIGINT NOT NULL UNIQUE,
@@ -620,6 +637,8 @@ CALL pk_add_index('pk_users', 'pk_idx_users_seen', '(last_login_at)');
 CALL pk_add_index('pk_requests', 'pk_idx_requests_open', '(status, stage, asked_at)');
 CALL pk_add_index('pk_stories', 'pk_idx_stories_place', '(state, status)');
 CALL pk_add_index('pk_photos', 'pk_idx_photos_main', '(user_id, status, kind, is_main, id)');
+CALL pk_add_index('pk_wedding_services', 'pk_idx_wedsvc_story', '(story_id, kind)');
+CALL pk_add_index('pk_wedding_services', 'pk_idx_wedsvc_vendor', '(vendor_id)');
 
 DROP PROCEDURE pk_add_column;
 DROP PROCEDURE pk_add_index;

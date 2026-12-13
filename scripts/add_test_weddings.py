@@ -1,5 +1,7 @@
 """Adds made-up weddings and engagements to the TEST database, so the Organization tables'
-"Engaged" and "Weddings Done" columns and the Weddings list have something to show (D105).
+"Engaged" and "Weddings Done" columns and the Weddings list have something to show (D105) - plus, for the
+weddings done, their services (hall, decorator, caterer ...), some through test PKBS vendors and some outside (D109).
+Test vendors (one per kind per state, email @example.com, note "test data") are added the first time.
 
     python scripts/add_test_weddings.py            about 240 weddings done + 120 engaged couples
     python scripts/add_test_weddings.py --n 600     a different total
@@ -66,5 +68,36 @@ with app.app_context():
                    "status, approved_by, approved_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'approved', ?, ?, ?)",
                    (a["id"], b["id"], f"{a['first_name']} {a['last_name']}"[:50], f"{b['first_name']} {b['last_name']}"[:50],
                     a["city"] or b["city"], a["state"], day.isoformat(), rnd.choice(STORIES), super_id, now, now))
+    # D109: test vendors (once) and each wedding's services
+    kinds = ["Hall", "Decorator", "Caterer", "Photographer", "Priest"]
+    if not db.scalar("SELECT COUNT(*) AS n FROM pk_vendors WHERE note = 'test data'"):
+        names = {"Hall": "Banquet Hall", "Decorator": "Mandap Decor", "Caterer": "Kitchen Caterers",
+                 "Photographer": "Studio", "Priest": "Pandit Services"}
+        for st in sorted({p["state"] for p in people if p["state"]}):
+            for k in kinds:
+                db.execute("INSERT INTO pk_vendors (kind, name, city, state, phone, email, note, status, created_at) "
+                           "VALUES (?, ?, ?, ?, ?, ?, 'test data', 'approved', ?)",
+                           (k, f"{st} {names[k]}", None, st, f"(555) 01{rnd.randint(10, 99)}",
+                            f"vendor.{k.lower()}.{st.replace(' ', '').lower()}@example.com", now))
+    vendors = {}
+    for v in db.query("SELECT id, kind, state FROM pk_vendors WHERE note = 'test data'"):
+        vendors[(v["state"], v["kind"])] = v["id"]
+    stories = db.query("SELECT s.id, s.state, s.wedding_date, ua.admin_id FROM pk_stories s "
+                       "JOIN pk_users ua ON ua.id = s.a_id WHERE ua.email LIKE ?", ("%@example.com",))
+    outside = {"Hall": "Community Temple Hall", "Decorator": "Family friends", "Caterer": "Aunty's Kitchen",
+               "Photographer": "Cousin with a camera", "Priest": "Local temple priest"}
+    added = 0
+    for st in stories:
+        if str(st["wedding_date"])[:10] > date.today().isoformat():
+            continue                                          # engaged couples have not booked yet
+        for k in rnd.sample(kinds, rnd.randint(2, 5)):
+            through = rnd.random() < 0.6 and (st["state"], k) in vendors
+            db.execute("INSERT INTO pk_wedding_services (story_id, kind, source, vendor_id, outside_name, booked_by, amount, "
+                       "note, added_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)",
+                       (st["id"], k, "pkbs" if through else "outside", vendors.get((st["state"], k)) if through else None,
+                        None if through else outside[k], st["admin_id"] if through else None,
+                        rnd.choice([800, 1500, 2500, 4000, 6500, 9000]), super_id, now))
+            added += 1
+    print(f"Added {added} wedding services.")
     done = sum(1 for i in range(len(pairs)) if i % 3 != 2)
     print(f"Added {len(pairs)} test couples: {done} weddings done, {len(pairs) - done} engaged.")

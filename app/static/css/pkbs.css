@@ -943,3 +943,6 @@ a.ov-row:hover { background: #fff6dc; }
 @media (max-width: 640px) { .ov-label code { font-size: .7rem; } }
 .ov-col { min-width: 0; } .ov-cols { gap: 2px; }
 @media (max-width: 640px) { .ov-col span { font-size: .5rem; } .ov-col:nth-child(odd) span { visibility: hidden; } }
+.wed-form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 12px; font-size: .85rem; }
+.wed-form label { display: flex; align-items: center; gap: 5px; }
+.wed-form select, .wed-form input:not([type=radio]) { max-width: 230px; }

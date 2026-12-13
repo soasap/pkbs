@@ -10,14 +10,16 @@
   <span class="muted">· {{ rows|length }} couple{{ '' if rows|length == 1 else 's' }}</span></p>
 <div class="card org-table" style="overflow-x:auto">
   <table class="table small">
-    <tr><th>Couple</th><th>Wedding date</th><th>City</th><th>State</th><th>Status</th><th>Matchmaker</th><th>Details</th></tr>
+    <tr><th>Couple</th><th>Wedding date</th><th>City</th><th>State</th><th>Status</th><th>Matchmaker</th><th>Services</th><th>Details</th></tr>
     {% for r in rows %}<tr>
       <td>{{ r.a_name }} &amp; {{ r.b_name }}</td><td>{{ (r.wedding_date|string)[:10] if r.wedding_date else '—' }}</td>
       <td>{{ r.city or '—' }}</td><td>{{ r.state or '—' }}</td>
       <td>{% if r.kind == 'engaged' %}<span class="pill warn">Engaged</span>{% else %}<span class="pill ok">Married</span>{% endif %}</td>
       <td>{{ r.matchmakers or '—' }}</td>
+      <td class="nowrap">{% if r.svc %}<span class="pill ok" title="Through PKBS vendors">PKBS {{ r.svc.get('pkbs', 0) }}</span>
+        <span class="pill" title="Outside businesses">Outside {{ r.svc.get('outside', 0) }}</span>{% else %}—{% endif %}</td>
       <td><a class="btn tiny line show-me" href="{{ url_for('admin.wedding_detail', sid=r.id) }}">Open</a></td></tr>
-    {% else %}<tr><td colspan="7" class="muted">No couples here yet.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="8" class="muted">No couples here yet.</td></tr>{% endfor %}
   </table>
 </div>
 {% endblock %}
