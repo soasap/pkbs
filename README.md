@@ -30,7 +30,7 @@ python -m venv pkb_env
 pkb_env\Scripts\activate
 pip install -r requirements.txt
 python -m pytest -q
-python scripts/load_test_data.py        (test data: 1 Super Admin, 200 Admins in every state, 2000 members; password demo12345)
+python scripts/load_test_data.py        (test data: 1 Super Admin, 50 Admins (one per state), 1000 members of many origins; password demo12345)
 python scripts/remove_test_data.py      (removes all that test data again; asks you to type YES)
 python wsgi.py                     (open http://127.0.0.1:5000)
 ```

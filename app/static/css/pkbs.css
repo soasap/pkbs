@@ -691,3 +691,50 @@ body.home .hero .hero-login a.hl-join:hover { filter: brightness(1.07); transfor
 @media (max-width: 520px) { .hl-form { flex-wrap: wrap; } .hl-form input { flex: 1 1 100%; } .hl-go { width: 100%; } }
 /* short laptop screens: drop the small note so the sign-in panel never touches the bottom edge */
 @media (max-height: 800px) and (min-width: 900px) { body.home .hl-note { display: none; } }
+
+/* Top-menu "Go Premium" for free members (D79): polished gold pill with a slow shine, easy to find. */
+.top .nav a.go-premium, .go-premium { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 16px; border-radius: 999px; font-weight: 700; letter-spacing: .2px; text-decoration: none;
+  color: #4a0f1a; background: linear-gradient(135deg, #fbe7b0 0%, #e9c46a 45%, #c9973b 100%);
+  border: 1px solid #b8862f; box-shadow: 0 0 0 2px rgba(233, 196, 106, .35), 0 6px 16px rgba(0, 0, 0, .25); }
+.go-premium::after { content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .75), transparent);
+  transform: skewX(-20deg); animation: gp-shine 3.2s ease-in-out infinite; }
+.top .nav a.go-premium:hover, .go-premium:hover { background: linear-gradient(135deg, #fff0c4 0%, #f0cf7a 45%, #d4a447 100%); color: #4a0f1a; filter: brightness(1.06); transform: translateY(-1px); }
+@keyframes gp-shine { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+.top .nav a.is-premium, .is-premium { display: inline-flex; padding: 5px 12px; border-radius: 999px; font-weight: 700; font-size: .9em;
+  color: #f3d28a; border: 1px solid #c9973b; text-decoration: none; }
+@media (prefers-reduced-motion: reduce) { .go-premium::after { animation: none; display: none; } }
+
+/* Founding families offer bar for free members (D80): bright, one tap to the Plans page. */
+.founding-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 10px 0 6px;
+  padding: 10px 16px; border-radius: 14px; text-decoration: none; color: #3b0a14;
+  background: linear-gradient(120deg, #fff3cf 0%, #f6d98b 55%, #ecc15f 100%); border: 1px solid #c9973b;
+  box-shadow: 0 6px 18px rgba(125, 31, 44, .18); position: relative; overflow: hidden; }
+.founding-bar::after { content: ""; position: absolute; top: 0; left: -40%; width: 25%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .7), transparent); transform: skewX(-20deg);
+  animation: gp-shine 4s ease-in-out infinite; }
+.founding-bar .fb-tag { font-weight: 800; color: #7d1f2c; }
+.founding-bar .fb-text { flex: 1 1 320px; }
+.founding-bar .fb-left { margin-left: 6px; font-weight: 800; color: #a3122b; }
+.founding-bar .fb-go { font-weight: 800; color: #fff; background: #7d1f2c; padding: 6px 14px; border-radius: 999px; white-space: nowrap; }
+.founding-bar:hover .fb-go { background: #5e0d26; }
+.offer-price { color: #a3122b; font-size: 1.1em; }
+.founding-note { background: #fff6dc; border: 1px solid #e7c66f; border-radius: 10px; padding: 8px 12px; font-size: .92em; }
+@media (prefers-reduced-motion: reduce) { .founding-bar::after { animation: none; display: none; } }
+
+.premium-on { background: #eaf6ec; border: 1px solid #9cc9a5; color: #1f5130; border-radius: 10px; padding: 8px 12px; font-size: .95em; }
+
+/* Premium card on the Plans page: warm light-gold glow so it stands out next to Free. */
+.card.premium-card { position: relative; border: 2px solid #d9ae4f;
+  background: radial-gradient(120% 90% at 50% 0%, #fffaf0 0%, #fff1cf 55%, #fbe3a6 100%);
+  box-shadow: 0 0 0 4px rgba(233, 196, 106, .25), 0 10px 30px rgba(201, 151, 59, .35);
+  animation: premium-glow 3.5s ease-in-out infinite; }
+.card.premium-card h2 { color: #7d1f2c; }
+.premium-ribbon { position: absolute; top: -12px; right: 16px; padding: 3px 12px; border-radius: 999px; font-size: .8em;
+  font-weight: 800; letter-spacing: .3px; color: #fff; background: linear-gradient(135deg, #a3122b, #7d1f2c);
+  box-shadow: 0 4px 10px rgba(125, 31, 44, .35); }
+@keyframes premium-glow {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(233, 196, 106, .25), 0 10px 30px rgba(201, 151, 59, .30); }
+  50% { box-shadow: 0 0 0 6px rgba(233, 196, 106, .45), 0 12px 40px rgba(201, 151, 59, .55); } }
+@media (prefers-reduced-motion: reduce) { .card.premium-card { animation: none; } }

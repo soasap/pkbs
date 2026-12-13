@@ -1,6 +1,6 @@
 ## Appendix A. Database design (generated from app/db.py)
 
-22 tables. Names on the left of an arrow point to the table on the right. **PK** = primary key, **FK** = link to another table, **composite** = a key made of two columns. Types are MySQL (Aiven); the laptop's SQLite uses the matching types.
+27 tables. Names on the left of an arrow point to the table on the right. **PK** = primary key, **FK** = link to another table, **composite** = a key made of two columns. Types are MySQL (Aiven); the laptop's SQLite uses the matching types.
 
 ![Database diagram](8_database_er.png)
 
@@ -31,6 +31,7 @@ Every account: members, matchmakers and the Super Admin. Login, role, plan, assi
 | `can_geo` | SMALLINT | NOT NULL | 0 |  | can_geo IN (0, 1) |
 | `returned_from` | BIGINT | NULL |  |  |  |
 | `family_hash` | VARCHAR(255) | NULL |  |  |  |
+| `daily_email` | SMALLINT | NOT NULL | 1 |  | daily_email IN (0, 1) |
 
 ### pk_profiles
 
@@ -135,6 +136,8 @@ The matrimonial profile (one per account) and the partner wishes.
 | `pref_about` | VARCHAR(1000) | NULL |  |  |  |
 | `visited_at` | DATETIME | NULL |  |  |  |
 | `visited_by` | BIGINT | NULL |  |  |  |
+| `photo_verified_at` | DATETIME | NULL |  |  |  |
+| `photo_verified_by` | BIGINT | NULL |  |  |  |
 | `updated_at` | DATETIME | NULL |  |  |  |
 | `approved_at` | DATETIME | NULL |  |  |  |
 
@@ -404,11 +407,11 @@ Pellichupulu (first meetings) the matchmaker arranged between two connected fami
 
 ### pk_vendors
 
-Wedding services directory: priests, caterers, halls and more, by state.
+Wedding services marketplace: businesses by state; pending until approved, verified seal, featured until a date.
 
 **Primary key:** id  
-**Links:** `added_by` → `pk_users.id` (on delete: set null)  
-**Indexes:** pk_idx_vendors_place (state, kind)
+**Links:** `added_by` → `pk_users.id` (on delete: set null); `verified_by` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_vendors_place (state, kind); pk_idx_vendors_status (status, state)
 
 | Column | Type / size | Null | Default | Key | Rule |
 |---|---|---|---|---|---|
@@ -421,6 +424,29 @@ Wedding services directory: priests, caterers, halls and more, by state.
 | `website` | VARCHAR(200) | NULL |  |  |  |
 | `note` | VARCHAR(300) | NULL |  |  |  |
 | `added_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+| `status` | VARCHAR(10) | NOT NULL | 'approved' |  | status IN ('pending', 'approved', 'rejected') |
+| `contact_name` | VARCHAR(80) | NULL |  |  |  |
+| `email` | VARCHAR(255) | NULL |  |  |  |
+| `about` | VARCHAR(1000) | NULL |  |  |  |
+| `price_range` | VARCHAR(40) | NULL |  |  |  |
+| `verified_at` | DATETIME | NULL |  |  |  |
+| `verified_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `featured_until` | DATE | NULL |  |  |  |
+
+### pk_vendor_reviews
+
+Members' star ratings and reviews of wedding businesses (one per member per business).
+
+**Primary key:** vendor_id, user_id (composite)  
+**Links:** `vendor_id` → `pk_vendors.id` (on delete: cascade); `user_id` → `pk_users.id` (on delete: cascade)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `vendor_id` | BIGINT | NOT NULL |  | PK, FK → pk_vendors |  |
+| `user_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
+| `rating` | SMALLINT | NOT NULL |  |  | rating BETWEEN 1 AND 5 |
+| `review` | VARCHAR(1000) | NULL |  |  |  |
 | `created_at` | DATETIME | NOT NULL |  |  |  |
 
 ### pk_events
@@ -503,6 +529,73 @@ Success stories: written by one partner, agreed by the other, published by a mat
 | `approved_by` | BIGINT | NULL |  | FK → pk_users |  |
 | `approved_at` | DATETIME | NULL |  |  |  |
 | `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_videos
+
+Video profile: one short video per member, checked by a matchmaker before it shows.
+
+**Primary key:** id  
+**Unique:** user_id  
+**Links:** `user_id` → `pk_users.id` (on delete: cascade); `checked_by` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_videos_status (status, created_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `user_id` | BIGINT | NOT NULL |  | FK → pk_users, unique |  |
+| `data` | MEDIUMBLOB | NOT NULL |  |  |  |
+| `mime` | VARCHAR(20) | NOT NULL |  |  |  |
+| `seconds` | SMALLINT | NULL |  |  |  |
+| `status` | VARCHAR(10) | NOT NULL | 'pending' |  | status IN ('pending', 'approved', 'rejected') |
+| `checked_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_selfies
+
+Selfie photo check: a live selfie waiting for the matchmaker; deleted right after the check.
+
+**Primary key:** id  
+**Unique:** user_id  
+**Links:** `user_id` → `pk_users.id` (on delete: cascade)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `user_id` | BIGINT | NOT NULL |  | FK → pk_users, unique |  |
+| `data` | MEDIUMBLOB | NOT NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_notifications
+
+The bell: new interests, acceptances, messages and today's matches for each member.
+
+**Primary key:** id  
+**Links:** `user_id` → `pk_users.id` (on delete: cascade)  
+**Indexes:** pk_idx_notes_user (user_id, read_at, id)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `user_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `text` | VARCHAR(200) | NOT NULL |  |  |  |
+| `link` | VARCHAR(200) | NULL |  |  |  |
+| `read_at` | DATETIME | NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_daily_picks
+
+Today's 5: the matches picked for each member each day (no repeats within 14 days).
+
+**Primary key:** user_id, day, target_id (composite)  
+**Links:** `user_id` → `pk_users.id` (on delete: cascade); `target_id` → `pk_users.id` (on delete: cascade)  
+**Indexes:** pk_idx_picks_target (user_id, target_id)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `user_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
+| `day` | DATE | NOT NULL |  | PK |  |
+| `target_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
+| `score` | SMALLINT | NULL |  |  |  |
 
 ### pk_site_switch
 

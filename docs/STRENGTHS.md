@@ -99,3 +99,12 @@ The five features the top matrimonial sites in the world are known for, now in P
   Super Admin (to validate, left members, audit log) and the member side (today's 5, video, selfie, phone app, plans,
   terms, privacy). Later we decide which of these each matchmaker gets.
 
+## 13. Telugu, Premium and Spotlight (built)
+- **తెలుగు / English:** one button in the header turns the whole member side into Telugu: menus, profile form,
+  search, messages, settings and every help page. Matchmaker and Super Admin pages stay English.
+- **Saved searches (Premium):** keep up to 5 searches, run them with a click, and get an email when someone new fits.
+- **Who viewed my profile:** Premium members see the names; free members see how many.
+- **Premium given in person:** after a family pays (Zelle, cash, check...), the Super Admin turns on Premium for 3, 6
+  or 12 months from the profile; it is written in the customer log.
+- **🚀 Spotlight:** a paid profile boost; the profile shows first in matches and search for 7, 15 or 30 days.
+

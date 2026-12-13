@@ -1,4 +1,4 @@
-"""Today's 5 (D63): makes each approved member's daily picks, rings their bell and emails them.
+"""Morning job: Today's 5 (D63) for every approved member, and new profiles for Premium members' saved searches (D73).
 
     python scripts/send_daily_matches.py            every approved member
     python scripts/send_daily_matches.py --dry      count only, nothing saved or sent
@@ -23,8 +23,10 @@ app = create_app()
 dry = "--dry" in sys.argv
 with app.app_context(), app.test_request_context(base_url=app.config["SITE_URL"]):
     from app.blueprints.extras import send_daily
+    from app.blueprints.match import send_saved_search_news
+    from app.services.security import is_premium
 
-    people = db.query("SELECT u.id, u.email, u.role, u.daily_email FROM pk_users u JOIN pk_profiles p ON p.user_id = u.id "
+    people = db.query("SELECT u.id, u.email, u.role, u.daily_email, u.plan, u.plan_until FROM pk_users u JOIN pk_profiles p ON p.user_id = u.id "
                       "WHERE u.role = 1 AND u.is_active = 1 AND p.status = 'approved' AND p.hidden = 0")
     done = db.query("SELECT DISTINCT user_id FROM pk_daily_picks WHERE day = ?", (date.today(),))
     done = {r["user_id"] for r in done}
@@ -36,4 +38,6 @@ with app.app_context(), app.test_request_context(base_url=app.config["SITE_URL"]
     for u in todo:
         if send_daily(u):
             sent += 1
+    saved = sum(send_saved_search_news(u) for u in people if is_premium(u))
+    print(f"Saved searches with new profiles: {saved}")
     print(f"Done. {sent} members got today's matches{'' if os.getenv('RESEND_API_KEY') else ' (emails printed, no RESEND_API_KEY)'}.")

@@ -88,7 +88,19 @@ def create_app(test_config: dict | None = None) -> Flask:
                 "ROLE_NAME": {1: "Member", 2: "Matchmaker", 3: "Super Admin"},
                 "PEDDA": "పెళ్ళి పెద్ద", "PEDDALU": "పెళ్ళి పెద్దలు", "ringing": _ringing(), "bell": _bell(),
                 "t": i18n.t, "LANG": i18n.lang(), "LANGS": i18n.LANGS,
-                "STEP_ICONS": forms.STEP_ICONS}
+                "STEP_ICONS": forms.STEP_ICONS, "founding": _founding()}
+
+    def _founding():
+        """The founding-families offer, shown to free members only (D80)."""
+        from app.services.security import current_user
+        try:
+            u = current_user()
+            if not u or u["role"] != 1 or u.get("plan") == "premium":
+                return None
+            from app.blueprints.billing import founding_offer
+            return founding_offer()
+        except Exception:
+            return None
 
     from app.services import i18n                         # Telugu / English (D75)
 

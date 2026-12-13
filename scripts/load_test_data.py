@@ -5,13 +5,15 @@
 
 What it adds (every email ends in @example.com, every password is  demo12345):
     1     Super Admin   superadmin@example.com
-    200   Admins        admin001@example.com ... admin200@example.com
-                        spread over all 50 states + DC, each with a home city (the area they look after)
-    2000  Members       member0001@example.com ... member2000@example.com
+    50    Admins        admin001@example.com ... admin050@example.com
+                        one per state first, each with a home city (the area they look after);
+                        admin010, 020, 030, 040, 050 can use the location search; admin017 and admin034 are suspended
+    1000  Members       member0001@example.com ... member1000@example.com
                         women and men, ages 22-40, many languages, religions, cities, jobs and plans;
                         mostly approved profiles, plus some waiting, draft, rejected, hidden and suspended
     plus interests, shortlists, profile views, chats, blocks, reports, login places, and 30 members who left.
 It also sets pk_site_switch.live = TRUE in this database so the full site opens on the laptop.
+member0001 ... member0020 are free, approved and home-visited, ready to test a Premium payment (D79).
 
 Safety: it refuses to run on Render, and refuses any MySQL database that is not DATABASE_URL_TEST.
 """
@@ -31,8 +33,8 @@ if os.getenv("RENDER"):
 from app import create_app, db  # noqa: E402
 from app.services import choices as C, security  # noqa: E402
 
-N_ADMINS = 200
-N_MEMBERS = 2000
+N_ADMINS = 50
+N_MEMBERS = 1000
 PASSWORD = "demo12345"
 rnd = random.Random(2026)            # same data every time you run it
 
@@ -68,7 +70,7 @@ BACKGROUNDS = [
     ("Odia", "Hindu", ["Brahmin", "Karana"]),
     ("English", "Spiritual", [""]),
 ]
-BG_WEIGHTS = [18, 10, 14, 8, 2, 6, 5, 4, 3, 4, 6, 4, 2, 1, 2, 1]
+BG_WEIGHTS = [45, 8, 10, 6, 2, 5, 4, 3, 2, 3, 4, 3, 2, 1, 1, 1]   # PKBS is for Telugu families first
 # every state and DC with its main cities (admins cover these areas; members live in them)
 PLACES = {
     "Alabama": ["Huntsville", "Birmingham"], "Alaska": ["Anchorage"], "Arizona": ["Phoenix", "Tempe", "Chandler"],
@@ -219,8 +221,9 @@ with app.app_context():
     ids = {r["email"]: r["id"] for r in db.query("SELECT id, email FROM pk_users WHERE email LIKE ?", ("%@example.com",))}
 
     # 2. profiles. Admins: hidden from search; home city = the area they look after (every state and DC is covered)
-    areas = [(c, s) for s in PLACES for c in PLACES[s]]
-    areas = areas + [(rnd.choice(PLACES[s]), s) for s in BIG_STATES for _ in range(4)]
+    # one admin per state first (so 50 admins still cover almost every state), then extra cities in the big states
+    areas = [(PLACES[s][0], s) for s in PLACES]
+    areas = areas + [(c, s) for s in PLACES for c in PLACES[s][1:]]
     rows = [profile_row(ids["superadmin@example.com"], False, "approved", 1, "Super", ("Fort Mill", "South Carolina"), True)]
     for i in range(1, N_ADMINS + 1):
         woman = i % 2 == 0
@@ -325,6 +328,60 @@ with app.app_context():
     for uid in rnd.sample([u for u, _w, s in member_ids if s == "approved"], 30):
         delete_member(uid, "self", rnd.choice(LEAVE_REASONS + [None]), "test data")
 
+    # 3c2. matchmaker scenarios: a few can use the location search, a few are suspended (their families move
+    #      to other matchmakers in real life; here they just show as suspended on the Pelli Peddalu page)
+    for i in range(1, N_ADMINS + 1):
+        uid = ids[f"admin{i:03d}@example.com"]
+        if i % 10 == 0:
+            db.execute("UPDATE pk_users SET can_geo = 1 WHERE id = ?", (uid,))
+        if i in (17, 34):
+            db.execute("UPDATE pk_users SET is_active = 0 WHERE id = ?", (uid,))
+
+    # 3c3. different origins (D67, D68, D71): caste, where they live (US or India), where the family lives,
+    #      parents' castes (some inter-caste), and each brother / sister as elder or younger, married or not.
+    IN_PLACES = {"Andhra Pradesh": ["Vijayawada", "Visakhapatnam", "Guntur", "Tirupati", "Nellore", "Kakinada"],
+                 "Telangana": ["Hyderabad", "Warangal", "Karimnagar", "Khammam"],
+                 "Karnataka": ["Bengaluru"], "Tamil Nadu": ["Chennai"], "Maharashtra": ["Pune", "Mumbai"]}
+    in_states = list(IN_PLACES)
+
+    def sib_rows(n):
+        return "|".join(f"{rnd.choice(C.SIB_AGE)}:{rnd.choice(C.SIB_MARRIED)}" for _ in range(n)) or None
+
+    rows = []
+    for p in db.query("SELECT p.user_id, p.mother_tongue, p.community, p.state, p.city, u.role FROM pk_profiles p "
+                      "JOIN pk_users u ON u.id = p.user_id"):
+        telugu = p["mother_tongue"] == "Telugu"
+        caste = rnd.choices(C.CASTES + [p["community"] or "Kamma"], [30, 30, 25, 15])[0] if telugu \
+            else (p["community"] or "Other")
+        if p["role"] > 1 or rnd.random() < 0.85:      # matchmakers always live in the US area they look after
+            country, state, city = "United States", p["state"], p["city"]
+        else:                                           # living in India for now (studies, job, H-1B wait ...)
+            country = "India"
+            state = rnd.choices(in_states, [40, 35, 10, 8, 7])[0]
+            city = rnd.choice(IN_PLACES[state])
+        if rnd.random() < 0.7:
+            fam = ("India", *(lambda s_: (s_, rnd.choice(IN_PLACES[s_])))(rnd.choices(in_states, [45, 40, 6, 5, 4])[0]))
+        else:
+            fam = ("United States", p["state"], p["city"])
+        father = caste
+        mother = caste if rnd.random() < 0.85 else rnd.choice([c for c in C.CASTES + ["Kamma", "Velama"] if c != caste])
+        b, si = rnd.choices([0, 1, 2, 3], [25, 45, 22, 8])[0], rnd.choices([0, 1, 2, 3], [25, 45, 22, 8])[0]
+        bd, sd = sib_rows(b), sib_rows(si)
+        rows.append((caste, country, state, city, *fam, ", ".join(reversed(fam[1:])) + ", " + fam[0],
+                     father, mother, str(b), bd, str(sum(1 for x in (bd or "").split("|") if x.endswith(":Married"))),
+                     str(si), sd, str(sum(1 for x in (sd or "").split("|") if x.endswith(":Married"))), p["user_id"]))
+    many("UPDATE pk_profiles SET community = ?, country = ?, state = ?, city = ?, family_country = ?, family_state = ?, "
+         "family_city = ?, family_location = ?, father_caste = ?, mother_caste = ?, brothers = ?, brothers_detail = ?, "
+         "brothers_married = ?, sisters = ?, sisters_detail = ?, sisters_married = ? WHERE user_id = ?", rows)
+
+    # 3d. payment testing (D79): member0001 ... member0020 are free, approved and already home-visited,
+    #     so they can press the Premium buttons on the Plans page and pay with Stripe's test card.
+    pay_ids = [ids[f"member{i:04d}@example.com"] for i in range(1, 21)]
+    for uid in pay_ids:
+        db.execute("UPDATE pk_users SET plan = 'free', plan_until = NULL, is_active = 1 WHERE id = ?", (uid,))
+        db.execute("UPDATE pk_profiles SET status = 'approved', hidden = 0, visited_at = ?, "
+                   "visited_by = ? WHERE user_id = ?", (now, ids["superadmin@example.com"], uid))
+
     # 4. open the full site in this (test) database
     from app.services import site_switch
     site_switch.set_live(True)
@@ -335,3 +392,4 @@ with app.app_context():
           f"states covered by admins {n('SELECT COUNT(DISTINCT p.state) AS n FROM pk_profiles p JOIN pk_users u ON u.id = p.user_id WHERE u.role = 2')}.")
     print(f"Log in: superadmin@example.com / admin001@example.com / member0001@example.com   password: {PASSWORD}")
     print("pk_site_switch.live = TRUE in this test database (full site open).")
+    print("Payment test: member0001 ... member0020 are free and home-visited; card 4242 4242 4242 4242, code FOUNDING3.")

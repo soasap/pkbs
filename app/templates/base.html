@@ -36,6 +36,8 @@
         {{ nav(url_for('match.search'), 'Search') }}
         {{ nav(url_for('match.interests'), 'Interests') }}
         {{ nav(url_for('match.inbox'), 'Messages') }}
+        {% if me.plan != 'premium' %}<a class="go-premium" href="{{ url_for('billing.plans') }}"><span aria-hidden="true">👑</span> {{ t('Go Premium') }}</a>
+        {% else %}<a class="is-premium" href="{{ url_for('billing.plans') }}" title="{{ t('My plan') }}">★ Premium</a>{% endif %}
       {% endif %}
       {% if me %}
         <a class="bell-link{{ ' on' if request.endpoint == 'extras.notifications' }}" href="{{ url_for('extras.notifications') }}" aria-label="Notifications{{ ': ' ~ bell ~ ' new' if bell }}">🔔{% if bell %}<span class="bell-count">{{ bell if bell < 100 else '99+' }}</span>{% endif %}</a>
@@ -63,6 +65,14 @@
 <main id="main">
   <div class="wrap">
     {% for m in get_flashed_messages() %}<div class="flash" role="status">{{ m }}</div>{% endfor %}
+    {% if founding and request.endpoint != 'billing.plans' %}
+    <a class="founding-bar" href="{{ url_for('billing.plans') }}#premium">
+      <span class="fb-tag">🎉 {{ t('Founding families offer') }}</span>
+      <span class="fb-text">{{ t('The first 200 families save up to $50 on Premium') }}:
+        {% for m, p in founding.prices.items() %}<b>{{ m }} {{ t('months') }} ${{ p }}</b>{{ ' · ' if not loop.last }}{% endfor %}
+        {% if founding.left %}<span class="fb-left">{{ t('Only') }} {{ founding.left }} {{ t('spots left!') }}</span>{% endif %}</span>
+      <span class="fb-go">{{ t('Claim my offer') }} →</span>
+    </a>{% endif %}
     {% if session.get('family') %}<div class="flash family-bar">👪 Parents' login: you can look at profiles and shortlist.</div>{% endif %}
     {% if ringing %}<div class="ringing" role="alert"><span class="bell" aria-hidden="true">📞</span>
       <span><b>{{ PEDDA }}{{ ' ' ~ ringing.caller_name if ringing.caller_name }}</b> is calling you ({{ ringing.kind }} call).</span>

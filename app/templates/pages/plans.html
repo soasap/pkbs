@@ -11,8 +11,10 @@
       <li>{{ t('Talk with any Premium member who connects with you') }}</li>
     </ul>
   </div>
-  <div class="card" style="border:2px solid #c9973b">
+  <div class="card premium-card" id="premium">
+    <span class="premium-ribbon">{{ t('Recommended') }}</span>
     <h2>{{ t('Premium ★') }}</h2>
+    {% if premium_until %}<p class="premium-on">★ {{ t('You are Premium until') }} <b>{{ premium_until.strftime('%d %b %Y') }}</b>. {{ t('Buying again adds the months after this date.') }}</p>{% endif %}
     <ul class="small">
       <li>{{ t('Home visit by your matchmaker included') }}</li>
       <li>{{ t('See contact details and chat with everyone you connect with') }}</li><li>{{ t('Unlimited interests') }}</li>
@@ -21,13 +23,14 @@
     <table class="small" style="width:100%;margin:8px 0">
       {% for m, p in plans.items() %}
       <tr><td><b>{{ m }} {{ t('months') }}</b>{% if m == '12' %} <span class="pill">{{ t('Best value') }}</span>{% elif m == '6' %} <span class="pill">{{ t('Most popular') }}</span>{% endif %}</td>
-          <td style="text-align:right"><b>${{ p[1] }}</b></td></tr>
+          <td style="text-align:right">{% if offer and m in offer.prices %}<s class="small">${{ p[1] }}</s> <b class="offer-price">${{ offer.prices[m] }}</b>{% else %}<b>${{ p[1] }}</b>{% endif %}</td></tr>
       {% endfor %}
     </table>
-    <p class="small">{{ t('One payment, no auto-renew. Have a founding-family code? Enter it on the payment page.') }}</p>
+    {% if offer %}<p class="founding-note">🎉 <b>{{ t('Founding families offer') }}</b>: {{ t('the lower price is applied for you at payment.') }}{% if offer.left %} <b>{{ t('Only') }} {{ offer.left }} {{ t('spots left!') }}</b>{% endif %}</p>{% endif %}
+    <p class="small">{{ t('One payment, no auto-renew.') }}</p>
     {% if ready and me and me.role == 1 and visited %}
       <form method="post" action="{{ url_for('billing.checkout') }}" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        {% for m, p in plans.items() %}<button class="btn{% if m == '12' %} gold{% endif %}" name="months" value="{{ m }}">{{ m }} {{ t('months') }} · ${{ p[1] }}</button>{% endfor %}
+        {% for m, p in plans.items() %}<button class="btn{% if m == '12' %} gold{% endif %}" name="months" value="{{ m }}">{% if premium_until %}{{ t('Add') }} {% endif %}{{ m }} {{ t('months') }} · ${{ offer.prices[m] if offer and m in offer.prices else p[1] }}</button>{% endfor %}
       </form>
     {% elif ready and me and me.role == 1 %}
       <p class="small">{{ t('Premium opens after your home visit.') }}</p>

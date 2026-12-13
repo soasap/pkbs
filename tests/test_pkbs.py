@@ -1117,6 +1117,7 @@ def test_premium_3_6_12_paid_once_after_home_visit(client, monkeypatch):
                     return type("S", (), {"url": "https://stripe.example.com/pay"})()
 
     monkeypatch.setattr(billing, "_stripe", lambda: FakeStripe)
+    monkeypatch.setattr(billing, "founding_codes", lambda: {})          # no founding codes in this test
     w = make_live_member(client, "w@example.com", "Woman", "Wren")
     assert b"$69" in client.get("/plans/").data and b"$159" in client.get("/plans/").data
     login(client, "w@example.com")
@@ -1137,6 +1138,11 @@ def test_premium_3_6_12_paid_once_after_home_visit(client, monkeypatch):
         assert billing._apply_session(other) is False                     # a laptop test payment never touches this site
     assert str(db.scalar("SELECT plan_until FROM pk_users WHERE id = ?", (w,)))[:10] > first   # added on top
     assert db.scalar("SELECT plan FROM pk_users WHERE id = ?", (w,)) == "premium"
+    page = client.get("/plans/").data
+    assert b"You are Premium until" in page and b"Add 3 months" in page            # a Premium member sees it plainly
+    from types import SimpleNamespace
+    raw = {"id": "cs_x", "payment_status": "paid", "metadata": SimpleNamespace(to_dict=lambda: {"user_id": 5, "months": "3"})}
+    assert billing._plain(raw)["metadata"] == {"user_id": "5", "months": "3"}
 
 
 def test_plans_page_tells_super_admin_which_stripe_settings_are_missing(client, monkeypatch):
@@ -1149,3 +1155,48 @@ def test_plans_page_tells_super_admin_which_stripe_settings_are_missing(client, 
     page = client.get("/plans/").data
     assert b"STRIPE_PRICE_3M" in page and b"STRIPE_WEBHOOK_SECRET" in page
     assert b"sk_test_hidden_value" not in page and b"cannot see STRIPE_SECRET_KEY" not in page
+
+
+def test_free_member_sees_go_premium_in_the_top_menu(client):
+    make_live_member(client, "w@example.com", "Woman", "Wren")
+    login(client, "w@example.com")
+    assert b"Go Premium" in client.get("/dashboard").data
+
+
+def test_founding_offer_banner_and_code_applied_at_checkout(client, monkeypatch):
+    """D80: free members see the founding offer; the plans page shows the lower prices; the code is applied for them."""
+    from types import SimpleNamespace
+    from app.blueprints import billing
+
+    class FakeStripe:
+        made = {}
+
+        class PromotionCode:
+            @staticmethod
+            def list(code, active, limit):
+                left = {"FOUNDING3": 3, "FOUNDING6": 0, "FOUNDING12": 150}[code]
+                return SimpleNamespace(data=[SimpleNamespace(id="promo_" + code, max_redemptions=200,
+                                                             times_redeemed=200 - left)])
+
+        class checkout:
+            class Session:
+                @staticmethod
+                def create(**kw):
+                    FakeStripe.made = kw
+                    return SimpleNamespace(url="https://stripe.example.com/pay")
+
+    monkeypatch.setattr(billing, "_stripe", lambda: FakeStripe)
+    monkeypatch.setattr(billing, "_promo_cache", {"at": None, "codes": {}})
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    db.execute("UPDATE pk_profiles SET visited_at = ? WHERE user_id = ?", (db.now(), w))
+    login(client, "w@example.com")
+    page = client.get("/dashboard").data
+    assert b"Founding families offer" in page and b"$49" in page and b"150" in page
+    assert b"$69</b>" not in page                        # FOUNDING6 is used up: 6 months not offered
+    plans = client.get("/plans/").data
+    assert b"<s class=\"small\">$69</s>" in plans and b"$109" in plans
+    post(client, "/plans/checkout", {"months": "3"})
+    assert FakeStripe.made["discounts"] == [{"promotion_code": "promo_FOUNDING3"}]
+    assert "allow_promotion_codes" not in FakeStripe.made
+    post(client, "/plans/checkout", {"months": "6"})
+    assert FakeStripe.made.get("allow_promotion_codes") is True and "discounts" not in FakeStripe.made

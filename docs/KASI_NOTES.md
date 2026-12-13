@@ -46,6 +46,8 @@ Suresh garu on PKBS. Paste or attach this file at the start of a new chat. No pa
 - Live: https://pkbs.com (Coming Soon until `UPDATE pk_site_switch SET live = TRUE;`). Cron job `pkbs-daily-email`
   at 12:00 UTC (7 AM Eastern). Suresh garu is Super Admin on live.
 
+- D80: Go Premium button + founding offer bar for free members; founding code applied automatically at checkout.
+
 ## Still open
 - Premium prices; matchmaker % and bonus; business fee amounts; lawyer review of Terms/Privacy;
   finish go-live (Super Admin account, pkbs.com DNS, daily-email cron), Stripe; business bank account; real phone push notifications; AI matching steps 2–3.
