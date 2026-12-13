@@ -2,7 +2,7 @@
    with internet it always takes the newest from the server, so changes show at once.
    Pages always come fresh from the server, so private data is never stored on the phone.
    When there is no internet, a small "You are offline" page shows instead. */
-const CACHE = "pkbs-v2";
+const CACHE = "pkbs-v3";
 const KEEP = ["/static/css/pkbs.css", "/static/img/favicon.svg", "/static/img/app-192.png"];
 
 self.addEventListener("install", (e) => {

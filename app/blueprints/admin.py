@@ -343,6 +343,29 @@ def where():
     return render_template("admin/where.html", places=places, points=pts, totals=totals, days=days)
 
 
+@bp.route("/where/people")
+@role_required(db.ROLE_ADMIN)
+def where_people():
+    """Who logged in from one state / country in the chosen period, newest first. Each ID opens the profile."""
+    me = current_user()
+    if not can_geo(me):
+        abort(403)
+    days = request.args.get("days", default=30, type=int)
+    days = days if days in (1, 7, 30, 365) else 30
+    region, country = request.args.get("region", ""), request.args.get("country", "")
+    from datetime import timedelta
+    since = db.now() - timedelta(days=days)
+    rows = db.query("SELECT u.id, u.email, u.role, u.plan, p.first_name, p.last_name, "
+                    "COUNT(*) AS n, MAX(e.created_at) AS last_at, MAX(e.city) AS city, "
+                    "SUM(CASE WHEN e.event_type = 'signup' THEN 1 ELSE 0 END) AS signups "
+                    "FROM pk_login_events e JOIN pk_users u ON u.id = e.user_id "
+                    "LEFT JOIN pk_profiles p ON p.user_id = u.id "
+                    "WHERE e.created_at >= ? AND COALESCE(e.region, 'Unknown') = ? AND COALESCE(e.country, 'Unknown') = ? "
+                    "GROUP BY u.id, u.email, u.role, u.plan, p.first_name, p.last_name ORDER BY last_at DESC LIMIT 500",
+                    (since, region, country))
+    return render_template("admin/where_people.html", rows=rows, region=region, country=country, days=days)
+
+
 # ---------- admin team by area (one tab per state) ----------
 @bp.route("/team")
 @role_required(db.ROLE_ADMIN)

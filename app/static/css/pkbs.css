@@ -738,3 +738,40 @@ body.home .hero .hero-login a.hl-join:hover { filter: brightness(1.07); transfor
   0%, 100% { box-shadow: 0 0 0 4px rgba(233, 196, 106, .25), 0 10px 30px rgba(201, 151, 59, .30); }
   50% { box-shadow: 0 0 0 6px rgba(233, 196, 106, .45), 0 12px 40px rgba(201, 151, 59, .55); } }
 @media (prefers-reduced-motion: reduce) { .card.premium-card { animation: none; } }
+
+/* D83: admin menu as a compact left sidebar on staff pages: every function visible without scrolling
+   (links in two columns), Super Admin-only links as glowing gold buttons. On phones it sits on top. */
+.wrap.wrap-wide { max-width: 1360px; }
+.admin-shell { display: grid; grid-template-columns: 276px minmax(0, 1fr); gap: 18px; align-items: start; }
+.admin-side { position: sticky; top: 10px; }
+.admin-side .admin-groups { display: flex; flex-direction: column; gap: 0; padding: 8px 10px; }
+.admin-side .admin-groups .grp { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 4px; padding: 5px 0;
+  border-bottom: 1px dashed var(--line); align-items: stretch; }
+.admin-side .admin-groups .grp:last-child { border-bottom: 0; }
+.admin-side .admin-groups .grp > b { grid-column: 1 / -1; width: auto; margin: 0 4px 2px; font-size: .68rem; }
+.admin-side .admin-groups .sup { display: contents; }
+.admin-side .admin-groups a { display: block; padding: 3px 7px; border-radius: 8px; border: 0; font-size: .82rem;
+  line-height: 1.25; text-decoration: none; }
+.admin-side .admin-groups a:hover { background: var(--gold-soft); }
+.admin-side .admin-groups a.on { background: var(--brand); color: #fff; }
+/* Super Admin-only ("hot") links: warm gold glow so they stand out */
+.admin-side .admin-groups .sup a, .admin-side .admin-groups .sup-grp a {
+  background: linear-gradient(135deg, #fff4d6, #f3d28a); color: #4a0f1a; font-weight: 600;
+  box-shadow: 0 0 0 1px #e2bb62, 0 0 10px rgba(233, 196, 106, .55); }
+.admin-side .admin-groups .sup a:hover, .admin-side .admin-groups .sup-grp a:hover {
+  box-shadow: 0 0 0 1px #c9973b, 0 0 16px rgba(233, 196, 106, .9); }
+.admin-side .admin-groups .sup a.on, .admin-side .admin-groups .sup-grp a.on {
+  background: linear-gradient(135deg, #e9c46a, #c9973b); color: #2b1a05; }
+.admin-main { min-width: 0; }
+@media (max-width: 900px) {
+  .admin-shell { grid-template-columns: 1fr; }
+  .admin-side { position: static; }
+  .admin-side .admin-groups .grp { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}
+
+.admin-menu > summary { display: none; }
+@media (max-width: 900px) {
+  .admin-menu > summary { display: block; cursor: pointer; font-weight: 700; color: #fff; background: var(--brand);
+    padding: 9px 14px; border-radius: 12px; list-style: none; }
+  .admin-menu[open] > summary { margin-bottom: 8px; }
+}

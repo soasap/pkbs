@@ -1,12 +1,13 @@
-{# Admin menu, in groups. For now the Super Admin sees every feature of the site here (requirement D64);
+{# Admin menu, in groups, on the left side of every staff page (D83). For now the Super Admin sees every feature of the site here (requirement D64);
    later we decide which ones each matchmaker (Pelli Pedda) gets. Matchmakers already see the groups
    they need for daily work: People, Checks, Family and Calls. Super-only links have a gold dot. #}
 {% macro t(endpoint, label, args={}) %}<a href="{{ url_for(endpoint, **args) }}" class="{{ 'on' if request.endpoint == endpoint }}">{{ label }}</a>{% endmacro %}
+{% if in_side or not admin_side %}{# pages still include this file; on staff pages base.html already drew it on the left #}
 {% set sup = me.role >= ROLE_SUPER %}
 <nav class="tabs admin-groups" aria-label="Admin">
   <div class="grp"><b>People</b>
-    {{ t('admin.my_work', 'My work') }}{% if sup %}{{ t('admin.dashboard', 'Overview') }}{% endif %}
-    {{ t('admin.customers', 'Customers') }}{{ t('admin.member_list', 'Members') }}
+    {{ t('admin.my_work', 'My work') }}{% if sup %}<span class="sup">{{ t('admin.dashboard', 'Overview') }}</span>{% endif %}
+    {{ t('admin.customers', 'Customers') }}{{ t('admin.member_list', 'Members') }}{{ t('admin.member_list', 'My members', {'mine': 1}) }}
     {% if sup %}<span class="sup">{{ t('admin.admins', PEDDALU ~ ' · Matchmakers') }}</span>{% endif %}
     {{ t('admin.team', 'By area') }}</div>
   <div class="grp"><b>Checks</b>
@@ -18,7 +19,7 @@
     {{ t('family.services', 'Wedding services') }}{{ t('family.success_stories', 'Success stories') }}</div>
   <div class="grp"><b>Talk</b>
     {{ t('admin.call_list', 'Calls') }}{{ t('extras.notifications', 'My bell') }}
-    {% if sup or me.can_geo %}{{ t('admin.where', 'Login map') }}{% endif %}</div>
+    {% if sup or me.can_geo %}<span class="sup">{{ t('admin.where', 'Login map') }}</span>{% endif %}</div>
   {% if sup %}
   <div class="grp sup-grp"><b>Super Admin</b>
     {{ t('admin.escalations', 'To validate') }}{{ t('admin.departed', 'Left members') }}{{ t('admin.audit', 'Audit log') }}</div>
@@ -28,3 +29,4 @@
     {{ t('family.vendor_join', 'Business sign-up') }}{{ t('main.terms', 'Terms') }}{{ t('main.privacy', 'Privacy') }}</div>
   {% endif %}
 </nav>
+{% endif %}

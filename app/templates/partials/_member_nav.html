@@ -1,0 +1,20 @@
+{# Member menu on the left of every logged-in member page (D84). The header keeps only My page, Premium,
+   the bell, Settings and Log out. "go" = a link; the page you are on is highlighted. #}
+{% macro go(endpoint, label, args={}) %}<a href="{{ url_for(endpoint, **args) }}" class="{{ 'on' if request.endpoint == endpoint }}">{{ t(label) }}</a>{% endmacro %}
+<nav class="tabs admin-groups member-groups" aria-label="{{ t('Menu') }}">
+  <div class="grp"><b>{{ t('Find') }}</b>
+    {{ go('main.dashboard', 'My page') }}{{ go('extras.today', "Today's 5") }}
+    {{ go('match.matches', 'Matches') }}{{ go('match.search', 'Search') }}</div>
+  <div class="grp"><b>{{ t('Connect') }}</b>
+    {{ go('match.interests', 'Interests') }}{{ go('match.inbox', 'Messages') }}
+    {{ go('match.shortlist', 'Shortlist') }}<span class="sup">{{ go('match.visitors', 'Who viewed me') }}</span></div>
+  <div class="grp"><b>{{ t('My profile') }}</b>
+    {{ go('profile.edit', 'Edit profile', {'step': 'basics'}) }}{{ go('profile.my_photos', 'Photos') }}
+    {{ go('extras.my_video', 'Video profile') }}{{ go('extras.selfie', 'Selfie check') }}
+    {{ go('family.book_visit', 'Home visit') }}{{ go('family.references', 'References') }}</div>
+  <div class="grp"><b>{{ t('Family') }}</b>
+    {{ go('family.meetups', 'Meetups') }}{{ go('family.services', 'Wedding services') }}
+    {{ go('family.success_stories', 'Success stories') }}{{ go('family.share_story', 'Share our story') }}</div>
+  <div class="grp sup-grp"><b>Premium</b>
+    {{ go('billing.plans', 'Plans') }}{{ go('extras.install_app', 'Phone app') }}</div>
+</nav>

@@ -18,7 +18,7 @@
 <div id="pk-map" class="card" style="height:440px;padding:0;overflow:hidden"></div>
 <div class="card" style="margin-top:14px;overflow-x:auto">
   <table class="table"><tr><th>State / region</th><th>Country</th><th>Logins</th><th>People</th></tr>
-  {% for p in places %}<tr><td>{{ p.region }}</td><td>{{ p.country }}</td><td>{{ p.n }}</td><td>{{ p.people }}</td></tr>
+  {% for p in places %}{% set go = url_for('admin.where_people', region=p.region, country=p.country, days=days) %}<tr><td>{{ p.region }}</td><td>{{ p.country }}</td><td><a href="{{ go }}">{{ p.n }}</a></td><td><a href="{{ go }}">{{ p.people }}</a></td></tr>
   {% else %}<tr><td colspan="4">No logins in this period yet.</td></tr>{% endfor %}</table>
 </div>
 <script>

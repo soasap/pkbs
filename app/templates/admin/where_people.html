@@ -1,0 +1,19 @@
+{# Who logged in from one state / country (from the Login map). Each ID opens that person's profile. #}
+{% extends "base.html" %}{% block title %}Logins from {{ region }}{% endblock %}
+{% block content %}
+<h1>Logins from {{ region }}, {{ country }}</h1>{% include "admin/_nav.html" %}
+<p class="small"><a href="{{ url_for('admin.where', days=days) }}">← Back to the Login map</a> ·
+  {{ {1: 'Last 24 hours', 7: 'Last 7 days', 30: 'Last 30 days', 365: 'Last year'}[days] }} · {{ rows|length }} people</p>
+<div class="card" style="overflow-x:auto">
+  <table class="table">
+    <tr><th>ID</th><th>Name</th><th>Email</th><th>Who</th><th>City</th><th>Logins</th><th>Last login</th></tr>
+    {% for r in rows %}
+    <tr><td><a href="{{ url_for('profile.view', uid=r.id) }}"><b>#{{ r.id }}</b></a></td>
+      <td><a href="{{ url_for('profile.view', uid=r.id) }}">{{ r.first_name or '' }} {{ r.last_name or '' }}</a></td>
+      <td class="small">{{ r.email }}</td>
+      <td>{{ ROLE_NAME[r.role] }}{% if r.role == 1 and r.plan == 'premium' %} <span class="pill">Premium</span>{% endif %}{% if r.signups %} <span class="pill">New</span>{% endif %}</td>
+      <td>{{ r.city or '' }}</td><td>{{ r.n }}</td><td class="small">{{ r.last_at.strftime('%d %b %Y %H:%M') if r.last_at and r.last_at.strftime else r.last_at }}</td></tr>
+    {% else %}<tr><td colspan="7">No logins from here in this period.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

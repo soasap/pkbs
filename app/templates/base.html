@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Ramabhadra&family=Mandali&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/pkbs.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pkbs.css', v=css_v) }}">
   <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
   {# D62: installable on the phone home screen (PWA) #}
   <link rel="manifest" href="{{ url_for('extras.manifest') }}">
@@ -25,17 +25,11 @@
   <div class="wrap">
     <a class="logo" href="{{ url_for('main.home') }}">{% with size=46 %}{% include "partials/logo.html" %}{% endwith %}{{ site_name }}</a>
     <nav class="nav" aria-label="Main">
+      {# Logged in: the full menu is on the left (D83/D84); the header keeps only a home link and the essentials. #}
       {% if me and me.role >= ROLE_ADMIN %}
         {{ nav(url_for('admin.dashboard'), 'Super Admin' if me.role >= ROLE_SUPER else PEDDA, true) }}
-        {{ nav(url_for('admin.customers'), 'Customers') }}
-        {{ nav(url_for('admin.member_list', mine=1), 'My members') }}
-        {% if me.role >= ROLE_SUPER %}{{ nav(url_for('admin.admins'), 'Matchmakers') }}{% endif %}
       {% elif me %}
         {{ nav(url_for('main.dashboard'), 'My page') }}
-        {{ nav(url_for('match.matches'), 'Matches') }}
-        {{ nav(url_for('match.search'), 'Search') }}
-        {{ nav(url_for('match.interests'), 'Interests') }}
-        {{ nav(url_for('match.inbox'), 'Messages') }}
         {% if me.plan != 'premium' %}<a class="go-premium" href="{{ url_for('billing.plans') }}"><span aria-hidden="true">👑</span> {{ t('Go Premium') }}</a>
         {% else %}<a class="is-premium" href="{{ url_for('billing.plans') }}" title="{{ t('My plan') }}">★ Premium</a>{% endif %}
       {% endif %}
@@ -79,7 +73,7 @@
       <a class="btn gold small" href="{{ url_for('main.join_call', cid=ringing.id) }}" target="_blank" rel="noopener">Join call</a></div>{% endif %}
   </div>
   {% block full %}{% endblock %}
-  <div class="wrap">{% block content %}{% endblock %}</div>
+  <div class="wrap{{ ' wrap-wide' if admin_side or member_side }}">{% if admin_side or member_side %}<div class="admin-shell"><aside class="admin-side"><details class="admin-menu" id="admin-menu"><summary>☰ {{ 'Admin menu' if admin_side else t('Menu') }}</summary>{% if admin_side %}{% with in_side = true %}{% include "admin/_nav.html" %}{% endwith %}{% else %}{% include "partials/_member_nav.html" %}{% endif %}</details><script>if (window.innerWidth > 900) document.getElementById("admin-menu").open = true;</script></aside><div class="admin-main">{% endif %}{% block content %}{% endblock %}{% if admin_side or member_side %}</div></div>{% endif %}</div>
 </main>
 
 <footer class="foot">

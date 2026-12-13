@@ -82,13 +82,40 @@ def create_app(test_config: dict | None = None) -> Flask:
             return url_for("static", filename=f"img/photos/{name}.jpg")
         return url_for("static", filename=f"img/art/{name}.svg")
 
+    # the stylesheet's change time goes into its address, so browsers fetch the new one after every deploy
+    css_file = os.path.join(app.static_folder, "css", "pkbs.css")
+    css_v = str(int(os.path.getmtime(css_file))) if os.path.exists(css_file) else "1"
+
     @app.context_processor
     def _globals():
         return {"C": choices, "site_name": app.config["SITE_NAME"], "art": art,
                 "ROLE_NAME": {1: "Member", 2: "Matchmaker", 3: "Super Admin"},
                 "PEDDA": "పెళ్ళి పెద్ద", "PEDDALU": "పెళ్ళి పెద్దలు", "ringing": _ringing(), "bell": _bell(),
                 "t": i18n.t, "LANG": i18n.lang(), "LANGS": i18n.LANGS,
-                "STEP_ICONS": forms.STEP_ICONS, "founding": _founding()}
+                "STEP_ICONS": forms.STEP_ICONS, "founding": _founding(), "admin_side": _admin_side(),
+                "member_side": _member_side(), "css_v": css_v}
+
+    def _side(u):
+        """Which left menu this page gets (D83/D84): "admin" for staff, "member" for members, on every
+        logged-in page except the home page. The top header then keeps only the main few links."""
+        from flask import request
+        if not u or request.endpoint in (None, "main.home", "static"):
+            return None
+        return "admin" if u["role"] >= 2 else "member"
+
+    def _admin_side():
+        from app.services.security import current_user
+        try:
+            return _side(current_user()) == "admin"
+        except Exception:
+            return False
+
+    def _member_side():
+        from app.services.security import current_user
+        try:
+            return _side(current_user()) == "member"
+        except Exception:
+            return False
 
     def _founding():
         """The founding-families offer, shown to free members only (D80)."""
