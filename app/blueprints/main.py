@@ -165,7 +165,7 @@ def report_problem():
     ]
     trail = session.get("trail") or []
     mailer.send(current_app.config["REPORT_TO"], f"[PKBS test] Problem from {facts[3][1]}: {text[:60]}", "problem",
-                message=text, facts=facts, trail=trail)
+                message=text, facts=facts, trail=trail, background=True)
     security.audit("problem_report", me["id"] if me else None, text[:300])
     flash("Thank you! Your report was sent to the PKBS team.")
     return redirect(request.referrer or url_for("main.home"))

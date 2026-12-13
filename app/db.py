@@ -698,6 +698,12 @@ INDEXES = [
     "CREATE INDEX pk_idx_notes_user ON pk_notifications (user_id, read_at, id)",
     "CREATE INDEX pk_idx_picks_target ON pk_daily_picks (user_id, target_id)",
     "CREATE INDEX pk_idx_saved_user ON pk_saved_searches (user_id)",
+    # D107 speed: staff posts, waiting requests, wedding counts and the 30-day charts
+    "CREATE INDEX pk_idx_users_post ON pk_users (role, staff_level, staff_area)",
+    "CREATE INDEX pk_idx_users_joined ON pk_users (created_at)",
+    "CREATE INDEX pk_idx_users_seen ON pk_users (last_login_at)",
+    "CREATE INDEX pk_idx_requests_open ON pk_requests (status, stage, asked_at)",
+    "CREATE INDEX pk_idx_stories_place ON pk_stories (state, status)",
 ]
 
 

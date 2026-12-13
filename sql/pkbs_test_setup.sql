@@ -614,6 +614,11 @@ CALL pk_add_index('pk_videos', 'pk_idx_videos_status', '(status, created_at)');
 CALL pk_add_index('pk_notifications', 'pk_idx_notes_user', '(user_id, read_at, id)');
 CALL pk_add_index('pk_daily_picks', 'pk_idx_picks_target', '(user_id, target_id)');
 CALL pk_add_index('pk_saved_searches', 'pk_idx_saved_user', '(user_id)');
+CALL pk_add_index('pk_users', 'pk_idx_users_post', '(role, staff_level, staff_area)');
+CALL pk_add_index('pk_users', 'pk_idx_users_joined', '(created_at)');
+CALL pk_add_index('pk_users', 'pk_idx_users_seen', '(last_login_at)');
+CALL pk_add_index('pk_requests', 'pk_idx_requests_open', '(status, stage, asked_at)');
+CALL pk_add_index('pk_stories', 'pk_idx_stories_place', '(state, status)');
 
 DROP PROCEDURE pk_add_column;
 DROP PROCEDURE pk_add_index;

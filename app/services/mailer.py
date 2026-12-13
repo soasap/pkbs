@@ -6,6 +6,7 @@ Without a key (laptop, tests) the email is printed instead and kept in SENT, so 
 """
 import json
 import os
+import threading
 import urllib.request
 
 from flask import current_app, render_template
@@ -13,7 +14,7 @@ from flask import current_app, render_template
 SENT: list = []          # last emails, for tests and the laptop
 
 
-def send(to: str, subject: str, template: str, **ctx) -> bool:
+def send(to: str, subject: str, template: str, background: bool = False, **ctx) -> bool:
     html = render_template(f"emails/{template}.html", site_url=current_app.config["SITE_URL"],
                            site_name=current_app.config["SITE_NAME"], **ctx)
     key = os.getenv("RESEND_API_KEY")
@@ -31,6 +32,17 @@ def send(to: str, subject: str, template: str, **ctx) -> bool:
     req = urllib.request.Request("https://api.resend.com/emails", data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
                                           "User-Agent": "pkbs/1.0"})
+    if background:                                       # D107: the page answers at once; the email goes out behind it
+        log = current_app.logger
+
+        def _go():
+            try:
+                with urllib.request.urlopen(req, timeout=20):
+                    pass
+            except Exception as e:                       # noqa: BLE001
+                log.error("email to %s failed: %s", to, e)
+        threading.Thread(target=_go, daemon=True).start()
+        return True
     try:
         with urllib.request.urlopen(req, timeout=20):
             return True

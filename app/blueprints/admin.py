@@ -20,21 +20,23 @@ bp = Blueprint("admin", __name__)
 def dashboard():
     if current_user()["role"] < db.ROLE_SUPER and not request.args.get("all"):
         return redirect(url_for("admin.my_work"))          # matchmakers land on their own page
-    n = lambda q, *p: db.scalar(q, p) or 0  # noqa: E731
-    stats = {
-        "members": n("SELECT COUNT(*) AS n FROM pk_users WHERE role = 1"),
-        "approved": n("SELECT COUNT(*) AS n FROM pk_profiles WHERE status = 'approved'"),
-        "pending_profiles": n("SELECT COUNT(*) AS n FROM pk_profiles WHERE status = 'pending'"),
-        "pending_photos": n("SELECT COUNT(*) AS n FROM pk_photos WHERE status = 'pending'"),
-        "open_reports": n("SELECT COUNT(*) AS n FROM pk_reports WHERE status = 'open'"),
-        "premium": n("SELECT COUNT(*) AS n FROM pk_users WHERE plan = 'premium'"),
-        "interests": n("SELECT COUNT(*) AS n FROM pk_interests"),
-        "accepted": n("SELECT COUNT(*) AS n FROM pk_interests WHERE status = 'accepted'"),
-        "mine": n("SELECT COUNT(*) AS n FROM pk_users WHERE admin_id = ?", current_user()["id"]),
-        "admins": n("SELECT COUNT(*) AS n FROM pk_users WHERE role >= 2"),
-        "unassigned": n("SELECT COUNT(*) AS n FROM pk_users WHERE role = 1 AND admin_id IS NULL"),
-        "to_validate": n("SELECT COUNT(*) AS n FROM pk_member_log WHERE kind = 'escalate' AND resolved_at IS NULL"),
-    }
+    # D107: all the numbers in one query (one trip to the database instead of twelve)
+    me_id = current_user()["id"]
+    stats = db.query(
+        "SELECT (SELECT COUNT(*) FROM pk_users WHERE role = 1) AS members, "
+        "(SELECT COUNT(*) FROM pk_profiles WHERE status = 'approved') AS approved, "
+        "(SELECT COUNT(*) FROM pk_profiles WHERE status = 'pending') AS pending_profiles, "
+        "(SELECT COUNT(*) FROM pk_photos WHERE status = 'pending') AS pending_photos, "
+        "(SELECT COUNT(*) FROM pk_reports WHERE status = 'open') AS open_reports, "
+        "(SELECT COUNT(*) FROM pk_users WHERE plan = 'premium') AS premium, "
+        "(SELECT COUNT(*) FROM pk_interests) AS interests, "
+        "(SELECT COUNT(*) FROM pk_interests WHERE status = 'accepted') AS accepted, "
+        "(SELECT COUNT(*) FROM pk_users WHERE admin_id = ?) AS mine, "
+        "(SELECT COUNT(*) FROM pk_users WHERE role >= 2) AS admins, "
+        "(SELECT COUNT(*) FROM pk_users WHERE role = 1 AND admin_id IS NULL) AS unassigned, "
+        "(SELECT COUNT(*) FROM pk_member_log WHERE kind = 'escalate' AND resolved_at IS NULL) AS to_validate",
+        (me_id,), one=True)
+    stats = {k: v or 0 for k, v in stats.items()}
     extra = {}
     if current_user()["role"] >= db.ROLE_SUPER:      # D106: pictures of the organization and the site's health
         tree = org.tree()
@@ -999,6 +1001,16 @@ def approvals():
         "WHERE r.status = 'pending' ORDER BY r.asked_at")
     mine = {r["id"] for r in org.waiting_for(me)}
     rows = [r for r in rows if r["id"] in mine]
+    _staff_rows([r["asked_by"] for r in rows])                  # D107: every asker in one query
+    org.family_states([r["member_id"] for r in rows])
+    talk = {}                                                # comments per request, one query for all
+    ids = [r["member_id"] for r in rows if r["member_id"]]
+    for k in range(0, len(ids), 500):
+        part = ids[k:k + 500]
+        for c in db.query(f"SELECT body FROM pk_member_log WHERE member_id IN ({','.join('?' * len(part))}) "
+                          "AND body LIKE '[Request %'", tuple(part)):
+            rid = c["body"][9:].split("]", 1)[0]
+            talk[rid] = talk.get(rid, 0) + 1
     by_state = {}
     for r in rows:
         r["stage_name"] = org.STAGE_NAMES.get(r["stage"] or "state", "")
@@ -1006,7 +1018,7 @@ def approvals():
         r["what"] = REQUEST_KINDS.get(r["kind"], r["kind"])
         r["family_state"] = (org.family_state(r["member_id"]) if r["member_id"] else None) or "—"
         r["asked_title"] = _asker_title(r["asked_by"])
-        r["comments"] = len(_request_comments(r))
+        r["comments"] = talk.get(str(r["id"]), 0)
         st = by_state.setdefault(r["family_state"], {"state": r["family_state"], "n": 0, "oldest": r["asked_at"],
                                                       "stages": {}})
         st["n"] += 1
@@ -1023,11 +1035,20 @@ def approvals():
 
 
 # ---------- D102: one request on its own page: the family, every comment, and the decision ----------
+def _staff_rows(ids) -> dict:
+    """{id: row} with role, staff post, name and state - many people in one query, remembered for this page (D107)."""
+    memo = org._memo("people")
+    need = [i for i in {x for x in ids if x} if i not in memo]
+    for k in range(0, len(need), 500):
+        part = need[k:k + 500]
+        for u in db.query("SELECT u.id, u.role, u.staff_level, u.staff_area, p.first_name, p.last_name, p.state FROM pk_users u "
+                          f"LEFT JOIN pk_profiles p ON p.user_id = u.id WHERE u.id IN ({','.join('?' * len(part))})", tuple(part)):
+            memo[u["id"]] = u
+    return {i: memo[i] for i in ids if i in memo}
+
+
 def _asker_title(uid):
-    if not uid:
-        return "—"
-    u = db.query("SELECT u.role, u.staff_level, u.staff_area, p.first_name, p.last_name FROM pk_users u "
-                 "LEFT JOIN pk_profiles p ON p.user_id = u.id WHERE u.id = ?", (uid,), one=True)
+    u = _staff_rows([uid]).get(uid) if uid else None
     if not u:
         return "—"
     return f"{u['first_name'] or ''} {u['last_name'] or ''}".strip() + f" ({org.title(u)})"
@@ -1215,7 +1236,7 @@ def weddings_list():
     if admin_id:
         rows = [r for r in rows if admin_id in (r["a_admin"], r["b_admin"])]
         who = _asker_title(admin_id)
-    names = _staff_names({x for r in rows for x in (r["a_admin"], r["b_admin"]) if x})
+    names = _staff_names({x for r in rows for x in (r["a_admin"], r["b_admin"]) if x})   # one query for all (D107)
     for r in rows:
         r["matchmakers"] = ", ".join(names[x] for x in dict.fromkeys((r["a_admin"], r["b_admin"])) if x in names)
     what = {"done": "Weddings Done", "engaged": "Engaged"}.get(kind, "Weddings")
@@ -1240,9 +1261,7 @@ def wedding_detail(sid):
 def _staff_names(ids) -> dict:
     """{user id: 'First Last (CT - MatchMaker)'} for a few staff ids."""
     out = {}
-    for i in ids:
-        u = i and db.query("SELECT u.role, u.staff_level, u.staff_area, p.first_name, p.last_name, p.state FROM pk_users u "
-                           "LEFT JOIN pk_profiles p ON p.user_id = u.id WHERE u.id = ?", (i,), one=True)
+    for i, u in _staff_rows(list(ids)).items():
         if u:
             role = "Super Admin" if u["role"] >= db.ROLE_SUPER else org.short_title(u["staff_level"], u["staff_area"] or u["state"])
             out[i] = f"{u['first_name'] or ''} {u['last_name'] or ''}".strip() + f" ({role})"

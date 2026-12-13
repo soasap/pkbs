@@ -2,7 +2,8 @@
 
 checks()   - a short list of OK / warning lines: database reachable (and how fast), which settings are present,
              GeoIP file, manuals, test-site mode. Settings are shown as "set" / "not set" only - never their values.
-db_stats() - database type, size, and row counts of the biggest tables (for a bar chart).
+db_stats() - database type, size, and row counts of the biggest tables (for a bar chart; on MySQL the counts are
+             MySQL's own quick estimates).
 daily()    - new sign-ups and logins per day for the last 30 days (for a bar chart).
 """
 import os
@@ -47,11 +48,16 @@ def db_stats() -> dict:
     url = current_app.config.get("DB_URL", "")
     names = sorted(set(re.findall(r"CREATE TABLE IF NOT EXISTS (pk_\w+)", db.SCHEMA)))
     rows = []
-    for t in names:
-        try:
-            rows.append((t, db.scalar(f"SELECT COUNT(*) AS n FROM {t}") or 0))
-        except Exception:                        # noqa: BLE001  a table not made yet
-            continue
+    if not url.startswith("sqlite"):              # D107: MySQL keeps row counts itself - one quick query, not 30
+        got = {r["t"]: int(r["n"] or 0) for r in db.query(
+            "SELECT table_name AS t, table_rows AS n FROM information_schema.TABLES WHERE table_schema = DATABASE()")}
+        rows = [(t, got[t]) for t in names if t in got]
+    else:
+        for t in names:
+            try:
+                rows.append((t, db.scalar(f"SELECT COUNT(*) AS n FROM {t}") or 0))
+            except Exception:                    # noqa: BLE001  a table not made yet
+                continue
     rows.sort(key=lambda r: -r[1])
     size = None
     try:

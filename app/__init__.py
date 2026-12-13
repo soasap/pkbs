@@ -154,7 +154,11 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     def _approvals():
         """D88: how many requests wait for the Super Admin (the glowing button in the header)."""
+        from flask import g
         from app.services.security import current_user
+        if hasattr(g, "_pk_approvals_n"):                # D107: counted once per page load
+            return g._pk_approvals_n
+        g._pk_approvals_n = 0
         try:
             u = current_user()
             if not u or u["role"] < db.ROLE_ADMIN or (u["role"] < db.ROLE_SUPER and not u.get("staff_level")):
@@ -162,9 +166,17 @@ def create_app(test_config: dict | None = None) -> Flask:
             n = len(org.waiting_for(u, own_only=True))   # D91: what waits at this person's own level
             if u["role"] >= db.ROLE_SUPER:
                 n += db.scalar("SELECT COUNT(*) AS n FROM pk_member_log WHERE kind = 'escalate' AND resolved_at IS NULL") or 0
+            g._pk_approvals_n = n
             return n
         except Exception:
             return 0
+
+    @app.before_request
+    def _fresh_memo():
+        """D107: the per-page stores start empty on every request (tests can share one app context)."""
+        from flask import g
+        g.pop("_pk_memo", None)
+        g.pop("_pk_approvals_n", None)
 
     @app.before_request
     def _trail():

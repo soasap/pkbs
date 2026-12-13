@@ -10,6 +10,8 @@ A family's state is their Matchmaker's state when they have one, otherwise the f
 """
 from datetime import date
 
+from flask import g
+
 from app import db
 from app.services.choices import US_STATES
 
@@ -83,9 +85,30 @@ def area_states(u) -> list | None:
     return []
 
 
+def _memo(name: str) -> dict:
+    """D107 speed: a small store that lives for one page load only, so the same row is not fetched 100 times."""
+    if not hasattr(g, "_pk_memo"):
+        g._pk_memo = {}
+    return g._pk_memo.setdefault(name, {})
+
+
+def family_states(uids) -> dict:
+    """{uid: state} for many families in one query (remembered for this page load)."""
+    memo = _memo("fstate")
+    need = [u for u in {x for x in uids if x} if u not in memo]
+    for i in range(0, len(need), 500):
+        part = need[i:i + 500]
+        for r in db.query(f"SELECT u.id, {FAMILY_STATE} AS s FROM pk_users u JOIN pk_profiles p ON p.user_id = u.id "
+                          f"LEFT JOIN pk_profiles ap ON ap.user_id = u.admin_id WHERE u.id IN ({','.join('?' * len(part))})",
+                          tuple(part)):
+            memo[r["id"]] = r["s"]
+        for u in part:
+            memo.setdefault(u, None)
+    return {u: memo.get(u) for u in uids if u}
+
+
 def family_state(uid: int) -> str | None:
-    return db.scalar(f"SELECT {FAMILY_STATE} AS s FROM pk_users u JOIN pk_profiles p ON p.user_id = u.id "
-                     "LEFT JOIN pk_profiles ap ON ap.user_id = u.admin_id WHERE u.id = ?", (uid,))
+    return family_states([uid]).get(uid)
 
 
 def covers(u, uid: int) -> bool:
@@ -104,11 +127,16 @@ def post_counts() -> dict:
 
 
 def holder(level: str, area: str):
-    """Who holds this post now (or None = Vacant)."""
-    return db.query("SELECT u.id, u.email, u.created_at, u.staff_since, u.last_login_at, p.first_name, p.last_name, p.phone, "
-                    "p.city FROM pk_users u "
-                    "LEFT JOIN pk_profiles p ON p.user_id = u.id "
-                    "WHERE u.role = 2 AND u.is_active = 1 AND u.staff_level = ? AND u.staff_area = ?", (level, area), one=True)
+    """Who holds this post now (or None = Vacant). All posts are read in one query per page load (D107)."""
+    memo = _memo("holders")
+    if "_loaded" not in memo:
+        for r in db.query("SELECT u.id, u.email, u.created_at, u.staff_since, u.last_login_at, u.staff_level, u.staff_area, "
+                          "p.first_name, p.last_name, p.phone, p.city FROM pk_users u "
+                          "LEFT JOIN pk_profiles p ON p.user_id = u.id "
+                          "WHERE u.role = 2 AND u.is_active = 1 AND u.staff_level IN ('state', 'region') ORDER BY u.id DESC"):
+            memo[(r.pop("staff_level"), r.pop("staff_area"))] = r
+        memo["_loaded"] = True
+    return memo.get((level, area))
 
 
 # ---------- D105: weddings - a couple's success story (agreed by both). Date in the future = Engaged, else Weddings Done ----------
@@ -207,7 +235,12 @@ def advance_requests() -> None:
     """Move waiting requests up when their post is vacant or nobody decided in time. Cheap; run on page loads."""
     from datetime import timedelta
     from app.services import notify
+    memo = _memo("advance")
+    if memo.get("done"):                                   # once per page load is enough
+        return
+    memo["done"] = True
     rows = db.query("SELECT id, member_id, stage, stage_at, asked_at FROM pk_requests WHERE status = 'pending'")
+    family_states([r["member_id"] for r in rows])
     for r in rows:
         stage = r["stage"] or "state"
         since = r["stage_at"] or r["asked_at"]
@@ -231,6 +264,7 @@ def pass_up(rid: int) -> str:
     r = db.query("SELECT stage FROM pk_requests WHERE id = ?", (rid,), one=True)
     stage = STAGES[min(STAGES.index(r["stage"] or "state") + 1, 2)]
     db.execute("UPDATE pk_requests SET stage = ?, stage_at = ? WHERE id = ?", (stage, db.now(), rid))
+    _memo("advance").clear()
     advance_requests()                                     # skips a vacant level straight away
     return db.scalar("SELECT stage FROM pk_requests WHERE id = ?", (rid,))
 
@@ -254,6 +288,7 @@ def waiting_for(u, own_only: bool = False) -> list:
     """Pending requests this person may decide now."""
     advance_requests()
     rows = db.query("SELECT * FROM pk_requests WHERE status = 'pending' ORDER BY asked_at")
+    family_states([r["member_id"] for r in rows])
     return [r for r in rows if can_decide(u, r, own_only)]
 
 
