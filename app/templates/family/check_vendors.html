@@ -14,7 +14,7 @@
 <h2 style="margin-top:20px">Listed ({{ listed|length }})</h2>
 <div class="card" style="overflow-x:auto"><table class="table">
   <tr><th>Business</th><th>Kind</th><th>Place</th><th>Rating</th><th>Verified</th><th>Featured</th><th>Commission</th><th></th></tr>
-  {% for v in listed %}<tr><td>{{ v.name }}</td><td class="small">{{ v.kind }}</td><td class="small">{{ v.city or '' }}{{ ', ' if v.city and v.state }}{{ v.state or '' }}</td>
+  {% for v in listed %}<tr><td>{% if v.status == 'approved' %}<a href="{{ url_for('family.vendor_page', vid=v.id) }}">{{ v.name }}</a>{% else %}{{ v.name }}{% endif %}</td><td class="small">{{ v.kind }}</td><td class="small">{{ v.city or '' }}{{ ', ' if v.city and v.state }}{{ v.state or '' }}</td>
     <td class="small">{{ '%.1f'|format(v.rating) ~ ' ★ (' ~ v.reviews ~ ')' if v.rating else '—' }}</td>
     <td>{% if v.verified_at %}<span class="pill ok">✓ {{ (v.verified_at|string)[:10] }}</span>{% endif %}</td>
     <td>{% if v.featured %}<span class="pill warn">until {{ (v.featured_until|string)[:10] }}</span>{% endif %}</td>

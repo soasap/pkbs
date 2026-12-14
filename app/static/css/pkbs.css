@@ -1075,3 +1075,12 @@ body.plan-side .plan-top > * { background: linear-gradient(180deg, #fff, #fff1f4
 body.plan-side .admin-side .admin-menu, body.plan-side .member-menu { border-color: #f1d3da; }
 body.plan-side .btn:not(.line):not(.gold) { background: linear-gradient(180deg, #a3387a, #7a2353); }   /* D125 rose buttons */
 .tr-langs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }   /* D126 */
+
+/* ---------- D128: wedding businesses as a table + a page per business ---------- */
+.vendor-table tr.featured td { background: #fffaf0; }
+.vendor-table td, .vendor-table th { padding: 8px 10px; }
+.pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 12px 0; }
+.vendor-page { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; }
+.vendor-page .kv th { width: 120px; color: var(--muted); font-weight: 600; }
+@media (max-width: 800px) { .vendor-page { grid-template-columns: 1fr; } }
+.vendor-page .k { display: block; } .vendor-page h1 { font-size: 1.7rem; }

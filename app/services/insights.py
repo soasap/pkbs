@@ -11,7 +11,7 @@ leaves the site). Each section returns {"headline", "cards": [(number, label)], 
     vendors    engaged couples and Wedding Plans still needing a business, with PKBS businesses in their state
     weekly     the Monday summary: what happened this week and what to do next
 """
-from datetime import date, timedelta
+from datetime import datetime, date, timedelta
 
 from app import db
 
@@ -76,6 +76,9 @@ def alerts() -> dict:
     expiring = db.query("SELECT u.id, u.email, u.plan_until, p.first_name, p.last_name, p.state FROM pk_users u "
                         "JOIN pk_profiles p ON p.user_id = u.id WHERE u.role = 1 AND u.plan = 'premium' AND u.plan_until IS NOT NULL "
                         "AND u.plan_until >= ? AND u.plan_until < ? ORDER BY u.plan_until LIMIT 200", (t, t + timedelta(days=14)))
+    ended = db.query("SELECT u.id, u.email, u.plan_until, p.first_name, p.last_name, p.state FROM pk_users u "      # D127: win back
+                     "JOIN pk_profiles p ON p.user_id = u.id WHERE u.role = 1 AND u.plan_until IS NOT NULL "
+                     "AND u.plan_until >= ? AND u.plan_until < ? ORDER BY u.plan_until DESC LIMIT 200", (t - timedelta(days=30), t))
     quiet = db.scalar("SELECT COUNT(*) AS n FROM pk_users WHERE role = 1 AND is_active = 1 AND last_login_at IS NOT NULL "
                       "AND last_login_at < ?", (t - timedelta(days=30),)) or 0
     stuck = db.scalar("SELECT COUNT(*) AS n FROM pk_requests WHERE status = 'pending' AND asked_at < ?", (t - timedelta(hours=48),)) or 0
@@ -83,13 +86,19 @@ def alerts() -> dict:
                      (t.date().isoformat(), (t.date() + timedelta(days=60)).isoformat())) or 0
     leads_new = db.scalar("SELECT COUNT(*) AS n FROM pk_vendor_leads WHERE status = 'new' AND created_at < ?",
                           (t - timedelta(days=3),)) or 0
-    return {"headline": f"{len(expiring)} Premium plans end in the next 14 days - offer a renewal. {quiet:,} members have not "
-                        f"logged in for 30+ days. {stuck} approvals waited over 48 hours.",
-            "cards": [(len(expiring), "Premium ending in 14 days"), (f"{quiet:,}", "Quiet 30+ days"), (stuck, "Approvals over 48 h"),
-                      (leads_new, "Vendor leads untouched 3+ days"), (soon, "Wedding Plans within 60 days")],
-            "cols": ["Member", "State", "Premium ends", "Profile"],
-            "rows": [[f"{r['first_name'] or ''} {r['last_name'] or ''}", r["state"] or "-", str(r["plan_until"])[:10], ("profile", r["id"])]
-                     for r in expiring[:60]],
+
+    def until(r):
+        d = r["plan_until"] if not isinstance(r["plan_until"], str) else datetime.fromisoformat(r["plan_until"])
+        days = (d.date() - t.date()).days
+        return (f"Ends in {days} day{'s' if days != 1 else ''}" if days >= 0 else f"Ended {-days} day{'s' if days != -1 else ''} ago") \
+            + f" ({str(r['plan_until'])[:10]})"
+    return {"headline": f"{len(expiring)} Premium plans end in the next 14 days - offer a renewal. {len(ended)} ended in the last "
+                        f"30 days - call them back. {quiet:,} members have not logged in for 30+ days. {stuck} approvals waited over 48 hours.",
+            "cards": [(len(expiring), "Premium ending in 14 days"), (len(ended), "Premium ended (30 days)"), (f"{quiet:,}", "Quiet 30+ days"),
+                      (stuck, "Approvals over 48 h"), (leads_new, "Vendor leads untouched 3+ days"), (soon, "Wedding Plans within 60 days")],
+            "cols": ["Member", "State", "Premium", "Profile"],
+            "rows": [[f"{r['first_name'] or ''} {r['last_name'] or ''}", r["state"] or "-", until(r), ("profile", r["id"])]
+                     for r in (expiring[:40] + ended[:40])],
             "note": "Renewal offers and a matchmaker call to quiet members bring the most revenue back."}
 
 

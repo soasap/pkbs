@@ -874,7 +874,9 @@ def test_wedding_business_joins_is_approved_verified_reviewed(client):
     login(client, "w@example.com")
     post(client, f"/family/services/{vid}/review", {"rating": "5", "review": "Delicious pulihora!"})
     page = client.get("/family/services?state=North+Carolina").get_data(as_text=True)
-    assert "Annapurna Caterers" in page and "Verified by PKBS" in page and "Featured" in page and "Delicious pulihora" in page
+    assert "Annapurna Caterers" in page and "Verified" in page and "Featured" in page              # D128: table row
+    page = client.get(f"/family/services/{vid}").get_data(as_text=True)                          # its own page
+    assert "Verified by PKBS" in page and "Delicious pulihora" in page and "Get a free quote" in page
 
 
 # ---------- D59 to D64: the five world-class features ----------

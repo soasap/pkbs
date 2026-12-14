@@ -1,4 +1,5 @@
-{# D53/D58: wedding services marketplace. Featured first, then verified (gold seal), then best rated.
+{# D128: wedding businesses as a table (50 a page, search by state, kind, name or city); each opens family/vendor.html.
+   D53/D58: wedding services marketplace. Featured first, then verified (gold seal), then best rated.
    Members review; matchmakers add; businesses can ask to join (public page).
    D111: open to everyone (no login). Visitors reach a business through "Get a quote" (kept as a lead for commission). #}
 {% extends "base.html" %}{% block title %}Wedding services{% endblock %}
@@ -8,45 +9,28 @@
   <a class="btn small gold" href="{{ url_for('auth.join', mode='plan') }}">{{ t('Plan my wedding - free') }}</a></div>
 {% elif planner and not me %}{% with wplan = none %}{% include "plan/_tabs.html" %}{% endwith %}{% endif %}
 <p class="muted">{{ t('After the families say yes: priests, caterers, halls and more across the US.') }} <b>{{ t('✓ Verified') }}</b> {{ t('means a PKBS matchmaker visited the business.') }} <a href="{{ url_for('family.vendor_join') }}">{{ t('Run a wedding business? List it here.') }}</a></p>
-<form class="card row" method="get" style="gap:12px;align-items:flex-end">
+<form class="card row" method="get" style="gap:12px;align-items:flex-end;flex-wrap:wrap">
   <label class="small">{{ t('State') }}<select name="state" autocomplete="pkbs-no-autofill"><option value="">{{ t('All states') }}</option>{% for s in C.US_STATES %}<option {{ 'selected' if s == state }}>{{ s }}</option>{% endfor %}</select></label>
   <label class="small">{{ t('Kind') }}<select name="kind"><option value="">{{ t('All') }}</option>{% for k in kinds %}<option {{ 'selected' if k == kind }}>{{ k }}</option>{% endfor %}</select></label>
+  <label class="small">{{ t('Name or city') }}<input type="text" name="q" value="{{ q }}" maxlength="60" placeholder="{{ t('e.g. Dallas') }}"></label>
   <button class="btn small">{{ t('Show') }}</button>
 </form>
-<div class="fam-grid" style="margin-top:14px">
-  {% for v in rows %}<div class="card fam-card vendor {{ 'featured' if v.featured }}" id="v{{ v.id }}">
-    <span class="k">{{ v.kind }}{% if v.featured %} · ★ Featured{% endif %}</span>
-    <h3>{{ v.name }}</h3>
-    {% if v.verified_at %}<span class="vseal">{{ t('✓ Verified by PKBS') }}</span>{% endif %}
-    <p class="small muted">{{ v.city or '' }}{{ ', ' if v.city and v.state }}{{ v.state or '' }}{{ ' · ' ~ v.price_range if v.price_range }}</p>
-    {% if v.rating %}<p class="stars" title="{{ '%.1f'|format(v.rating) }} out of 5">{% for i in range(1, 6) %}{{ '★' if i <= v.rating|round else '☆' }}{% endfor %} <span class="small muted">({{ v.reviews }})</span></p>{% endif %}
-    {% if v.about %}<p class="small">{{ v.about }}</p>{% elif v.note %}<p class="small">{{ v.note }}</p>{% endif %}
-    {% if me %}{% if v.phone %}<p class="small">📞 {{ v.phone }}{{ ' · ' ~ v.contact_name if v.contact_name }}</p>{% endif %}
-    {% if v.website %}<p class="small"><a href="{{ v.website if v.website.startswith('http') else 'https://' ~ v.website }}" target="_blank" rel="noopener nofollow">{{ t('Website') }}</a></p>{% endif %}{% endif %}
-    {% if not me and not planner %}<a class="btn tiny gold" href="{{ url_for('auth.join', mode='plan') }}">{{ t('Get a free quote') }}</a>
-    {% else %}<details class="email-box quote-box"><summary class="btn tiny gold">{{ t('Get a free quote') }}</summary>
-      <form method="post" action="{{ url_for('family.vendor_quote', vid=v.id) }}" class="stack" style="margin-top:6px">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back_state" value="{{ state }}"><input type="hidden" name="back_kind" value="{{ kind }}">
-        <input type="text" name="website_url" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <input type="text" name="name" maxlength="80" placeholder="{{ t('Your name') }}" required value="{{ me_name or '' }}">
-        <input name="email" type="email" maxlength="255" placeholder="{{ t('Email') }}" value="{{ me.email if me else (planner.email if planner else '') }}">
-        <input type="text" name="phone" maxlength="30" placeholder="{{ t('Phone') }}">
-        <label class="small">{{ t('Wedding date') }} <input name="wedding_date" type="date"></label>
-        <input type="text" name="city" maxlength="80" placeholder="{{ t('City') }}">
-        <input name="guests" type="number" min="1" max="5000" placeholder="{{ t('Guests (about)') }}">
-        <textarea name="message" maxlength="1000" style="min-height:60px" placeholder="{{ t('What do you need?') }}"></textarea>
-        <button class="btn tiny">{{ t('Send request') }}</button>
-        <span class="small muted">{{ t('Sent through PKBS. Free for families.') }}</span></form></details>{% endif %}
-    {% for r in reviews.get(v.id, [])[:2] %}<p class="small review">“{{ r.review or ('★' * r.rating) }}” <span class="muted">· {{ r.first_name or 'Member' }}</span></p>{% endfor %}
-    {% if me and me.role == 1 and not session.get('family') %}
-    <details class="email-box"><summary class="btn tiny line">{{ 'Change my review' if v.id in mine else 'Write a review' }}</summary>
-      <form method="post" action="{{ url_for('family.review_vendor', vid=v.id) }}" class="stack" style="margin-top:6px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="state" value="{{ state }}">
-        <select name="rating" aria-label="Stars">{% for n in [5,4,3,2,1] %}<option value="{{ n }}" {{ 'selected' if mine.get(v.id) and mine[v.id].rating == n }}>{{ '★' * n }}</option>{% endfor %}</select>
-        <textarea name="review" maxlength="1000" style="min-height:60px" placeholder="How was it?">{{ mine[v.id].review if mine.get(v.id) and mine[v.id].review }}</textarea>
-        <button class="btn tiny">{{ t('Save review') }}</button></form></details>{% endif %}
-    {% if me and me.role >= ROLE_ADMIN %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny line" name="delete" value="{{ v.id }}">{{ t('Remove') }}</button></form>{% endif %}
-  </div>{% else %}<p class="muted">{{ t('Nothing listed here yet.') }}</p>{% endfor %}
+{# D128: a plain table - one line per business; the name opens its own page with every detail #}
+<p class="small muted" style="margin:10px 0 6px">{{ total }} {{ t('businesses') }}{% if pages > 1 %} · {{ t('page') }} {{ page }} / {{ pages }}{% endif %}</p>
+<div class="card org-table vendor-table" style="overflow-x:auto;padding:0">
+  <table class="table small">
+    <tr><th>{{ t('Business') }}</th><th>{{ t('Kind') }}</th><th>{{ t('City') }}</th><th>{{ t('State') }}</th><th>{{ t('Price') }}</th><th>{{ t('Rating') }}</th><th></th></tr>
+    {% for v in rows %}<tr id="v{{ v.id }}" class="{{ 'featured' if v.featured }}">
+      <td><a href="{{ url_for('family.vendor_page', vid=v.id, back=request.full_path) }}"><b>{{ v.name }}</b></a>{% if v.featured %} <span class="pill">★ {{ t('Featured') }}</span>{% endif %}{% if v.verified_at %} <span class="pill ok">✓ {{ t('Verified') }}</span>{% endif %}</td>
+      <td>{{ v.kind }}</td><td>{{ v.city or '' }}</td><td>{{ v.state or '' }}</td><td>{{ v.price_range or '' }}</td>
+      <td class="nowrap">{% if v.rating %}{{ '%.1f'|format(v.rating) }} ★ <span class="muted">({{ v.reviews }})</span>{% else %}<span class="muted">-</span>{% endif %}</td>
+      <td><a class="btn tiny line" href="{{ url_for('family.vendor_page', vid=v.id, back=request.full_path) }}">{{ t('Open') }}</a></td></tr>
+    {% else %}<tr><td colspan="7" class="muted">{{ t('Nothing listed here yet.') }}</td></tr>{% endfor %}
+  </table>
 </div>
+{% if pages > 1 %}<nav class="pager">{% if page > 1 %}<a class="btn tiny line" href="{{ url_for('family.services', state=state, kind=kind, q=q, page=page - 1) }}">← {{ t('Previous') }}</a>{% endif %}
+  <span class="small muted">{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn tiny line" href="{{ url_for('family.services', state=state, kind=kind, q=q, page=page + 1) }}">{{ t('Next') }} →</a>{% endif %}</nav>{% endif %}
 {% if me and me.role >= ROLE_ADMIN %}
 <p style="margin-top:16px"><a class="btn small gold" href="{{ url_for('family.check_vendors') }}">Businesses waiting for approval</a></p>
 <form class="card stack" method="post" style="margin-top:16px;max-width:620px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

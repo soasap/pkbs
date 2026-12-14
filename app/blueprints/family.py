@@ -265,9 +265,11 @@ def _add_vendor(v: dict, status: str, added_by) -> None:
                 v["price_range"], v["about"], v["note"], status, added_by, db.now()))
 
 
-def vendors_in(state=None, kind=None, limit=300) -> list:
-    """Approved vendors: featured first, then verified, then best rated."""
+def vendors_in(state=None, kind=None, limit=3000, q=None) -> list:
+    """Approved vendors: featured first, then verified, then best rated. q = words in the name or city (D128)."""
     where, params = ["v.status = 'approved'"], []
+    if q:
+        where.append("(LOWER(v.name) LIKE ? OR LOWER(v.city) LIKE ?)"); params += [f"%{q.lower()}%"] * 2
     if state in C.US_STATES:
         where.append("v.state = ?"); params.append(state)
     if kind in VENDOR_KINDS:
@@ -311,19 +313,39 @@ def services():
         n_states = db.scalar("SELECT COUNT(DISTINCT state) AS n FROM pk_vendors WHERE status = 'approved'") or 0
         return render_template("family/services_teaser.html", counts={r["kind"]: r["n"] for r in counts}, total=total,
                                n_states=n_states, kinds=VENDOR_KINDS)
-    mine = {r["vendor_id"]: r for r in db.query("SELECT * FROM pk_vendor_reviews WHERE user_id = ?", (me["id"],))} if me else {}
-    reviews = {}
-    for r in db.query("SELECT r.*, p.first_name FROM pk_vendor_reviews r LEFT JOIN pk_profiles p ON p.user_id = r.user_id "
-                      "ORDER BY r.created_at DESC"):
-        reviews.setdefault(r["vendor_id"], []).append(r)
-    p = members.profile(me["id"]) if me else None
-    me_name = f"{(p or {}).get('first_name') or ''} {(p or {}).get('last_name') or ''}".strip()
+    # D128: a table, 50 a page; a click on a business opens its own page with all its details
+    q = (request.args.get("q") or "").strip()[:60]
+    rows = vendors_in(state, kind, q=q)
+    per, page = 50, max(1, request.args.get("page", 1, type=int))
+    pages = max(1, (len(rows) + per - 1) // per)
+    page = min(page, pages)
+    return render_template("family/services.html", rows=rows[(page - 1) * per: page * per], total=len(rows), page=page,
+                           pages=pages, q=q, kinds=VENDOR_KINDS, state=state, kind=kind, prices=PRICE_RANGES)
+
+
+@bp.route("/services/<int:vid>")
+def vendor_page(vid):
+    """D128: one wedding business - all its details, reviews, Get a free quote and (members) a review."""
+    me = current_user()
     from app.blueprints import plan as _plan
     pl = _plan.current_planner()
-    if pl and not me:
-        me_name = pl["name"]
-    return render_template("family/services.html", rows=vendors_in(state, kind), kinds=VENDOR_KINDS, state=state,
-                           kind=kind, mine=mine, reviews=reviews, prices=PRICE_RANGES, me_name=me_name)
+    if not me and not pl:
+        return redirect(url_for("family.services"))
+    row = db.query("SELECT v.*, (SELECT AVG(r.rating) FROM pk_vendor_reviews r WHERE r.vendor_id = v.id) AS rating, "
+                   "(SELECT COUNT(*) FROM pk_vendor_reviews r WHERE r.vendor_id = v.id) AS reviews FROM pk_vendors v "
+                   "WHERE v.id = ? AND v.status = 'approved'", (vid,), one=True)
+    if not row:
+        abort(404)
+    row["featured"] = bool(row["featured_until"]) and str(row["featured_until"])[:10] >= db.now().date().isoformat()
+    reviews = db.query("SELECT r.*, p.first_name FROM pk_vendor_reviews r LEFT JOIN pk_profiles p ON p.user_id = r.user_id "
+                       "WHERE r.vendor_id = ? ORDER BY r.created_at DESC LIMIT 50", (vid,))
+    mine = db.query("SELECT * FROM pk_vendor_reviews WHERE vendor_id = ? AND user_id = ?", (vid, me["id"]), one=True) if me else None
+    p = members.profile(me["id"]) if me else None
+    me_name = f"{(p or {}).get('first_name') or ''} {(p or {}).get('last_name') or ''}".strip() if me else (pl["name"] if pl else "")
+    leads = db.query("SELECT status, COUNT(*) AS n FROM pk_vendor_leads WHERE vendor_id = ? GROUP BY status", (vid,)) \
+        if me and me["role"] >= db.ROLE_ADMIN else []
+    return render_template("family/vendor.html", v=row, reviews=reviews, mine=mine, me_name=me_name, leads=leads,
+                           back=request.args.get("back") or url_for("family.services"))
 
 
 @bp.route("/services/<int:vid>/quote", methods=["POST"])
@@ -335,7 +357,7 @@ def vendor_quote(vid):
     v = db.query("SELECT * FROM pk_vendors WHERE id = ? AND status = 'approved'", (vid,), one=True)
     if not v:
         abort(404)
-    back = url_for("family.services", state=request.form.get("back_state", ""), kind=request.form.get("back_kind", "")) + f"#v{vid}"
+    back = url_for("family.vendor_page", vid=vid)                # D128: back to the business's own page
     if request.form.get("website_url"):                       # hidden trap field: bots fill it, people don't
         return redirect(back)
     if security.too_many(f"quote:{security.client_ip()}", 10, 3600):
@@ -398,7 +420,7 @@ def review_vendor(vid):
     db.execute("INSERT INTO pk_vendor_reviews (vendor_id, user_id, rating, review, created_at) VALUES (?, ?, ?, ?, ?)",
                (vid, me["id"], int(rating), text, db.now()))
     flash("Thank you for your review.")
-    return redirect(url_for("family.services", state=request.form.get("state", "")) + f"#v{vid}")
+    return redirect(url_for("family.vendor_page", vid=vid))
 
 
 @bp.route("/vendors/join", methods=["GET", "POST"])

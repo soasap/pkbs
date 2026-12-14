@@ -1,0 +1,59 @@
+{# D128: one wedding business on its own page - every detail, reviews, Get a free quote, a member's review,
+   and for staff the quote requests so far and Remove. Reached from the vendor table (family/services.html). #}
+{% extends "base.html" %}{% block title %}{{ v.name }}{% endblock %}
+{% block content %}
+{% if planner and not me %}{% with wplan = none %}{% include "plan/_tabs.html" %}{% endwith %}{% endif %}
+<p class="small"><a href="{{ back }}">← {{ t('Back to the list') }}</a></p>
+<div class="vendor-page">
+  <section class="card">
+    <span class="k small muted">{{ v.kind }}{% if v.featured %} · ★ {{ t('Featured') }}{% endif %}</span>
+    <h1 style="margin:4px 0">{{ v.name }}</h1>
+    {% if v.verified_at %}<span class="vseal">{{ t('✓ Verified by PKBS') }}</span>{% endif %}
+    {% if v.rating %}<p class="stars" title="{{ '%.1f'|format(v.rating) }} out of 5">{% for i in range(1, 6) %}{{ '★' if i <= v.rating|round else '☆' }}{% endfor %} <span class="small muted">{{ '%.1f'|format(v.rating) }} · {{ v.reviews }} {{ t('reviews') }}</span></p>{% endif %}
+    <table class="table small kv">
+      <tr><th>{{ t('Kind') }}</th><td>{{ v.kind }}</td></tr>
+      <tr><th>{{ t('City') }}</th><td>{{ v.city or '-' }}</td></tr>
+      <tr><th>{{ t('State') }}</th><td>{{ v.state or '-' }}</td></tr>
+      {% if v.price_range %}<tr><th>{{ t('Price') }}</th><td>{{ v.price_range }}</td></tr>{% endif %}
+      {% if v.contact_name %}<tr><th>{{ t('Contact') }}</th><td>{{ v.contact_name }}</td></tr>{% endif %}
+      {% if v.phone %}<tr><th>{{ t('Phone') }}</th><td>{{ v.phone }}</td></tr>{% endif %}
+      {% if v.website %}<tr><th>{{ t('Website') }}</th><td><a href="{{ v.website if v.website.startswith('http') else 'https://' ~ v.website }}" target="_blank" rel="noopener nofollow">{{ v.website }}</a></td></tr>{% endif %}
+      {% if me and me.role >= ROLE_ADMIN %}<tr><th>{{ t('Email') }}</th><td>{{ v.email or '-' }}</td></tr>
+        <tr><th>{{ t('Commission') }}</th><td>{{ (v.commission_pct ~ '%') if v.commission_pct else '-' }}</td></tr>
+        <tr><th>{{ t('Quote requests') }}</th><td>{% for l in leads %}{{ l.status }}: {{ l.n }}{{ ' · ' if not loop.last }}{% else %}{{ t('none yet') }}{% endfor %}</td></tr>{% endif %}
+    </table>
+    {% if v.about %}<p>{{ v.about }}</p>{% elif v.note and v.note != 'test data' %}<p>{{ v.note }}</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0">{{ t('Get a free quote') }}</h2>
+    <form method="post" action="{{ url_for('family.vendor_quote', vid=v.id) }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="text" name="website_url" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <input type="text" name="name" maxlength="80" placeholder="{{ t('Your name') }}" required value="{{ me_name or '' }}">
+      <input name="email" type="email" maxlength="255" placeholder="{{ t('Email') }}" value="{{ me.email if me else (planner.email if planner else '') }}">
+      <input type="text" name="phone" maxlength="30" placeholder="{{ t('Phone') }}">
+      <label class="small">{{ t('Wedding date') }} <input name="wedding_date" type="date"></label>
+      <input type="text" name="city" maxlength="80" placeholder="{{ t('City') }}">
+      <input name="guests" type="number" min="1" max="5000" placeholder="{{ t('Guests (about)') }}">
+      <textarea name="message" maxlength="1000" style="min-height:70px" placeholder="{{ t('What do you need?') }}"></textarea>
+      <button class="btn small gold">{{ t('Send request') }}</button>
+      <span class="small muted">{{ t('Sent through PKBS. Free for families.') }}</span>
+    </form>
+  </section>
+</div>
+
+<section class="card" style="margin-top:14px">
+  <h2 style="margin-top:0">{{ t('Reviews') }} <span class="small muted">({{ reviews|length }})</span></h2>
+  {% for r in reviews %}<p class="small review">{{ '★' * r.rating }} “{{ r.review or '' }}” <span class="muted">· {{ r.first_name or 'Member' }} · {{ (r.created_at|string)[:10] }}</span></p>
+  {% else %}<p class="muted small">{{ t('No reviews yet.') }}</p>{% endfor %}
+  {% if me and me.role == 1 and not session.get('family') %}
+  <details class="email-box"><summary class="btn tiny line">{{ t('Change my review') if mine else t('Write a review') }}</summary>
+    <form method="post" action="{{ url_for('family.review_vendor', vid=v.id) }}" class="stack" style="margin-top:6px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <select name="rating" aria-label="Stars">{% for n in [5,4,3,2,1] %}<option value="{{ n }}" {{ 'selected' if mine and mine.rating == n }}>{{ '★' * n }}</option>{% endfor %}</select>
+      <textarea name="review" maxlength="1000" style="min-height:60px" placeholder="How was it?">{{ mine.review if mine and mine.review }}</textarea>
+      <button class="btn tiny">{{ t('Save review') }}</button></form></details>{% endif %}
+</section>
+{% if me and me.role >= ROLE_ADMIN %}<form method="post" action="{{ url_for('family.services') }}" style="margin-top:12px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn tiny line" name="delete" value="{{ v.id }}" onclick="return confirm('Remove this business?')">{{ t('Remove this business') }}</button></form>{% endif %}
+{% endblock %}

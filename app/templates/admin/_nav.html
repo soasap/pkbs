@@ -64,11 +64,10 @@
   {% endif %}
 
   {% if portal_ok('wedding') %}
-  {% call grp('wedding', '💍 Wedding Portal', ['family.services', 'admin.vendor_leads', 'admin.weddings_list', 'admin.wedding_detail', 'family.success_stories', 'family.visit_calendar', 'family.meetups', 'family.check_stories', 'family.check_vendors']) %}
+  {% call grp('wedding', '💍 Wedding Portal', ['family.services', 'family.vendor_page', 'admin.vendor_leads', 'admin.weddings_list', 'admin.wedding_detail', 'family.success_stories', 'family.visit_calendar', 'family.meetups', 'family.check_stories', 'family.check_vendors']) %}
     {{ t('admin.weddings_list', 'Weddings done', {'kind': 'done'}, icon='💍') }}{{ t('admin.weddings_list', 'Engaged', {'kind': 'engaged'}, icon='💛') }}
-    {% call sub('w-vendors', 'Vendor management', ['family.services', 'admin.vendor_leads', 'family.check_vendors']) %}
-      {{ t('family.services', 'Vendor list', icon='💐') }}{{ t('family.check_vendors', 'Approve & verify vendors', icon='🏪') }}{{ t('admin.vendor_leads', 'Vendor leads', icon='💼') }}
-    {% endcall %}
+    {# D127: vendor management sits straight in the Wedding Portal (no extra sub-menu to open) #}
+    {{ t('family.services', 'Vendor list', icon='💐') }}{{ t('family.check_vendors', 'Approve & verify vendors', icon='🏪') }}{{ t('admin.vendor_leads', 'Vendor leads & quotes', icon='💼') }}
     {% call sub('w-fam', 'Families', ['family.visit_calendar', 'family.meetups', 'family.success_stories', 'family.check_stories']) %}
       {{ t('family.visit_calendar', 'Visit calendar', icon='📅') }}{{ t('family.meetups', 'Meetups', icon='🎉') }}
       {{ t('family.success_stories', 'Success stories', icon='🌸') }}{{ t('family.check_stories', 'Stories to check', icon='💌') }}
