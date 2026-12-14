@@ -34,6 +34,8 @@ Suresh garu on PKBS. Paste or attach this file at the start of a new chat. No pa
      Update `scenes.json` captions when a screen's job changes. Voice: build_videos.py writes `narration.json`;
      if the words changed, Suresh garu runs `make_training_voice.ps1` (Windows male voice) and the new
      `voice\*.wav` files are staged back and the videos rebuilt. Voice files are kept out of git.
+     D126: preferred voice = Suresh garu's ElevenLabs clone: he runs `python scripts/training/make_voice_elevenlabs.py`,
+     I stage `scripts/training/voice/<lang>/*.mp3` and rebuild (English + Telugu; more via narration_<lang>.json).
 
 ## Decided on 11 Dec 2026
 - Matchmaker pay: monthly commission on their families' Premium + a marriage bonus (amounts open).

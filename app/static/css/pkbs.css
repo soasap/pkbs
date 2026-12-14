@@ -1055,3 +1055,23 @@ body.home .hero .tagline-te { margin-top: 26px; }
 body.home .hero .hero-login { margin-top: 10px; }   /* D123: from "మనసులు కలిసే వేళ" down (taglines + sign-in) sits a little lower */
 body.home .hero .hero-login .hl-grid .hl-mode input[type=radio] { width: 14px; min-width: 14px; height: 14px; flex: none; padding: 0; border: 0; box-shadow: none; background: none; }
 .mode-chosen { margin: 2px 0 12px; color: #5a0a20; } .mode-chosen a { font-weight: 600; }   /* D123 */
+
+/* ---------- D125: Wedding portal (Plan my wedding) has its own celebration colours ----------
+   Same layout as the member side, but rose-plum and blush with marigold gold, so families can tell at a glance
+   they are in the Wedding portal. Applied by base.html (body.plan-side) for Wedding Plan accounts and /plan pages. */
+body.plan-side {
+  --brand: #8e2d62; --brand-dark: #5e1840; --gold: #d8a94a; --gold-soft: #fbe3e8;
+  --cream: #fff6f3; --line: #f1d3da; --shadow: 0 6px 22px rgba(110, 25, 70, .10);
+  background: radial-gradient(700px 420px at 0% 0%, #ffe9ee 0, transparent 60%),
+              radial-gradient(800px 520px at 100% 100%, #ffe6cf 0, transparent 60%),
+              radial-gradient(500px 300px at 85% 10%, #fdeff6 0, transparent 70%), var(--cream);
+}
+body.plan-side .top { background: radial-gradient(600px 120px at 50% 0%, rgba(255, 214, 140, .28), transparent 70%),
+                                  linear-gradient(180deg, #5e1840, #8e2d62); }
+body.plan-side .card { border-color: #f1d3da; background: rgba(255, 255, 255, .94); }
+body.plan-side h1, body.plan-side h2 { color: #6e1f4c; }
+body.plan-side .tabs a.on, body.plan-side .ov-tabs a.on { background: #8e2d62; border-color: #8e2d62; color: #fff; }
+body.plan-side .plan-top > * { background: linear-gradient(180deg, #fff, #fff1f4); border: 1px solid #f1d3da; }
+body.plan-side .admin-side .admin-menu, body.plan-side .member-menu { border-color: #f1d3da; }
+body.plan-side .btn:not(.line):not(.gold) { background: linear-gradient(180deg, #a3387a, #7a2353); }   /* D125 rose buttons */
+.tr-langs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }   /* D126 */

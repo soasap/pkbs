@@ -9,7 +9,7 @@ Every admin action is written to pk_audit.
 from datetime import timedelta
 from functools import wraps
 
-from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, url_for
 
 from app import db
 from app.services import calls, charts, choices, health, insights, mailer, members, notify, org, portals, security
@@ -1270,6 +1270,10 @@ TRAINING = [("family", "Family", "How a family uses PKBS - search, interests, me
             ("region", "Regional Manager", "Your region's team, requests that pass up, empty states, new staff posts.", "🧭")]
 
 
+TRAINING_LANGS = {"en": "English", "te": "తెలుగు", "hi": "हिन्दी", "ta": "தமிழ்", "kn": "ಕನ್ನಡ", "es": "Español",
+                  "fr": "Français", "el": "Ελληνικά"}
+
+
 @bp.route("/team/training")
 @portal_required("team")
 def team_training():
@@ -1279,7 +1283,11 @@ def team_training():
     own = "region" if me.get("staff_level") == "region" else "state" if me.get("staff_level") == "state" else \
           None if me["role"] >= db.ROLE_SUPER else "matchmaker"
     vids = sorted(TRAINING, key=lambda v: v[0] != own)
-    return render_template("admin/training.html", vids=vids, own=own)
+    import os                                              # D126: every language a video has (training_<key>_<lang>.mp4)
+    folder = os.path.join(current_app.static_folder, "video")
+    have = {k: ["en"] + [l for l in TRAINING_LANGS if l != "en" and os.path.exists(os.path.join(folder, f"training_{k}_{l}.mp4"))]
+            for k, *_ in TRAINING}
+    return render_template("admin/training.html", vids=vids, own=own, have=have, lang_names=TRAINING_LANGS)
 
 
 @bp.route("/staff-role/<int:uid>", methods=["POST"])

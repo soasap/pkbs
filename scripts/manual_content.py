@@ -87,6 +87,8 @@ TABLE_NOTES = {
 
 # ---------------------------------------------------------------- settings (names only, never values)
 ENV_NOTES = {
+    "ELEVENLABS_API_KEY": ("laptop .env only (never Render)", "ElevenLabs key for the training-video voice (D126). Used only by scripts/training/make_voice_elevenlabs.py."),
+    "ELEVENLABS_VOICE_ID": ("laptop .env only (never Render)", "Suresh garu's cloned voice in ElevenLabs (D126)."),
     "SECRET_KEY": ("Render web + cron, laptop .env", "Signs sessions and links. Long random text."),
     "DATABASE_URL": ("Render web + cron, laptop .env", "MySQL connection to the LIVE database pkbs on Aiven (service pelli)."),
     "DATABASE_URL_TEST": ("Laptop .env only - never on Render", "The TEST database pkbs_test. Test data scripts only run here."),

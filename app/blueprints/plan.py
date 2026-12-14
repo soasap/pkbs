@@ -80,8 +80,10 @@ def my_plan(create: bool = True):
 
 # ---------- sign in / join ----------
 def _login_planner(p):
-    for k in ("planner", "planner_sv", "planner_build"):
-        session.pop(k, None)
+    """D124: one account at a time - signing in as a Wedding Plan account signs out any member / staff account in
+    this browser first (and a member or staff sign-in clears the Wedding Plan account: security.login_user)."""
+    session.clear()
+    session.permanent = True
     session["planner"] = p["id"]
     session["planner_sv"] = p["session_version"]
     session["planner_build"] = current_app.config.get("BUILD_ID")
@@ -90,7 +92,7 @@ def _login_planner(p):
 
 def join():
     """Open a Wedding Plan account: name, email, password - nothing else needed."""
-    if _owner():
+    if current_planner():                                     # D124: a signed-in member may still open one (signs them out)
         return redirect(url_for("plan.home"))
     f = request.form
     if request.method == "POST":
@@ -141,7 +143,7 @@ def join():
 
 
 def login():
-    if _owner():
+    if current_planner():                                     # D124: a signed-in member / staff can switch to a plan account
         return redirect(url_for("plan.home"))
     if request.method == "POST":
         email = (request.form.get("email") or "").strip().lower()
@@ -167,7 +169,7 @@ def logout():
     for k in ("planner", "planner_sv", "planner_build"):
         session.pop(k, None)
     flash("Signed out of your Wedding Plan.")
-    return redirect(url_for("family.services"))
+    return redirect(url_for("main.home"))                     # D125: straight back to the sign-in (home page)
 
 
 # ---------- the plan ----------

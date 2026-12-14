@@ -1,0 +1,166 @@
+[
+ {
+  "file": "family_00",
+  "text": "PKBS కి స్వాగతం. ఇది Family training. ఒక కుటుంబంగా PKBS ఎలా వాడాలో చూద్దాం."
+ },
+ {
+  "file": "family_01",
+  "text": "ఇది మీ home page. ఈరోజు చేయాల్సిన steps, కొత్త matches, messages, మీ Matchmaker పేరు ఇక్కడ ఉంటాయి."
+ },
+ {
+  "file": "family_02",
+  "text": "Search లో వయసు, state, job, heritage తో వెతకండి. PKBS check చేసిన కుటుంబాలు మాత్రమే కనిపిస్తాయి."
+ },
+ {
+  "file": "family_03",
+  "text": "Profile తెరిస్తే photos, కుటుంబ వివరాలు, ఆకుపచ్చ 'Checked by PKBS' ticks కనిపిస్తాయి."
+ },
+ {
+  "file": "family_04",
+  "text": "నచ్చితే interest పంపండి. రెండు కుటుంబాలూ ఒప్పుకుంటేనే messages మొదలవుతాయి."
+ },
+ {
+  "file": "family_05",
+  "text": "Messages PKBS లోపలే మాట్లాడండి. డబ్బులు, passwords, ID copies ఎప్పుడూ పంపకండి."
+ },
+ {
+  "file": "family_06",
+  "text": "నచ్చిన కుటుంబాలను Shortlist లో పెట్టుకుని, తర్వాత మళ్ళీ చూడొచ్చు."
+ },
+ {
+  "file": "family_07",
+  "text": "Premium తో మిమ్మల్ని ఎవరు చూశారో, ఇంకా ఎక్కువ contacts కనిపిస్తాయి. Payment Stripe ద్వారా సురక్షితంగా జరుగుతుంది."
+ },
+ {
+  "file": "family_08",
+  "text": "పెళ్ళి కుదిరిందా? My wedding plan లో checklist, budget, wedding businesses నుంచి quotes ఉంటాయి."
+ },
+ {
+  "file": "family_09",
+  "text": "Settings లో privacy, password, two-step login ఉంటాయి. మీ account ఎవరికీ ఇవ్వకండి."
+ },
+ {
+  "file": "family_10",
+  "text": "ఏదైనా తేడాగా అనిపిస్తే ఆ profile ని report చేయండి. ప్రతి report ని ఒక Matchmaker చూస్తారు."
+ },
+ {
+  "file": "family_99",
+  "text": "ధన్యవాదాలు. పూర్తి వివరాలు ఎడమ menu లోని Manuals లో ఉన్నాయి. సందేహాలుంటే మీ Matchmaker ని అడగండి."
+ },
+ {
+  "file": "matchmaker_00",
+  "text": "PKBS కి స్వాగతం. ఇది Matchmaker training. Matchmaker గా మీ రోజువారీ పని చూద్దాం."
+ },
+ {
+  "file": "matchmaker_01",
+  "text": "ప్రతి రోజు My work తో మొదలుపెట్టండి. మీ కుటుంబాలు, చేయాల్సిన visits, calls ఇక్కడ ఉంటాయి."
+ },
+ {
+  "file": "matchmaker_02",
+  "text": "My members లో మీరు చూసుకునే ప్రతి కుటుంబం, వాళ్ళు ఏ step లో ఉన్నారో, చివరిగా ఎప్పుడు మాట్లాడారో ఉంటాయి."
+ },
+ {
+  "file": "matchmaker_03",
+  "text": "కుటుంబం profile లో home visit book చేయండి. మీ కళ్ళతో చూసిన ప్రతి check కి tick పెట్టండి."
+ },
+ {
+  "file": "matchmaker_04",
+  "text": "ప్రతి call, visit ని private log లో రాయండి. ID, visa numbers ఎప్పుడూ type చేయకండి."
+ },
+ {
+  "file": "matchmaker_05",
+  "text": "కొత్త profiles check కోసం ఎదురుచూస్తాయి. Approve చేయండి, లేదా ఏదైనా సరిచేయమని కుటుంబాన్ని అడగండి."
+ },
+ {
+  "file": "matchmaker_06",
+  "text": "Member photos లో ఆ వ్యక్తి నిజమైన, మర్యాదగా ఉన్న photos మాత్రమే approve చేయండి."
+ },
+ {
+  "file": "matchmaker_07",
+  "text": "Report వచ్చిన profiles చూసి, కుటుంబంతో మాట్లాడి, త్వరగా action తీసుకోండి."
+ },
+ {
+  "file": "matchmaker_08",
+  "text": "Calls: PKBS నుంచే కుటుంబాలకు phone చేయండి. ఆ call log లో నమోదవుతుంది."
+ },
+ {
+  "file": "matchmaker_09",
+  "text": "Team Portal: మీ checks అయ్యాక, ఆ కుటుంబం మీ State Coordinator yes కోసం ఆగుతుంది."
+ },
+ {
+  "file": "matchmaker_99",
+  "text": "ధన్యవాదాలు. పూర్తి వివరాలు ఎడమ menu లోని Manuals లో ఉన్నాయి. సందేహాలుంటే మీ State Coordinator ని అడగండి."
+ },
+ {
+  "file": "state_00",
+  "text": "PKBS కి స్వాగతం. ఇది State Coordinator training. మీ state Matchmakers ని ఎలా నడిపించాలో చూద్దాం."
+ },
+ {
+  "file": "state_01",
+  "text": "My team లో మీ Matchmakers, ఒక్కొక్కరికి ఎన్ని కుటుంబాలు ఉన్నాయి, ఎవరు quiet గా ఉన్నారో కనిపిస్తుంది."
+ },
+ {
+  "file": "state_02",
+  "text": "Your approval లో checks అయిన కొత్త కుటుంబాలు, fee requests, కొత్త Matchmakers ఉంటాయి. 48 గంటల్లో decide చేయండి."
+ },
+ {
+  "file": "state_03",
+  "text": "My area లో మీ state లోని ప్రతి కుటుంబం, వాళ్ళని ఎవరు చూసుకుంటున్నారో ఉంటుంది."
+ },
+ {
+  "file": "state_04",
+  "text": "Org chart లో మీ state, దాని Matchmakers, వాళ్ళ కుటుంబాలు కనిపిస్తాయి."
+ },
+ {
+  "file": "state_05",
+  "text": "Staff appointments: కొత్త Matchmaker కి ముందు మీ yes, తర్వాత Regional Manager yes కావాలి."
+ },
+ {
+  "file": "state_06",
+  "text": "Wedding Portal లో మీ state లోని engaged couples, పెళ్ళిళ్ళు, వాళ్ళు book చేసిన services ఉంటాయి."
+ },
+ {
+  "file": "state_07",
+  "text": "ఎవరైనా Matchmaker లేనప్పుడు, వాళ్ళ పని మీరు కూడా చేయొచ్చు."
+ },
+ {
+  "file": "state_99",
+  "text": "ధన్యవాదాలు. పూర్తి వివరాలు ఎడమ menu లోని Manuals లో ఉన్నాయి. సందేహాలుంటే మీ Regional Manager ని అడగండి."
+ },
+ {
+  "file": "region_00",
+  "text": "PKBS కి స్వాగతం. ఇది Regional Manager training. మీ region ని ఎలా నడపాలో చూద్దాం."
+ },
+ {
+  "file": "region_01",
+  "text": "My team లో మీ region లోని ప్రతి State Coordinator, Matchmaker, ఎవరు active, ఎవరు quiet అనేది కనిపిస్తుంది."
+ },
+ {
+  "file": "region_02",
+  "text": "State Coordinator లేకపోయినా, 48 గంటల్లో ఆయన చూడకపోయినా, requests మీ దగ్గరికి వస్తాయి."
+ },
+ {
+  "file": "region_03",
+  "text": "Org chart లో ఖాళీగా ఉన్న states వెంటనే కనిపిస్తాయి. వాటికి State Coordinator ని వెతకండి."
+ },
+ {
+  "file": "region_04",
+  "text": "State Coordinators list నుంచి వాళ్ళకి call చేయండి, వాళ్ళ activity, కుటుంబాలు చూడండి."
+ },
+ {
+  "file": "region_05",
+  "text": "కొత్త Matchmaker కి SC yes, మీ yes కావాలి. కొత్త SC, RM approvals Super Admin దగ్గరికి వెళ్తాయి."
+ },
+ {
+  "file": "region_06",
+  "text": "ఇక్కడ మీ region లోని ప్రతి కుటుంబం, state వారీగా కనిపిస్తుంది."
+ },
+ {
+  "file": "region_07",
+  "text": "మీ region లోని పెళ్ళిళ్ళు, wedding services ఇక్కడ ఉంటాయి."
+ },
+ {
+  "file": "region_99",
+  "text": "ధన్యవాదాలు. పూర్తి వివరాలు ఎడమ menu లోని Manuals లో ఉన్నాయి. సందేహాలుంటే Super Admin ని అడగండి."
+ }
+]

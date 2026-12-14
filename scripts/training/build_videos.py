@@ -1,4 +1,5 @@
 # Builds the four PKBS training videos: title card, one captioned still per screen, end card (1280x720, 30 fps).
+# D126 languages: English always, plus any voice/<lang>/ folder (out/training_<video>_<lang>.mp4).
 # D122 voice: writes narration.json (what is said on each screen). If voice/<video>_<NN>.wav exists (made on the laptop
 # by make_training_voice.ps1 with a Windows voice), that screen plays it and lasts as long as the speech + a pause;
 # otherwise the screen is silent. Every scene file carries an audio track so they join with -c copy.
@@ -68,7 +69,7 @@ def narration():
     """What is said on each screen (title, each caption, thank-you). The Windows voice script reads this file."""
     out = []
     for k, v in S.items():
-        out.append({"file": f"{k}_00", "text": f"Welcome to P K B S. {v['title']}. {v['sub']}."})
+        out.append({"file": f"{k}_00", "text": f"Welcome to P K B S. {v['title']}. {v['sub']}.".replace("PKBS", "P K B S")})
         for i, (u, c) in enumerate(v["scenes"], 1):
             out.append({"file": f"{k}_{i:02d}", "text": v.get("say", {}).get(str(i), c).replace("PKBS", "P K B S")})
         out.append({"file": f"{k}_99", "text": f"Thank you. Read your full manual under Manuals in the left menu. Questions? Ask {WHO[k]}."})
@@ -77,22 +78,41 @@ def narration():
 
 narration()
 
+def voice_file(lang, name):
+    """D126: the voice for one screen - voice/<lang>/<name>.mp3 (ElevenLabs, Suresh garu's voice); for English the
+    older Windows voice voice/<name>.wav is the fallback. None = silent screen."""
+    for p in (f"voice/{lang}/{name}.mp3", f"voice/{name}.wav" if lang == "en" else ""):
+        if p and os.path.exists(p):
+            return p
+    return None
+
+
+def langs():
+    """English always; every other language that has voice files in voice/<lang>/."""
+    found = [d for d in sorted(os.listdir("voice")) if d != "en" and os.path.isdir(f"voice/{d}")
+             and any(f.endswith(".mp3") for f in os.listdir(f"voice/{d}"))] if os.path.isdir("voice") else []
+    only = os.environ.get("LANGS")
+    return [x for x in ["en"] + found if not only or x in only.split(",")]
+
+
 os.makedirs("out", exist_ok=True)
-for k, v in S.items():
-    parts = []
+for k, v in S.items():                                   # the pictures, once (captions are in English for every language)
     card(f"{k}_intro.jpg", v["title"], v["sub"], "PKBS team training · " + str(len(v["scenes"])) + " screens · about " + str(round((len(v["scenes"]) * 7 + 9) / 60 + 0.4)) + " min")
-    encode(f"{k}_intro.jpg", f"{k}_s00.mp4", 4, f"voice/{k}_00.wav"); parts.append(f"{k}_s00.mp4")
     for i, (u, c) in enumerate(v["scenes"], 1):
         scene(f"{k}_{i:02d}.jpg", f"{k}_c{i:02d}.jpg", c, i, len(v["scenes"]), v["title"])
-        if os.environ.get("ONLY_FRAMES"):
-            continue
-        encode(f"{k}_c{i:02d}.jpg", f"{k}_s{i:02d}.mp4", 7, f"voice/{k}_{i:02d}.wav"); parts.append(f"{k}_s{i:02d}.mp4")
-    card(f"{k}_end.jpg", "Thank you", "Read your full manual under Manuals in the left menu. Questions? Ask " + WHO[k] + ".", "pkbs.com · మనసులు కలిసే వేళ" if False else "pkbs.com")
-    if os.environ.get("ONLY_FRAMES"):
-        continue
-    encode(f"{k}_end.jpg", f"{k}_s99.mp4", 5, f"voice/{k}_99.wav"); parts.append(f"{k}_s99.mp4")
-    open(f"{k}_list.txt", "w").write("".join(f"file '{p}'\n" for p in parts))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", f"{k}_list.txt", "-c", "copy",
-                    "-movflags", "+faststart", f"out/tmp_{k}.mp4"], check=True)
-    os.replace(f"out/tmp_{k}.mp4", f"out/training_{k}.mp4")
-    print(k, "done")
+    card(f"{k}_end.jpg", "Thank you", "Read your full manual under Manuals in the left menu. Questions? Ask " + WHO[k] + ".", "pkbs.com")
+if os.environ.get("ONLY_FRAMES"):
+    raise SystemExit
+for lang in langs():
+    tag = "" if lang == "en" else f"_{lang}"
+    for k, v in S.items():
+        parts = []
+        encode(f"{k}_intro.jpg", f"{k}{tag}_s00.mp4", 4, voice_file(lang, f"{k}_00")); parts.append(f"{k}{tag}_s00.mp4")
+        for i in range(1, len(v["scenes"]) + 1):
+            encode(f"{k}_c{i:02d}.jpg", f"{k}{tag}_s{i:02d}.mp4", 7, voice_file(lang, f"{k}_{i:02d}")); parts.append(f"{k}{tag}_s{i:02d}.mp4")
+        encode(f"{k}_end.jpg", f"{k}{tag}_s99.mp4", 5, voice_file(lang, f"{k}_99")); parts.append(f"{k}{tag}_s99.mp4")
+        open(f"{k}{tag}_list.txt", "w").write("".join(f"file '{p}'\n" for p in parts))
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", f"{k}{tag}_list.txt", "-c", "copy",
+                        "-movflags", "+faststart", f"out/tmp_{k}{tag}.mp4"], check=True)
+        os.replace(f"out/tmp_{k}{tag}.mp4", f"out/training_{k}{tag}.mp4")
+        print(lang, k, "done")

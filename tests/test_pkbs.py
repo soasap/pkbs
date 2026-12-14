@@ -1686,3 +1686,48 @@ def test_choice_from_home_is_not_asked_again(client):
     assert "mode-pick" not in page and "Plan my wedding instead" in page
     page = client.get("/account/join").get_data(as_text=True)
     assert "mode-pick" in page                                               # straight to Join: still asks
+
+
+def test_one_account_at_a_time(client):
+    """D124: a Wedding Plan sign-in signs out the member/staff account in the same browser, and the other way round."""
+    join(client, "boss@example.com"); logout(client); make_role("boss@example.com", db.ROLE_SUPER)
+    post(client, "/account/join?mode=plan", {"name": "Asha", "email": "asha@example.com", "password": "demo12345pw",
+                                             "confirm": "demo12345pw", "agree": "1", "state": "Texas"})
+    client.post("/plan/logout")
+    with client.session_transaction() as s:
+        s.clear()
+    login(client, "boss@example.com")
+    assert client.get("/admin/").status_code == 200
+    r = post(client, "/account/login?mode=plan", {"email": "asha@example.com", "password": "demo12345pw"})
+    assert r.status_code == 302 and "/plan" in r.headers["Location"]
+    assert client.get("/admin/").status_code in (302, 403)                 # Super Admin signed out
+    login(client, "boss@example.com")
+    with client.session_transaction() as s:
+        assert "planner" not in s and s.get("uid")                         # plan account signed out
+
+
+def test_wedding_portal_look_and_logout(client):
+    """D125: Wedding portal pages carry their own colours; signing out of a plan goes straight to the sign-in (home)."""
+    post(client, "/account/join?mode=plan", {"name": "Ravi", "email": "ravi@example.com", "password": "goodpass123",
+                                             "confirm": "goodpass123", "agree": "1", "state": "Texas"})
+    assert "plan-side" in client.get("/plan/").get_data(as_text=True)
+    r = post(client, "/plan/logout", {})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/")
+    assert "plan-side" not in client.get("/").get_data(as_text=True)
+
+
+def test_training_languages(client, tmp_path):
+    """D126: a training video gets a language button for every training_<key>_<lang>.mp4 that exists."""
+    import os, shutil
+    from flask import current_app
+    join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
+    login(client, "mm@example.com")
+    assert "tr-langs" not in client.get("/admin/team/training").get_data(as_text=True).split("<script>")[0]
+    folder = os.path.join(current_app.static_folder, "video")
+    te = os.path.join(folder, "training_matchmaker_te.mp4")
+    shutil.copy(os.path.join(folder, "training_matchmaker.mp4"), te)
+    try:
+        page = client.get("/admin/team/training").get_data(as_text=True)
+        assert "training_matchmaker_te.mp4" in page and "తెలుగు" in page
+    finally:
+        os.remove(te)

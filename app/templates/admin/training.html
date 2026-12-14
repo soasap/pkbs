@@ -1,18 +1,29 @@
-{# D121: Team Portal > Training videos. Four short captioned videos (no sound - safe to watch anywhere).
+{# D121: Team Portal > Training videos. Four short videos with a spoken voice and captions (D122).
    The person's own post comes first. Videos live in static/video; remake them with scripts/training. #}
 {% extends "base.html" %}{% block title %}Training videos{% endblock %}
 {% block content %}
 <h1>🎓 Training videos</h1>
-<p class="muted small">Short videos of the real PKBS screens, with captions (no sound - watch anywhere). Start with your own role,
+<p class="muted small">Short videos of the real PKBS screens, with a voice and captions (turn the sound on, or just read). Start with your own role,
   then watch the family one so you know what families see. The full details are in <b>Manuals</b> in the left menu.</p>
 <div class="tr-grid">
 {% for key, name, what, icon in vids %}
   <section class="card tr-card{{ ' own' if key == own }}">
     <h2 class="tp-h">{{ icon }} {{ name }} {% if key == own %}<span class="pill ok">Your role</span>{% endif %}</h2>
+    {% if have[key]|length > 1 %}<div class="tr-langs" role="group" aria-label="Language">{% for l in have[key] %}
+      <button type="button" class="btn tiny {{ '' if loop.first else 'line' }}" data-src="{{ url_for('static', filename='video/training_' ~ key ~ ('' if l == 'en' else '_' ~ l) ~ '.mp4') }}">{{ lang_names[l] }}</button>{% endfor %}</div>{% endif %}
     <video controls preload="metadata" playsinline poster="{{ url_for('static', filename='video/training_' ~ key ~ '.jpg') }}" src="{{ url_for('static', filename='video/training_' ~ key ~ '.mp4') }}"
            aria-label="{{ name }} training video"></video>
     <p class="small muted">{{ what }}</p>
   </section>
 {% endfor %}
 </div>
+<script>  /* D126: language buttons swap the video's voice (captions stay in English) */
+document.querySelectorAll(".tr-langs").forEach(function (g) {
+  g.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var v = g.parentNode.querySelector("video"); v.pause(); v.src = b.getAttribute("data-src"); v.load();
+    g.querySelectorAll("button").forEach(function (x) { x.classList.toggle("line", x !== b); });
+  });
+});
+</script>
 {% endblock %}
