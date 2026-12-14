@@ -307,7 +307,7 @@ CREATE TABLE IF NOT EXISTS pk_meetings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS pk_vendors (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  kind VARCHAR(20) NOT NULL CHECK (kind IN ('Priest', 'Caterer', 'Hall', 'Decorator', 'Photographer', 'Mehendi', 'Music', 'Other')),
+  kind VARCHAR(20) NOT NULL,                       -- D115: kinds listed in choices.VENDOR_KINDS
   name VARCHAR(120) NOT NULL,
   city VARCHAR(80) NULL,
   state VARCHAR(30) NULL,
@@ -392,10 +392,108 @@ CREATE TABLE IF NOT EXISTS pk_stories (
   FOREIGN KEY (b_id) REFERENCES pk_users(id) ON DELETE SET NULL,
   FOREIGN KEY (approved_by) REFERENCES pk_users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS pk_planners (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  name VARCHAR(80) NOT NULL,
+  phone VARCHAR(30) NULL,
+  is_active SMALLINT NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  session_version INTEGER NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL,
+  last_login_at DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS pk_wedding_plans (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  planner_id BIGINT NULL UNIQUE,
+  user_id BIGINT NULL UNIQUE,
+  wedding_date DATE NULL,
+  city VARCHAR(80) NULL,
+  state VARCHAR(30) NULL,
+  guests INTEGER NULL,
+  budget INTEGER NULL,
+  notes VARCHAR(1000) NULL,
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME NULL,
+  FOREIGN KEY (planner_id) REFERENCES pk_planners(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS pk_plan_items (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  plan_id BIGINT NOT NULL,
+  kind VARCHAR(20) NOT NULL,
+  status VARCHAR(10) NOT NULL DEFAULT 'need' CHECK (status IN ('need', 'asked', 'booked', 'done')),
+  vendor_id BIGINT NULL,
+  outside_name VARCHAR(120) NULL,
+  amount INTEGER NULL,
+  note VARCHAR(300) NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (plan_id) REFERENCES pk_wedding_plans(id) ON DELETE CASCADE,
+  FOREIGN KEY (vendor_id) REFERENCES pk_vendors(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS pk_vendor_leads (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  vendor_id BIGINT NULL,
+  name VARCHAR(80) NOT NULL,
+  email VARCHAR(255) NULL,
+  phone VARCHAR(30) NULL,
+  wedding_date DATE NULL,
+  city VARCHAR(80) NULL,
+  state VARCHAR(30) NULL,
+  guests INTEGER NULL,
+  message VARCHAR(1000) NULL,
+  user_id BIGINT NULL,
+  planner_id BIGINT NULL,
+  status VARCHAR(12) NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'contacted', 'booked', 'lost')),
+  amount INTEGER NULL,
+  commission INTEGER NULL,
+  handled_by BIGINT NULL,
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME NULL,
+  FOREIGN KEY (vendor_id) REFERENCES pk_vendors(id) ON DELETE SET NULL,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (planner_id) REFERENCES pk_planners(id) ON DELETE SET NULL,
+  FOREIGN KEY (handled_by) REFERENCES pk_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS pk_settings (
+  name VARCHAR(60) NOT NULL PRIMARY KEY,
+  value VARCHAR(2000) NULL,
+  updated_by BIGINT NULL,
+  updated_at DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS pk_portal_access (
+  user_id BIGINT NOT NULL,
+  portal VARCHAR(20) NOT NULL,
+  granted_by BIGINT NULL,
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (user_id, portal),
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (granted_by) REFERENCES pk_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS pk_ledger (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  entry_date DATE NOT NULL,
+  direction VARCHAR(3) NOT NULL CHECK (direction IN ('in', 'out')),
+  category VARCHAR(30) NOT NULL,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+  description VARCHAR(300) NULL,
+  source VARCHAR(10) NOT NULL DEFAULT 'manual' CHECK (source IN ('stripe', 'manual')),
+  ref VARCHAR(120) NULL,
+  user_id BIGINT NULL,
+  vendor_id BIGINT NULL,
+  lead_id BIGINT NULL,
+  in_bank SMALLINT NOT NULL DEFAULT 0 CHECK (in_bank IN (0, 1)),
+  added_by BIGINT NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (vendor_id) REFERENCES pk_vendors(id) ON DELETE SET NULL,
+  FOREIGN KEY (lead_id) REFERENCES pk_vendor_leads(id) ON DELETE SET NULL,
+  FOREIGN KEY (added_by) REFERENCES pk_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS pk_wedding_services (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   story_id BIGINT NOT NULL,
-  kind VARCHAR(20) NOT NULL CHECK (kind IN ('Hall', 'Decorator', 'Caterer', 'Photographer', 'Priest', 'Mehendi', 'Music', 'Other')),
+  kind VARCHAR(20) NOT NULL,
   source VARCHAR(10) NOT NULL CHECK (source IN ('pkbs', 'outside')),
   vendor_id BIGINT NULL,
   outside_name VARCHAR(120) NULL,
@@ -504,6 +602,7 @@ CREATE TABLE IF NOT EXISTS pk_site_switch (
 -- Two small helpers: add a column or an index only when it is missing (MySQL 8 has no IF NOT EXISTS for these).
 DROP PROCEDURE IF EXISTS pk_add_column;
 DROP PROCEDURE IF EXISTS pk_add_index;
+DROP PROCEDURE IF EXISTS pk_drop_kind_checks;
 DELIMITER $$
 CREATE PROCEDURE pk_add_column(IN t VARCHAR(64), IN c VARCHAR(64), IN def VARCHAR(255))
 BEGIN
@@ -520,6 +619,25 @@ BEGIN
     SET @s = CONCAT('CREATE INDEX ', i, ' ON ', t, ' ', cols);
     PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
   END IF;
+END$$
+-- D115/D122: the old fixed lists of business kinds are removed from pk_vendors, pk_wedding_services and pk_plan_items
+-- (the site checks kinds itself). Drops every CHECK on those tables that mentions `kind`, one at a time.
+CREATE PROCEDURE pk_drop_kind_checks()
+BEGIN
+  DECLARE t VARCHAR(64);
+  DECLARE n VARCHAR(64);
+  drop_loop: LOOP
+    SET t = NULL, n = NULL;
+    SELECT tc.TABLE_NAME, tc.CONSTRAINT_NAME INTO t, n FROM information_schema.TABLE_CONSTRAINTS tc
+      JOIN information_schema.CHECK_CONSTRAINTS cc ON cc.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA AND cc.CONSTRAINT_NAME = tc.CONSTRAINT_NAME
+      WHERE tc.TABLE_SCHEMA = DATABASE() AND tc.TABLE_NAME IN ('pk_vendors', 'pk_wedding_services', 'pk_plan_items')
+        AND tc.CONSTRAINT_TYPE = 'CHECK' AND cc.CHECK_CLAUSE LIKE '%kind%' LIMIT 1;
+    IF n IS NULL THEN
+      LEAVE drop_loop;
+    END IF;
+    SET @s = CONCAT('ALTER TABLE ', t, ' DROP CHECK `', n, '`');
+    PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+  END LOOP;
 END$$
 DELIMITER ;
 
@@ -540,6 +658,9 @@ CALL pk_add_column('pk_profiles', 'cleared_at', 'DATETIME NULL');
 CALL pk_add_column('pk_users', 'visit_fee', 'INTEGER NULL');
 CALL pk_add_column('pk_users', 'visit_paid_at', 'DATETIME NULL');
 CALL pk_add_column('pk_site_switch', 'visit_fee', 'INTEGER NULL');
+CALL pk_add_column('pk_vendors', 'commission_pct', 'INTEGER NULL');
+CALL pk_add_column('pk_requests', 'proposed_level', 'VARCHAR(10) NULL');
+CALL pk_add_column('pk_requests', 'proposed_area', 'VARCHAR(30) NULL');
 CALL pk_add_column('pk_users', 'family_hash', 'VARCHAR(255) NULL');
 CALL pk_add_column('pk_profiles', 'visited_at', 'DATETIME NULL');
 CALL pk_add_column('pk_profiles', 'visited_by', 'BIGINT NULL');
@@ -639,7 +760,14 @@ CALL pk_add_index('pk_stories', 'pk_idx_stories_place', '(state, status)');
 CALL pk_add_index('pk_photos', 'pk_idx_photos_main', '(user_id, status, kind, is_main, id)');
 CALL pk_add_index('pk_wedding_services', 'pk_idx_wedsvc_story', '(story_id, kind)');
 CALL pk_add_index('pk_wedding_services', 'pk_idx_wedsvc_vendor', '(vendor_id)');
+CALL pk_add_index('pk_vendor_leads', 'pk_idx_leads_status', '(status, created_at)');
+CALL pk_add_index('pk_vendor_leads', 'pk_idx_leads_vendor', '(vendor_id, created_at)');
+CALL pk_add_index('pk_plan_items', 'pk_idx_plan_items', '(plan_id, kind)');
+CALL pk_add_index('pk_ledger', 'pk_idx_ledger_date', '(entry_date, direction)');
+CALL pk_add_index('pk_ledger', 'pk_idx_ledger_ref', '(ref)');
 
+CALL pk_drop_kind_checks();
+DROP PROCEDURE pk_drop_kind_checks;
 DROP PROCEDURE pk_add_column;
 DROP PROCEDURE pk_add_index;
 

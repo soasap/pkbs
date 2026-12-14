@@ -1,0 +1,26 @@
+{# D112: join as a Wedding Plan family - name, email, password and (if known) the wedding date and place. #}
+{% extends "base.html" %}{% block title %}Plan my wedding{% endblock %}
+{% block body_class %}themed{% endblock %}
+{% block content %}
+<div class="card" style="max-width:520px;margin:0 auto">
+  {% with mode='plan', page='auth.join' %}{% include "plan/_mode.html" %}{% endwith %}
+  <h1>{{ t('Plan my wedding') }}</h1>
+  <p class="small muted">{{ t('Free. No matchmaking profile and no home visit - just a checklist for your wedding and free quotes from PKBS wedding businesses.') }}</p>
+  <form method="post" action="{{ url_for('auth.join', mode='plan') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="text" name="website_url" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <label for="name">{{ t('Your name') }}</label><input type="text" id="name" name="name" maxlength="80" value="{{ f.get('name', '') }}" required>
+    <label for="email">{{ t('Email') }}</label><input id="email" type="email" name="email" value="{{ f.get('email', '') }}" autocomplete="email" required>
+    <label for="phone">{{ t('Phone (optional)') }}</label><input type="text" id="phone" name="phone" maxlength="30" value="{{ f.get('phone', '') }}">
+    <label for="wedding_date">{{ t('Wedding date (if fixed)') }}</label><input id="wedding_date" type="date" name="wedding_date" value="{{ f.get('wedding_date', '') }}">
+    <div class="row" style="gap:10px">
+      <label style="flex:1">{{ t('City') }}<input type="text" name="city" maxlength="80" value="{{ f.get('city', '') }}"></label>
+      <label style="flex:1">{{ t('State') }}<select name="state"><option value="">{{ t('Choose') }}</option>{% for s in C.US_STATES %}<option {{ 'selected' if f.get('state') == s }}>{{ s }}</option>{% endfor %}</select></label>
+    </div>
+    <label for="password">{{ t('Password (at least 8 characters)') }}</label><input id="password" type="password" name="password" minlength="8" autocomplete="new-password" required>
+    <label for="confirm">{{ t('Password again') }}</label><input id="confirm" type="password" name="confirm" minlength="8" autocomplete="new-password" required>
+    <label class="check"><input type="checkbox" name="agree" value="1" required> {{ t('I accept the') }} <a href="{{ url_for('main.terms') }}">{{ t('Terms') }}</a> {{ t('and') }} <a href="{{ url_for('main.privacy') }}">{{ t('Privacy Policy') }}</a>.</label>
+    <div class="form-actions"><button class="btn">{{ t('Start my wedding plan') }}</button></div>
+  </form>
+  <p class="small" style="margin-top:12px">{{ t('Already have a plan?') }} <a href="{{ url_for('auth.login', mode='plan') }}">{{ t('Log in') }}</a></p>
+</div>
+{% endblock %}

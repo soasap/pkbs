@@ -15,9 +15,11 @@
     <hr>
     <b>The request</b>
     <div class="small">Asked by <b>{{ asker }}</b> on {{ (r.asked_at|string)[:16] }} UTC</div>
-    <div class="small">Suggested amount: <b>${{ r.amount if r.amount is not none else '—' }}</b> · Usual fee: ${{ site_fee }}</div>
+    {% if r.kind == 'staff' %}<div class="small">Post: <b>{{ what }}</b></div>
+    {% elif r.kind == 'member_ok' %}<div class="small">The Matchmaker finished the home visit and every check. Look at the profile and the log, then approve to open PKBS to this family.</div>
+    {% else %}<div class="small">Suggested amount: <b>${{ r.amount if r.amount is not none else '—' }}</b> · Usual fee: ${{ site_fee }}</div>{% endif %}
     <div class="small">Status: {% if r.status == 'pending' %}<span class="pill">Waiting for {{ stage }}</span>
-      {% elif r.status == 'approved' %}<span class="pill ok">Approved ${{ r.decided_amount }} by {{ decider }}</span>
+      {% elif r.status == 'approved' %}<span class="pill ok">Approved{% if r.kind not in ('staff', 'member_ok') %} ${{ r.decided_amount }}{% endif %} by {{ decider }}</span>
       {% else %}<span class="pill bad">Declined by {{ decider }}</span>{% endif %}</div>
   </section>
   <section class="card stack">
@@ -30,7 +32,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rid" value="{{ r.id }}">
       <textarea name="comment" maxlength="1000" placeholder="Your comment (what you checked, why)" style="min-height:70px"></textarea>
       <div class="row">
-        <label class="small">Amount $ <input name="amount" inputmode="numeric" pattern="[0-9]*" style="width:80px" value="{{ r.amount if r.amount is not none else site_fee }}" aria-label="Amount in dollars"></label>
+        {% if r.kind not in ('staff', 'member_ok') %}<label class="small">Amount $ <input name="amount" inputmode="numeric" pattern="[0-9]*" style="width:80px" value="{{ r.amount if r.amount is not none else site_fee }}" aria-label="Amount in dollars"></label>{% endif %}
         <input name="reply" maxlength="500" placeholder="Reply to {{ asker }}" style="flex:1;min-width:180px" aria-label="Reply">
       </div>
       <div class="row">

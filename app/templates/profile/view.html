@@ -27,6 +27,21 @@
       <div class="row"><button class="btn small" name="kind" value="voice">📞 Voice call</button><button class="btn small gold" name="kind" value="video">🎥 Video call</button></div>
     </form>
     {% endif %}
+    {% if me.role >= ROLE_ADMIN and (me.role >= ROLE_SUPER or me.staff_level) and p.user_id != me.id and p.role < ROLE_SUPER %}
+    {# D119: propose for a staff post - it goes through the approvals set in Site Management #}
+    <form class="card stack" id="propose" method="post" action="{{ url_for('admin.propose_staff', uid=p.user_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <b>🧑‍💼 Propose for a staff post <span class="small muted">· needs the approvals set by the Super Admin</span></b>
+      <select name="post" aria-label="Post"><option value="pedda">Matchmaker</option>
+        {% if me.role >= ROLE_SUPER or me.staff_level == 'region' %}<option value="state">State Coordinator</option>{% endif %}
+        {% if me.role >= ROLE_SUPER %}<option value="region">Regional Manager</option>{% endif %}</select>
+      <select name="area" aria-label="State or region"><option value="">— state or region (for SC / RM) —</option>
+        <optgroup label="Regions">{% for r in org_regions %}<option>{{ r }}</option>{% endfor %}</optgroup>
+        <optgroup label="States">{% for st in us_states %}<option>{{ st }}</option>{% endfor %}</optgroup></select>
+      <input type="text" name="note" maxlength="1000" placeholder="Why this person (seen by the approvers)">
+      <button class="btn small">Propose</button>
+    </form>
+    {% endif %}
     {% if me.role >= ROLE_SUPER and p.role == ROLE_ADMIN %}
     <form class="card stack" id="role" method="post" action="{{ url_for('admin.staff_role', uid=p.user_id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

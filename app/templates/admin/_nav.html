@@ -1,54 +1,149 @@
-{# Staff menu on the left of every staff page (D83, D90 redesign). Order = how often it is used:
-   Today (approvals, my work) -> Organization -> People -> Checks -> Family -> Talk -> Super Admin tools -> Member side.
-   Each group has an icon; gold links are Super Admin / senior-staff tools. #}
-{% macro t(endpoint, label, args={}, icon='') -%}
-<a href="{{ url_for(endpoint, **args) }}" class="{{ 'on' if nav_on(endpoint, args) }}">{% if icon %}<span class="ico" aria-hidden="true">{{ icon }}</span>{% endif %}{{ label }}</a>
+{# Staff menu on the left of every staff page.
+   D117: the menu is a short list of PORTALS (Overview, Member, Team, Wedding, Finance, Geo, System Health, AI, Manuals,
+   Site Management); the Super Admin decides in Site Management who may open which portal.
+   D113 redesign: simple one-column groups that open and close (menu > sub-menu > items), so every page is reachable
+   without a crowded screen. The group holding the page you are on opens by itself; the others remember whether you
+   left them open (browser only). Gold dot = Super Admin / senior-staff tools. New pages: add a line to a group, or
+   a new sub(...) block inside one - sub-menus can hold further sub-menus. #}
+{% macro t(endpoint, label, args={}, icon='', anchor='') -%}
+<a href="{{ url_for(endpoint, **args) }}{{ anchor }}" class="{{ 'on' if nav_on(endpoint, args) and not anchor }}">{% if icon %}<span class="ico" aria-hidden="true">{{ icon }}</span>{% endif %}{{ label }}</a>
+{%- endmacro %}
+{% macro grp(key, title, eps, gold=false, start_open=false) -%}
+<details class="mgrp{{ ' gold' if gold }}" data-key="{{ key }}" {{ 'open' if (request.endpoint in eps) or start_open }}>
+  <summary>{{ title }}</summary><div class="mitems">{{ caller() }}</div></details>
+{%- endmacro %}
+{% macro sub(key, title, eps) -%}
+<details class="msub" data-key="{{ key }}" {{ 'open' if request.endpoint in eps }}><summary>{{ title }}</summary><div class="mitems">{{ caller() }}</div></details>
 {%- endmacro %}
 {% if in_side or not admin_side %}{# pages still include this file; on staff pages base.html already drew it on the left #}
 {% set sup = me.role >= ROLE_SUPER %}{% set senior = sup or me.staff_level %}
-<nav class="tabs admin-groups" aria-label="Staff menu">
-  <div class="grp today-grp"><b>☀️ Today</b>
-    {% if senior %}<span class="sup">{{ t('admin.approvals', 'Your approval' ~ (' · ' ~ approvals_n if approvals_n else ''), icon='✅') }}</span>{% endif %}
+<nav class="staff-menu" aria-label="Staff menu">
+  {% if portal_ok('overview') %}
+  {% call grp('overview', '📊 Overview', ['admin.approvals', 'admin.approval_detail', 'admin.my_work', 'admin.dashboard', 'admin.escalations'], start_open=true) %}
+    {% if sup %}{{ t('admin.dashboard', 'Overview', icon='📊') }}{% endif %}
+    {% if senior %}{{ t('admin.approvals', 'Your approval' ~ (' · ' ~ approvals_n if approvals_n else ''), icon='✅') }}{% endif %}
     {{ t('admin.my_work', 'My work', icon='📋') }}
-    {% if sup %}<span class="sup">{{ t('admin.dashboard', 'Overview', icon='📊') }}</span>{% endif %}
-    {% if sup %}{{ t('admin.escalations', 'To validate', icon='🔎') }}{% endif %}</div>
-  {% if senior %}
-  <div class="grp sup-grp"><b>🏛️ Organization</b>
-    <span class="sup">{{ t('admin.organization', 'Org chart', icon='🌳') }}</span>
-    {# D104: one slim line each, with filled posts / all posts #}
-    {% set pc = post_counts() %}
-    <a class="one-line {{ 'on' if nav_on('admin.organization_list', {'level': 'region'}) }}" href="{{ url_for('admin.organization_list', level='region') }}"><span class="ico" aria-hidden="true">🧭</span>Regional Managers <small class="cnt">{{ pc.rm }}/{{ pc.regions }}</small></a>
-    <a class="one-line {{ 'on' if nav_on('admin.organization_list', {'level': 'state'}) }}" href="{{ url_for('admin.organization_list', level='state') }}" title="Current State Coordinators / total states"><span class="ico" aria-hidden="true">📍</span>Current Coordinators <small class="cnt">{{ pc.sc }}/{{ pc.states }} states</small></a>
-    {{ t('admin.organization_list', 'Matchmakers', {'level': 'pedda'}, icon='🙏') }}
-    {{ t('admin.org_chart', 'All states', icon='🗺️') }}</div>
+    {% if sup %}{{ t('admin.escalations', 'To validate', icon='🔎') }}{% endif %}
+  {% endcall %}
   {% endif %}
-  <div class="grp"><b>👨‍👩‍👧 People</b>
-    {{ t('admin.customers', 'Find members', icon='🔍') }}{{ t('admin.member_list', 'My members', {'mine': 1}, icon='💛') }}
-    {% if me.staff_level %}<span class="sup">{{ t('admin.member_list', 'My area', {'area': 1}, icon='📍') }}</span>{% endif %}
-    {{ t('admin.member_list', 'All members', icon='👥') }}
-    {% if sup %}{{ t('admin.admins', 'Matchmakers', icon='🙏') }}{% endif %}
-    {{ t('admin.team', 'By state', icon='🗂️') }}</div>
-  <div class="grp help-grp"><b>📘 Help</b>
+
+  {% if portal_ok('member') %}
+  {% call grp('member', '👥 Member Portal', ['admin.customers', 'admin.member_list', 'admin.team', 'admin.profiles', 'admin.photos', 'extras.check_selfies', 'extras.check_videos', 'admin.reports', 'admin.departed', 'admin.call_list', 'extras.notifications']) %}
+    {% call sub('m-find', 'Members', ['admin.customers', 'admin.member_list', 'admin.team', 'admin.departed']) %}
+      {{ t('admin.customers', 'Find members', icon='🔍') }}{{ t('admin.member_list', 'My members', {'mine': 1}, icon='💛') }}
+      {% if me.staff_level %}{{ t('admin.member_list', 'My area', {'area': 1}, icon='📍') }}{% endif %}
+      {{ t('admin.member_list', 'All members', icon='👥') }}{{ t('admin.team', 'By state', icon='🗂️') }}
+      {% if sup %}{{ t('admin.departed', 'Left members', icon='🚪') }}{% endif %}
+    {% endcall %}
+    {% call sub('m-checks', 'Waiting for a check', ['admin.profiles', 'admin.photos', 'extras.check_selfies', 'extras.check_videos', 'admin.reports']) %}
+      {{ t('admin.profiles', 'New profiles', icon='📝') }}{{ t('admin.photos', 'Member photos', icon='🖼️') }}
+      {{ t('extras.check_selfies', 'Selfie = photo?', icon='🤳') }}{{ t('extras.check_videos', 'Member videos', icon='🎬') }}
+      {{ t('admin.reports', 'Reported profiles', icon='🚩') }}
+    {% endcall %}
+    {% call sub('m-talk', 'Talk', ['admin.call_list', 'extras.notifications']) %}
+      {{ t('admin.call_list', 'Calls', icon='☎️') }}{{ t('extras.notifications', 'My bell', icon='🔔') }}
+    {% endcall %}
+  {% endcall %}
+  {% endif %}
+
+  {% if portal_ok('team') %}
+  {% call grp('team', '🏛️ Team Portal', ['admin.team_home', 'admin.team_training', 'admin.organization', 'admin.organization_list', 'admin.org_chart', 'admin.admins', 'admin.staff_appointments']) %}
+    {{ t('admin.team_home', 'My team', icon='🤝') }}
+    {{ t('admin.team_training', 'Training videos', icon='🎓') }}
+    {{ t('admin.staff_appointments', 'Staff appointments', icon='🧑‍💼') }}
+    {% if senior %}{{ t('admin.organization', 'Org chart', icon='🌳') }}
+    {% set pc = post_counts() %}
+    {% call sub('t-lists', 'Lists', ['admin.organization_list', 'admin.org_chart', 'admin.admins']) %}
+      <a class="{{ 'on' if nav_on('admin.organization_list', {'level': 'region'}) }}" href="{{ url_for('admin.organization_list', level='region') }}"><span class="ico">🧭</span>Regional Managers <small class="cnt">{{ pc.rm }}/{{ pc.regions }}</small></a>
+      <a class="{{ 'on' if nav_on('admin.organization_list', {'level': 'state'}) }}" href="{{ url_for('admin.organization_list', level='state') }}" title="Current State Coordinators / total states"><span class="ico">📍</span>Current Coordinators <small class="cnt">{{ pc.sc }}/{{ pc.states }}</small></a>
+      {{ t('admin.organization_list', 'Matchmakers', {'level': 'pedda'}, icon='🙏') }}
+      {{ t('admin.org_chart', 'All states', icon='🗺️') }}
+      {% if sup %}{{ t('admin.admins', 'Matchmaker management', icon='🛠️') }}{% endif %}
+    {% endcall %}{% endif %}
+  {% endcall %}
+  {% endif %}
+
+  {% if portal_ok('wedding') %}
+  {% call grp('wedding', '💍 Wedding Portal', ['family.services', 'admin.vendor_leads', 'admin.weddings_list', 'admin.wedding_detail', 'family.success_stories', 'family.visit_calendar', 'family.meetups', 'family.check_stories', 'family.check_vendors']) %}
+    {{ t('admin.weddings_list', 'Weddings done', {'kind': 'done'}, icon='💍') }}{{ t('admin.weddings_list', 'Engaged', {'kind': 'engaged'}, icon='💛') }}
+    {% call sub('w-vendors', 'Vendor management', ['family.services', 'admin.vendor_leads', 'family.check_vendors']) %}
+      {{ t('family.services', 'Vendor list', icon='💐') }}{{ t('family.check_vendors', 'Approve & verify vendors', icon='🏪') }}{{ t('admin.vendor_leads', 'Vendor leads', icon='💼') }}
+    {% endcall %}
+    {% call sub('w-fam', 'Families', ['family.visit_calendar', 'family.meetups', 'family.success_stories', 'family.check_stories']) %}
+      {{ t('family.visit_calendar', 'Visit calendar', icon='📅') }}{{ t('family.meetups', 'Meetups', icon='🎉') }}
+      {{ t('family.success_stories', 'Success stories', icon='🌸') }}{{ t('family.check_stories', 'Stories to check', icon='💌') }}
+    {% endcall %}
+  {% endcall %}
+  {% endif %}
+
+  {% if portal_ok('finance') %}
+  {% call grp('finance', '💰 Finance Portal', ['admin.finance', 'billing.plans'], gold=true) %}
+    {% for k, label, ico in [('overview', 'Overview', '📈'), ('plans', 'Plans & coupons', '👑'), ('regions', 'By region', '🗺️'), ('staff', 'Staff scorecard', '🏅'), ('vendors', 'Vendor commissions', '🤝'), ('refunds', 'Refunds & payouts', '↩️')] %}
+      <a class="{{ 'on' if request.endpoint == 'admin.finance' and request.args.get('tab', 'overview') == k }}" href="{{ url_for('admin.finance', tab=k) }}"><span class="ico">{{ ico }}</span>{{ label }}</a>{% endfor %}
+    {{ t('admin.finance', 'Ledger (in & out)', icon='📒', anchor='#ledger') }}
+    {% if sup %}{{ t('billing.plans', 'Prices & fees', icon='💲') }}{% endif %}
+    <a href="{{ url_for('admin.finance_csv') }}"><span class="ico">⬇️</span>Year-end CSV</a>
+  {% endcall %}
+  {% endif %}
+
+  {% if portal_ok('geo') %}
+  {% call grp('geo', '🌎 Geo Portal', ['admin.where', 'admin.where_people'], gold=true) %}
+    {{ t('admin.where', 'Login map', icon='🗺️') }}
+    {% for d, label in [(1, 'Last 24 hours'), (7, 'Last 7 days'), (365, 'Last year')] %}<a href="{{ url_for('admin.where', days=d) }}"><span class="ico">🕒</span>{{ label }}</a>{% endfor %}
+  {% endcall %}
+  {% endif %}
+
+  {% if portal_ok('health') %}
+  {% call grp('health', '🩺 System Health', ['admin.system', 'admin.audit'], gold=true) %}
+    {{ t('admin.system', 'Health & database', icon='🩺') }}
+    {% if sup %}{{ t('admin.audit', 'Audit log', icon='📜') }}{% endif %}
+  {% endcall %}
+  {% endif %}
+
+  {% if portal_ok('ai') %}
+  {% call grp('ai', '🤖 AI Portal', ['admin.ai'], gold=true) %}
+    {% for k, v in [('weekly', ('🗓️', 'Weekly summary')), ('trends', ('📈', 'Trends')), ('alerts', ('🚨', 'Smart alerts')), ('matches', ('💞', 'Better matches')), ('profiles', ('✍️', 'Profile helper')), ('safety', ('🛡️', 'Fake profile check')), ('vendors', ('🏪', 'Vendor upsell'))] %}
+      <a class="{{ 'on' if request.endpoint == 'admin.ai' and (request.view_args or {}).get('section', 'weekly') == k }}" href="{{ url_for('admin.ai', section=k) }}"><span class="ico">{{ v[0] }}</span>{{ v[1] }}</a>{% endfor %}
+  {% endcall %}
+  {% endif %}
+
+  {% call grp('manuals', '📘 Manuals', []) %}
     {# manuals open in a new tab so staff never leave the site (D103) #}
-    <span class="sup"><a class="manual-link" href="{{ url_for('main.manual') }}" target="_blank" rel="noopener"><span class="ico" aria-hidden="true">📘</span>{{ how_label(me) }} ↗</a></span></div>
-  <div class="grp"><b>✔️ Waiting for a check</b>
-    {{ t('admin.profiles', 'New profiles', icon='📝') }}{{ t('admin.photos', 'Member photos', icon='🖼️') }}
-    {{ t('extras.check_selfies', 'Selfie = photo?', icon='🤳') }}{{ t('extras.check_videos', 'Member videos', icon='🎬') }}
-    {{ t('admin.reports', 'Reported profiles', icon='🚩') }}{{ t('family.check_stories', 'Wedding stories', icon='💌') }}
-    {{ t('family.check_vendors', 'Wedding businesses', icon='🏪') }}</div>
-  <div class="grp"><b>🏠 For members</b>
-    {{ t('family.visit_calendar', 'Visit calendar', icon='📅') }}{{ t('family.meetups', 'Meetups', icon='🎉') }}
-    {{ t('family.services', 'Wedding services', icon='💐') }}{{ t('family.success_stories', 'Success stories', icon='💍') }}</div>
-  <div class="grp"><b>📞 Talk</b>
-    {{ t('admin.call_list', 'Calls', icon='☎️') }}{{ t('extras.notifications', 'My bell', icon='🔔') }}
-    {% if sup or me.can_geo %}<span class="sup">{{ t('admin.where', 'Login map', icon='🌎') }}</span>{% endif %}</div>
+    <a class="manual-link" href="{{ url_for('main.manual') }}" target="_blank" rel="noopener"><span class="ico">📘</span>{{ how_label(me) }} ↗</a>
+    {% if sup %}
+    {% call sub('man-team', 'Families & team', []) %}
+      {% for k, label in [('family', 'Family User Guide'), ('pedda', 'Matchmaker Manual'), ('state', 'State Coordinator Manual'), ('region', 'Regional Manager Manual')] %}
+      <a href="{{ url_for('main.manual', which=k) }}" target="_blank" rel="noopener"><span class="ico">📄</span>{{ label }} ↗</a>{% endfor %}
+    {% endcall %}
+    {% call sub('man-sys', 'System', []) %}
+      <a href="{{ url_for('main.manual', which='master') }}" target="_blank" rel="noopener"><span class="ico">🔐</span>System Manual ↗</a>
+    {% endcall %}
+    {% endif %}
+  {% endcall %}
+
   {% if sup %}
-  <div class="grp sup-grp"><b>🛡️ Super Admin</b>
-    {{ t('billing.plans', 'Prices & fees', icon='💲') }}{{ t('admin.departed', 'Left members', icon='🚪') }}{{ t('admin.audit', 'Audit log', icon='📜') }}</div>
-  <div class="grp sup-grp member-side"><b>📱 Member side</b>
-    {{ t('extras.today', "Today's 5", icon='⭐') }}{{ t('extras.my_video', 'Video profile', icon='🎥') }}{{ t('extras.selfie', 'Selfie check', icon='🤳') }}
-    {{ t('extras.install_app', 'Phone app', icon='📲') }}{{ t('main.how', 'How it works', icon='❓') }}
-    {{ t('family.vendor_join', 'Business sign-up', icon='🏪') }}{{ t('main.terms', 'Terms', icon='📄') }}{{ t('main.privacy', 'Privacy', icon='🔒') }}</div>
+  {% call grp('site', '⚙️ Site Management', ['admin.site', 'extras.today', 'extras.my_video', 'extras.selfie', 'extras.install_app', 'main.how', 'family.vendor_join', 'main.terms', 'main.privacy'], gold=true) %}
+    {{ t('admin.site', 'Who sees which portal', icon='🔑') }}
+    {% call sub('site-member', 'Member side (preview)', ['extras.today', 'extras.my_video', 'extras.selfie', 'extras.install_app', 'main.how', 'family.vendor_join', 'main.terms', 'main.privacy']) %}
+      {{ t('extras.today', "Today's 5", icon='⭐') }}{{ t('extras.my_video', 'Video profile', icon='🎥') }}{{ t('extras.selfie', 'Selfie check', icon='🤳') }}
+      {{ t('extras.install_app', 'Phone app', icon='📲') }}{{ t('main.how', 'How it works', icon='❓') }}
+      {{ t('family.vendor_join', 'Business sign-up', icon='🏪') }}{{ t('main.terms', 'Terms', icon='📄') }}{{ t('main.privacy', 'Privacy', icon='🔒') }}
+    {% endcall %}
+  {% endcall %}
   {% endif %}
 </nav>
+<script>
+  /* remember which groups were left open (this browser only); the group of the page you are on always opens */
+  (function () {
+    var key = 'pkbs-menu-open', open = {};
+    try { open = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+    document.querySelectorAll('.staff-menu details').forEach(function (d) {
+      if (open[d.dataset.key] && !d.open) d.open = true;
+      d.addEventListener('toggle', function () {
+        open[d.dataset.key] = d.open;
+        try { localStorage.setItem(key, JSON.stringify(open)); } catch (e) {}
+      });
+    });
+  })();
+</script>
 {% endif %}

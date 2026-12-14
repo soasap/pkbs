@@ -44,7 +44,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         app.config.update(test_config)
 
     from app import db
-    from app.services import org, security, site_switch
+    from app.services import org, portals, security, site_switch
 
     app.teardown_appcontext(db.release)   # D107: MySQL connection kept for the next page
     security.init_app(app)
@@ -66,6 +66,8 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(billing_bp, url_prefix="/plans")
     app.register_blueprint(family_bp, url_prefix="/family")
+    from app.blueprints.plan import bp as plan_bp
+    app.register_blueprint(plan_bp, url_prefix="/plan")         # D112: Plan my wedding
     app.register_blueprint(extras_bp)                       # video, selfie, kundli, app + bell, today's 5
 
     from app.services import choices, forms
@@ -99,7 +101,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                 "PEDDA": i18n.t("Matchmaker"), "PEDDALU": i18n.t("Matchmakers"), "ringing": _ringing(), "bell": _bell(),
                 "t": i18n.t, "LANG": i18n.lang(), "LANGS": i18n.LANGS,
                 "STEP_ICONS": forms.STEP_ICONS, "founding": _founding(), "admin_side": _admin_side(),
-                "member_side": _member_side(), "css_v": css_v, "approvals_n": _approvals(), "staff_title": org.title, "nav_on": _nav_on, "how_label": org.how_label, "post_counts": org.post_counts}
+                "member_side": _member_side(), "css_v": css_v, "approvals_n": _approvals(), "staff_title": org.title, "nav_on": _nav_on, "how_label": org.how_label, "post_counts": org.post_counts, "portal_ok": _portal_ok, "PORTALS": portals.PORTALS}
 
     def _side(u):
         """Which left menu this page gets (D83/D84): "admin" for staff, "member" for members, on every
@@ -156,6 +158,14 @@ def create_app(test_config: dict | None = None) -> Flask:
             return all(str(here.get(k)) == str(v) for k, v in args.items())
         return not any(here.get(k) for k in ("mine", "area", "admin", "unassigned"))
 
+    def _portal_ok(key):
+        """D117: may the signed-in staff member open this portal?"""
+        from app.services.security import current_user
+        try:
+            return portals.can(current_user(), key)
+        except Exception:                              # noqa: BLE001
+            return False
+
     def _approvals():
         """D88: how many requests wait for the Super Admin (the glowing button in the header)."""
         from flask import g
@@ -181,6 +191,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         from flask import g
         g.pop("_pk_memo", None)
         g.pop("_pk_approvals_n", None)
+        g.pop("_pk_portals", None)
 
     @app.before_request
     def _trail():

@@ -95,3 +95,15 @@ HERITAGE = ["Telugu", "Kannada", "Tamil", "Malayalam", "Marathi", "Hindi", "Guja
             "Other Indian", "American", "European", "African", "East Asian", "Latin American", "Middle Eastern", "Other"]
 HERITAGE_COUNTRIES = ["India", "United States", "Canada", "United Kingdom", "Sri Lanka", "Nepal", "Other"]
 MIXED_PREF = [DOESNT_MATTER, "Open to mixed", "Same heritage only"]   # each fits pref_mixed VARCHAR(20)
+
+# D115: kinds of wedding businesses (the Wedding services page, wedding services, the wedding plan checklist).
+# Kept here only - the database does not limit them, so a new kind is one line.
+VENDOR_KINDS = ["Hall", "Resort", "Priest", "Caterer", "Decorator", "Photographer", "Videographer", "Makeup", "Mehendi",
+                "Music", "Jewelry", "Clothing", "Invitations", "Planner", "Transport", "Sweets", "Other"]
+VENDOR_KIND_LABELS = {"Hall": "Banquet hall", "Resort": "Resort / destination venue", "Priest": "Priest (Pandit)",
+                      "Caterer": "Caterer", "Decorator": "Decorator / mandap", "Photographer": "Photographer",
+                      "Videographer": "Videographer", "Makeup": "Makeup & hair", "Mehendi": "Mehendi artist",
+                      "Music": "Music / DJ / band", "Jewelry": "Jewelry", "Clothing": "Sarees & sherwanis",
+                      "Invitations": "Invitations & cards", "Planner": "Wedding planner", "Transport": "Cars & transport",
+                      "Sweets": "Sweets & cake", "Other": "Other"}
+PLAN_START_KINDS = ["Hall", "Priest", "Caterer", "Decorator", "Photographer", "Makeup", "Mehendi", "Music", "Clothing", "Invitations"]

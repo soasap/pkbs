@@ -16,6 +16,10 @@
   <div class="card"><h2>{{ s.premium }}</h2><p class="small muted">Premium members</p></div>
   <div class="card"><h2>{{ s.interests }}</h2><p class="small muted">Interests sent</p></div>
   <div class="card"><h2>{{ s.accepted }}</h2><p class="small muted">Connections</p></div>
+  {% if me.role >= ROLE_SUPER %}{# D112: wedding planning side #}
+  <div class="card"><h2>{{ s.planners }}</h2><p class="small muted">Wedding Plan families</p></div>
+  <a class="card" href="{{ url_for('admin.vendor_leads') }}"><h2>{{ s.leads }} <small class="muted">({{ s.leads_new }} new)</small></h2><p class="small muted">Vendor quote requests</p></a>
+  <a class="card" href="{{ url_for('admin.vendor_leads', status='booked') }}"><h2>${{ '{:,}'.format(s.commission) }}</h2><p class="small muted">PKBS commission (booked)</p></a>{% endif %}
 </div>
 {% if regions %}{# D106: the organization and the site's health as pictures; every bar / slice opens that area #}
 {% set RC = {'Northeast': '#1d6fa5', 'Midwest': '#2f8a3e', 'South': '#d9480f', 'West': '#7e3bb0'} %}

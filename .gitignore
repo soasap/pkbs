@@ -25,3 +25,6 @@ docs/*.wav
 # Master Manual: Super Admin only, stays on the laptop (D93). Role manuals and the guide are committed.
 manuals/PKBS_Master_Manual.pdf
 manuals/.cache/
+
+# Training-video voice files (made on the laptop, already inside the videos) - D122
+scripts/training/voice/

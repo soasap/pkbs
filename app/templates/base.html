@@ -42,6 +42,10 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit">{{ t('Log out') }}</button>
         </form>
+      {% elif planner %}
+        {# D112: a Wedding Plan account is signed in #}
+        {{ nav(url_for('plan.home'), 'My wedding plan') }}{{ nav(url_for('family.services'), 'Wedding services') }}
+        <form method="post" action="{{ url_for('plan.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">{{ t('Log out') }}</button></form>
       {% else %}
         {{ nav(url_for('main.how'), 'How it works') }}<a class="pdf-tag" href="{{ url_for('main.guide') }}" download title="{{ t('How PKBS works') }} (PDF)" aria-label="Download How PKBS works (PDF)">PDF</a>
       {{ nav(url_for('family.success_stories'), 'Success stories') }}

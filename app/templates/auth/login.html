@@ -1,15 +1,16 @@
-{# Log in #}
+{# Log in. D112: one page for both - "Find a match" (members) or "Plan my wedding" (Wedding Plan accounts). #}
 {% extends "base.html" %}{% block title %}Log in{% endblock %}
 {% block body_class %}themed{% endblock %}
 {% block content %}
 <div class="card" style="max-width:420px;margin:0 auto">
   <img class="card-art" src="{{ art('hero_couple') }}" alt="A bride and groom">
   <h1>{{ t('Log in') }}</h1>
-  <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% with page='auth.login' %}{% include "plan/_mode.html" %}{% endwith %}
+  <form method="post" action="{{ url_for('auth.login', mode=mode, next=request.args.get('next', '')) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label for="email">{{ t('Email') }}</label><input id="email" type="email" name="email" autocomplete="email" required>
     <label for="password">{{ t('Password') }}</label><input id="password" type="password" name="password" autocomplete="current-password" required>
     <div class="form-actions"><button class="btn">{{ t('Log in') }}</button></div>
   </form>
-  <p class="small" style="margin-top:12px"><a href="{{ url_for('auth.forgot') }}">{{ t('Forgot password?') }}</a> {{ t('· New here?') }} <a href="{{ url_for('auth.join') }}">{{ t('Join free') }}</a></p>
+  <p class="small" style="margin-top:12px"><a href="{{ url_for('auth.forgot') }}">{{ t('Forgot password?') }}</a> {{ t('· New here?') }} <a href="{{ url_for('auth.join', mode=mode) }}">{{ t('Join free') }}</a></p>
 </div>
 {% endblock %}

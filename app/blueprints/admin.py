@@ -6,10 +6,13 @@ Both can call a person by voice or video (Jitsi, no phone numbers shown): see ap
 Both keep a private log per customer (visits, calls, notes, concerns) that the customer never sees.
 Every admin action is written to pk_audit.
 """
-from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
+from datetime import timedelta
+from functools import wraps
+
+from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, url_for
 
 from app import db
-from app.services import calls, charts, health, mailer, members, notify, org, security
+from app.services import calls, charts, choices, health, insights, mailer, members, notify, org, portals, security
 from app.services.security import current_user, role_required
 
 bp = Blueprint("admin", __name__)
@@ -34,7 +37,11 @@ def dashboard():
         "(SELECT COUNT(*) FROM pk_users WHERE admin_id = ?) AS mine, "
         "(SELECT COUNT(*) FROM pk_users WHERE role >= 2) AS admins, "
         "(SELECT COUNT(*) FROM pk_users WHERE role = 1 AND admin_id IS NULL) AS unassigned, "
-        "(SELECT COUNT(*) FROM pk_member_log WHERE kind = 'escalate' AND resolved_at IS NULL) AS to_validate",
+        "(SELECT COUNT(*) FROM pk_member_log WHERE kind = 'escalate' AND resolved_at IS NULL) AS to_validate, "
+        "(SELECT COUNT(*) FROM pk_planners) AS planners, "
+        "(SELECT COUNT(*) FROM pk_vendor_leads) AS leads, "
+        "(SELECT COUNT(*) FROM pk_vendor_leads WHERE status = 'new') AS leads_new, "
+        "(SELECT COALESCE(SUM(commission), 0) FROM pk_vendor_leads WHERE status = 'booked') AS commission",
         (me_id,), one=True)
     stats = {k: v or 0 for k, v in stats.items()}
     extra = {}
@@ -183,7 +190,22 @@ def member_list():
 # Names take a * wildcard: "Pri*" starts with Pri, "*reddy" ends with reddy, plain text means "contains".
 
 def can_geo(u) -> bool:
-    return u["role"] >= db.ROLE_SUPER or bool(u.get("can_geo"))
+    return portals.can(u, "geo")                        # D117: the Geo Portal (Super Admin, or given to this person)
+
+
+def portal_required(key: str):
+    """D117: the page belongs to a portal; the Super Admin, or staff given that portal, may open it."""
+    def deco(view):
+        @wraps(view)
+        def wrapped(*a, **kw):
+            u = current_user()
+            if not u:
+                return redirect(url_for("auth.login", next=request.path))
+            if not portals.can(u, key):
+                abort(403)
+            return view(*a, **kw)
+        return wrapped
+    return deco
 
 
 def _like(term: str) -> str:
@@ -537,8 +559,10 @@ def check(uid):
     db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, ?, 'note', ?, ?)",
                (uid, me["id"], text, db.now()))
     security.audit("check_" + ("undo" if action == "undo" else "seen"), uid, text)
-    if members.refresh_cleared(uid, may_close=(action == "undo")) and action != "undo":
+    if members.refresh_cleared(uid, may_close=(action == "undo"), by=me) and action != "undo":
         flash("All checks and the home visit are done: this family can now use PKBS.")
+    elif action != "undo" and (who := members.awaiting_signoff(uid)):
+        flash(f"All checks done - sent to the {who} to approve this family (they see it when they log in).")
     return redirect(url_for("profile.view", uid=uid) + "#checks")
 
 
@@ -936,7 +960,7 @@ def _bulk_email(me):
 
 
 # ---------- D88/D91/D102: "Your approval" - State Coordinator -> Regional Manager -> Super Admin ----------
-REQUEST_KINDS = {"visit_fee": "Home-visit fee"}
+REQUEST_KINDS = {"visit_fee": "Home-visit fee", "staff": "New staff post", "member_ok": "New family - approve after checks"}
 
 
 def pending_requests() -> int:
@@ -973,7 +997,37 @@ def approvals():
             flash(f"Sent to the {org.STAGE_NAMES[stage]}.")
             return redirect(url_for("admin.approvals"))
         approve = request.form.get("action") == "approve"
+        if approve and r["kind"] == "member_ok":        # D120: new family sign-off moves up its chain, then opens
+            nxt = None if me["role"] >= db.ROLE_SUPER else org.next_staff_stage("member", org.level_stage(me))
+            if nxt:
+                db.execute("UPDATE pk_requests SET stage = ?, stage_at = ? WHERE id = ?", (nxt, db.now(), r["id"]))
+                _request_comment(r, me, f"Approved - sent on to the {org.STAGE_NAMES[nxt]}.")
+                d = org._decider(nxt, org.family_state(r["member_id"]))
+                if d and d.get("id"):
+                    notify.add(d["id"], "A new family is ready for your approval.", "/admin/approvals")
+                flash(f"Approved - now waiting for the {org.STAGE_NAMES[nxt]}.")
+                return redirect(url_for("admin.approvals"))
+            if members.checks_needed(r["member_id"]):
+                flash("A check was taken back meanwhile - this family is not ready yet.")
+                return redirect(url_for("admin.approval_detail", rid=r["id"]))
+            members.clear(r["member_id"])
+        if approve and r["kind"] == "staff":            # D119: a staff post moves through its approval chain
+            nxt = None if me["role"] >= db.ROLE_SUPER else org.next_staff_stage(r["proposed_level"] or "pedda", org.level_stage(me))
+            if nxt:
+                db.execute("UPDATE pk_requests SET stage = ?, stage_at = ? WHERE id = ?", (nxt, db.now(), r["id"]))
+                _request_comment(r, me, f"Approved - sent on to the {org.STAGE_NAMES[nxt]}.")
+                d = org._decider(nxt, org.family_state(r["member_id"]))
+                if d and d.get("id"):
+                    notify.add(d["id"], "A new staff post needs your approval.", "/admin/approvals")
+                flash(f"Approved - now waiting for the {org.STAGE_NAMES[nxt]}.")
+                return redirect(url_for("admin.approvals"))
+            problem = _apply_staff_post(r["member_id"], r["proposed_level"], r["proposed_area"], me)
+            if problem:
+                flash(problem)
+                return redirect(url_for("admin.approval_detail", rid=r["id"]))
         amount = (request.form.get("amount") or "").strip()
+        if r["kind"] in ("staff", "member_ok"):
+            amount = "0"
         if approve and (not amount.isdigit() or int(amount) > 5000):
             flash("Please type the amount in whole dollars (0 for free).")
             return redirect(url_for("admin.approval_detail", rid=r["id"]))
@@ -1015,7 +1069,8 @@ def approvals():
     for r in rows:
         r["stage_name"] = org.STAGE_NAMES.get(r["stage"] or "state", "")
         r["ref"] = members.ref(r["member_id"]) if r["member_id"] else ""
-        r["what"] = REQUEST_KINDS.get(r["kind"], r["kind"])
+        r["what"] = REQUEST_KINDS.get(r["kind"], r["kind"]) if r["kind"] != "staff" else \
+            "Staff post: " + org.STAFF_POSTS.get(r.get("proposed_level") or "pedda", "") + (f" ({r['proposed_area']})" if r.get("proposed_area") else "")
         r["family_state"] = (org.family_state(r["member_id"]) if r["member_id"] else None) or "—"
         r["asked_title"] = _asker_title(r["asked_by"])
         r["comments"] = talk.get(str(r["id"]), 0)
@@ -1089,7 +1144,9 @@ def approval_detail(rid):
                    (r["member_id"],)) if r["member_id"] else []
     site_fee = int(db.scalar("SELECT visit_fee FROM pk_site_switch WHERE id = 1") or 0)
     return render_template("admin/approval_detail.html", r=r, p=p, ref=members.ref(r["member_id"]) if p else "",
-                           what=REQUEST_KINDS.get(r["kind"], r["kind"]), asker=_asker_title(r["asked_by"]),
+                           what=(REQUEST_KINDS.get(r["kind"], r["kind"]) if r["kind"] != "staff" else "Staff post: "
+                                 + org.STAFF_POSTS.get(r.get("proposed_level") or "pedda", "")
+                                 + (f" ({r['proposed_area']})" if r.get("proposed_area") else "")), asker=_asker_title(r["asked_by"]),
                            stage=org.STAGE_NAMES.get(r["stage"] or "state", ""), comments=_request_comments(r),
                            log=log, checks=members.checks_needed(r["member_id"]) if p else [], site_fee=site_fee,
                            decider=_asker_title(r["decided_by"]) if r["decided_by"] else None,
@@ -1102,6 +1159,127 @@ def approval_detail(rid):
 def org_chart():
     """Everyone sees the structure: 4 regions, their states, who holds each post (or Vacant), and counts."""
     return render_template("admin/org.html", tree=org.tree(), mine=current_user().get("staff_area"))
+
+
+def _apply_staff_post(uid, level, area, by):
+    """D119: give the post once every approval is in. Returns a problem in words, or None."""
+    level = None if level in (None, "", "pedda") else level
+    t = db.query("SELECT id, role, email FROM pk_users WHERE id = ?", (uid,), one=True)
+    if not t or t["role"] >= db.ROLE_SUPER:
+        return "That account cannot be given a staff post."
+    if level and (h := org.holder(level, area)) and h["id"] != uid:
+        return f"{area} already has a {org.TITLES[level]} ({h['first_name'] or h['email']}). Change that person first."
+    db.execute("UPDATE pk_users SET role = ?, staff_level = ?, staff_area = ?, staff_since = ? WHERE id = ?",
+               (db.ROLE_ADMIN, level, area if level else None, db.now(), uid))
+    text = f"{t['email']} is now {org.TITLES[level]}" + (f" for {area}" if level and area else "") + "."
+    security.audit("staff_role", uid, text + f" (approved by {org.title(by)})")
+    notify.add(uid, f"You are now {org.TITLES[level]}" + (f" for {area}" if level and area else "") + " on PKBS.", "/admin/")
+    return None
+
+
+@bp.route("/propose-staff/<int:uid>", methods=["POST"])
+@role_required(db.ROLE_ADMIN)
+def propose_staff(uid):
+    """D119: propose someone for a staff post. It goes through the approvals the Super Admin ticked in Site Management
+    (by default: Matchmaker = State Coordinator, then Regional Manager; State Coordinator / Regional Manager = Super
+    Admin). The proposer's own level counts as their approval."""
+    me = current_user()
+    post = request.form.get("post")
+    area = (request.form.get("area") or "").strip() or None
+    if post not in org.STAFF_POSTS or (post == "state" and area not in org.US_STATES) or (post == "region" and area not in org.REGIONS):
+        flash("Please choose the post, and the state or region for it.")
+        return redirect(url_for("profile.view", uid=uid) + "#propose")
+    if post != "pedda" and me["role"] < db.ROLE_SUPER and org.level_stage(me) != "region":
+        abort(403)                                        # only a Regional Manager (or the Super Admin) proposes leaders
+    nxt = None if me["role"] >= db.ROLE_SUPER else org.next_staff_stage(post, org.level_stage(me))
+    if not nxt:
+        problem = _apply_staff_post(uid, post, area, me)
+        flash(problem or f"Done: now {org.STAFF_POSTS[post]}" + (f" for {area}" if area and post != "pedda" else "") + ".")
+        return redirect(url_for("profile.view", uid=uid) + "#propose")
+    db.execute("DELETE FROM pk_requests WHERE member_id = ? AND kind = 'staff' AND status = 'pending'", (uid,))
+    db.execute("INSERT INTO pk_requests (member_id, kind, note, asked_by, asked_at, stage, stage_at, proposed_level, proposed_area) "
+               "VALUES (?, 'staff', ?, ?, ?, ?, ?, ?, ?)",
+               (uid, (request.form.get("note") or "").strip()[:1000] or f"Proposed as {org.STAFF_POSTS[post]}", me["id"], db.now(),
+                nxt, db.now(), post, area if post != "pedda" else None))
+    org.advance_requests()
+    flash(f"Proposed as {org.STAFF_POSTS[post]} - now waiting for the {org.STAGE_NAMES[nxt]}.")
+    return redirect(url_for("profile.view", uid=uid) + "#propose")
+
+
+@bp.route("/team/appointments")
+@portal_required("team")
+def staff_appointments():
+    """Team Portal (D119): every proposal for a staff post - who was proposed, for which post, by whom, where it is
+    waiting now, and the decisions already made - plus the approvals each post needs."""
+    me = current_user()
+    rows = db.query("SELECT r.*, p.first_name, p.last_name, p.state FROM pk_requests r LEFT JOIN pk_profiles p ON p.user_id = r.member_id "
+                    "WHERE r.kind = 'staff' ORDER BY r.asked_at DESC LIMIT 200")
+    mine = org.area_states(me)                       # D120: only your own part of the tree (Super Admin: all)
+    rows = [r for r in rows if mine is None or r["asked_by"] == me["id"] or (org.family_state(r["member_id"]) in mine)]
+    can = {r["id"] for r in org.waiting_for(me)}
+    for r in rows:
+        r["post"] = org.STAFF_POSTS.get(r["proposed_level"] or "pedda", "") + (f" ({r['proposed_area']})" if r["proposed_area"] else "")
+        r["by"] = _asker_title(r["asked_by"])
+        r["decider"] = _asker_title(r["decided_by"]) if r["decided_by"] else ""
+        r["waiting"] = org.STAGE_NAMES.get(r["stage"] or "state", "") if r["status"] == "pending" else ""
+        r["mine"] = r["id"] in can
+    chain = org.staff_chain()
+    return render_template("admin/appointments.html", rows=rows, chain=chain, posts=org.STAFF_POSTS, stages=org.STAGE_NAMES)
+
+
+@bp.route("/team/home")
+@portal_required("team")
+def team_home():
+    """D120 Team Portal home. Everyone has it, but each person sees only their own part of the tree: the Super Admin
+    sees everybody; a Regional Manager the State Coordinators and Matchmakers of their region; a State Coordinator the
+    Matchmakers of their state; a Matchmaker their own families and proposals. Top: what waits for *my* yes; then
+    every approval moving through my area with a step bar (who already said yes, who is next); then my team."""
+    me = current_user()
+    team = org.team_below(me)
+    mine = org.area_states(me)
+    rows = db.query("SELECT r.*, p.first_name, p.last_name, p.state FROM pk_requests r LEFT JOIN pk_profiles p ON p.user_id = r.member_id "
+                    "WHERE r.kind IN ('staff', 'member_ok') AND (r.status = 'pending' OR r.decided_at >= ?) "
+                    "ORDER BY r.status <> 'pending', r.asked_at DESC LIMIT 300", (db.now() - timedelta(days=30),))
+    org.family_states([r["member_id"] for r in rows])
+    _staff_rows([r["asked_by"] for r in rows] + [r["decided_by"] for r in rows])
+    rows = [r for r in rows if mine is None or r["asked_by"] == me["id"] or org.family_state(r["member_id"]) in mine]
+    can = {r["id"] for r in org.waiting_for(me)}
+    for r in rows:
+        r["what"] = ("New family" if r["kind"] == "member_ok" else
+                     org.STAFF_POSTS.get(r["proposed_level"] or "pedda", "") + (f" · {r['proposed_area']}" if r["proposed_area"] else ""))
+        r["by"] = _asker_title(r["asked_by"])
+        r["decider"] = _asker_title(r["decided_by"]) if r["decided_by"] else ""
+        r["steps"] = org.steps_for(r)
+        r["mine"] = r["id"] in can
+    waiting = [r for r in rows if r["mine"] and r["status"] == "pending"]
+    moving = [r for r in rows if r["status"] == "pending" and not r["mine"]]
+    done = [r for r in rows if r["status"] != "pending"][:20]
+    stats = {"rm": len(team["region"]), "sc": len(team["state"]), "mm": len(team["pedda"]),
+             "families": sum(p["families"] or 0 for lvl in team.values() for p in lvl),
+             "quiet": sum(1 for lvl in team.values() for p in lvl
+                          if not p["last_login_at"] or str(p["last_login_at"]) < str(db.now() - timedelta(days=7)))}
+    if not me.get("staff_level") and me["role"] < db.ROLE_SUPER:
+        stats["families"] = db.scalar("SELECT COUNT(*) FROM pk_users WHERE admin_id = ? AND role = 1", (me["id"],)) or 0
+    return render_template("admin/team_home.html", team=team, waiting=waiting, moving=moving, done=done, stats=stats,
+                           chain=org.staff_chain(), posts=org.CHAIN_POSTS, stages=org.STAGE_NAMES, week_ago=str(db.now() - timedelta(days=7)))
+
+
+TRAINING = [("family", "Family", "How a family uses PKBS - search, interests, messages, Premium, wedding plan, safety.", "👪"),
+            ("matchmaker", "Matchmaker", "Daily work: my work, home visit and checks, the private log, photos, reports, calls.", "🙏"),
+            ("state", "State Coordinator", "Your approvals, your Matchmakers, your state's families, staff appointments.", "📍"),
+            ("region", "Regional Manager", "Your region's team, requests that pass up, empty states, new staff posts.", "🧭")]
+
+
+@bp.route("/team/training")
+@portal_required("team")
+def team_training():
+    """D121 Team Portal > Training: the four training videos (Family, Matchmaker, State Coordinator, Regional Manager).
+    Everyone sees all four; the video for the person's own post is shown first and marked 'Your role'."""
+    me = current_user()
+    own = "region" if me.get("staff_level") == "region" else "state" if me.get("staff_level") == "state" else \
+          None if me["role"] >= db.ROLE_SUPER else "matchmaker"
+    vids = sorted(TRAINING, key=lambda v: v[0] != own)
+    return render_template("admin/training.html", vids=vids, own=own)
 
 
 @bp.route("/staff-role/<int:uid>", methods=["POST"])
@@ -1216,6 +1394,272 @@ def organization(region=None, state=None):
     return render_template("admin/organization.html", view=view, top_region=top_region, top_state=top_state)
 
 
+# ---------- D114: Finance portal (Super Admin) ----------
+INCOME_CATS = ["Premium", "Home-visit fee", "Vendor commission", "Vendor featured listing", "Other income"]
+REFUND_CAT = "Refund"
+EXPENSE_CATS = ["Refund", "Staff pay (MM, SC, RM)", "Hosting (Render)", "Database (Aiven)", "Email (Resend)",
+                "Payment fees (Stripe)", "Phone / SMS", "Marketing", "Events / meetups", "Legal / accounting",
+                "Office / travel", "Taxes", "Other expense"]
+
+
+def _money(c) -> str:
+    return f"${(c or 0) / 100:,.2f}"
+
+
+@bp.route("/finance", methods=["GET", "POST"])
+@portal_required("finance")
+def finance():
+    """Money in and out for a year: totals, month by month, by category, the commission still to collect, members
+    growth, and the ledger itself - Stripe payments arrive by themselves, everything else (bank deposits, staff pay,
+    Render / Aiven bills ...) is typed in; "In bank" is ticked once it shows on the bank statement."""
+    me = current_user()
+    year = request.args.get("year", type=int) or db.now().year
+    if request.method == "POST":
+        act = request.form.get("action")
+        if act == "add":
+            d, cat = request.form.get("direction"), request.form.get("category", "")
+            try:
+                cents = round(float(request.form.get("amount") or 0) * 100)
+            except ValueError:
+                cents = 0
+            day = request.form.get("entry_date") or db.now().date().isoformat()
+            if d not in ("in", "out") or cat not in (INCOME_CATS if d == "in" else EXPENSE_CATS) or cents <= 0:
+                flash("Please choose money in or out, a category that fits, and an amount.")
+            else:
+                db.execute("INSERT INTO pk_ledger (entry_date, direction, category, amount_cents, description, source, ref, "
+                           "lead_id, in_bank, added_by, created_at) VALUES (?, ?, ?, ?, ?, 'manual', ?, ?, ?, ?, ?)",
+                           (day[:10], d, cat, cents, (request.form.get("description") or "").strip()[:300] or None,
+                            (request.form.get("ref") or "").strip()[:120] or None, request.form.get("lead_id", type=int),
+                            1 if request.form.get("in_bank") else 0, me["id"], db.now()))
+                flash("Added to the ledger.")
+        elif act == "bank":
+            db.execute("UPDATE pk_ledger SET in_bank = 1 - in_bank WHERE id = ?", (request.form.get("id", type=int),))
+        elif act == "delete":
+            db.execute("DELETE FROM pk_ledger WHERE id = ? AND source = 'manual'", (request.form.get("id", type=int),))
+            flash("Removed.")
+        elif act == "commission":                       # a booked lead's commission has been paid by the business
+            lead = db.query("SELECT l.*, v.name AS vendor_name FROM pk_vendor_leads l LEFT JOIN pk_vendors v ON v.id = l.vendor_id "
+                            "WHERE l.id = ?", (request.form.get("lead_id", type=int),), one=True)
+            if lead and lead["commission"] and not db.scalar("SELECT COUNT(*) AS n FROM pk_ledger WHERE lead_id = ?", (lead["id"],)):
+                db.execute("INSERT INTO pk_ledger (entry_date, direction, category, amount_cents, description, source, vendor_id, "
+                           "lead_id, added_by, created_at) VALUES (?, 'in', 'Vendor commission', ?, ?, 'manual', ?, ?, ?, ?)",
+                           (db.now().date().isoformat(), int(lead["commission"]) * 100,
+                            f"Commission from {lead['vendor_name'] or 'vendor'} ({lead['name']})", lead["vendor_id"], lead["id"],
+                            me["id"], db.now()))
+                flash("Commission recorded as received.")
+        return redirect(url_for("admin.finance", year=year) + "#ledger")
+
+    rows = db.query("SELECT l.*, p.first_name, p.last_name, v.name AS vendor_name FROM pk_ledger l "
+                    "LEFT JOIN pk_profiles p ON p.user_id = l.user_id LEFT JOIN pk_vendors v ON v.id = l.vendor_id "
+                    "WHERE l.entry_date >= ? AND l.entry_date < ? ORDER BY l.entry_date DESC, l.id DESC",
+                    (f"{year}-01-01", f"{year + 1}-01-01"))
+    months = [{"m": m, "in": 0, "out": 0} for m in range(1, 13)]
+    cats_in, cats_out = {}, {}
+    for r in rows:
+        m = int(str(r["entry_date"])[5:7])
+        months[m - 1][r["direction"]] += r["amount_cents"]
+        (cats_in if r["direction"] == "in" else cats_out)[r["category"]] = \
+            (cats_in if r["direction"] == "in" else cats_out).get(r["category"], 0) + r["amount_cents"]
+    tin, tout = sum(x["in"] for x in months), sum(x["out"] for x in months)
+    this_m = db.now().month if year == db.now().year else 12
+    not_in_bank = sum(r["amount_cents"] for r in rows if r["direction"] == "in" and not r["in_bank"])
+    # commission: booked leads, expected vs already received
+    booked = db.query("SELECT l.id, l.name, l.amount, l.commission, l.updated_at, v.name AS vendor_name, "
+                      "(SELECT COUNT(*) FROM pk_ledger g WHERE g.lead_id = l.id) AS paid FROM pk_vendor_leads l "
+                      "LEFT JOIN pk_vendors v ON v.id = l.vendor_id WHERE l.status = 'booked' ORDER BY l.updated_at DESC LIMIT 100")
+    owed = [b for b in booked if b["commission"] and not b["paid"]]
+    joined = {int(str(r["m"])[5:7]): r["n"] for r in db.query(
+        "SELECT SUBSTR(CAST(created_at AS CHAR), 1, 7) AS m, COUNT(*) AS n FROM pk_users WHERE role = 1 AND created_at >= ? "
+        "AND created_at < ? GROUP BY SUBSTR(CAST(created_at AS CHAR), 1, 7)", (f"{year}-01-01", f"{year + 1}-01-01"))}
+    people = db.query("SELECT (SELECT COUNT(*) FROM pk_users WHERE role = 1) AS members, "
+                      "(SELECT COUNT(*) FROM pk_users WHERE role = 1 AND plan = 'premium') AS premium, "
+                      "(SELECT COUNT(*) FROM pk_users WHERE visit_paid_at IS NOT NULL) AS visit_paid, "
+                      "(SELECT COUNT(*) FROM pk_planners) AS planners", one=True)
+    payers = len({r["user_id"] for r in rows if r["direction"] == "in" and r["user_id"]})
+    years = sorted({int(str(r["y"])[:4]) for r in db.query("SELECT MIN(entry_date) AS y FROM pk_ledger") if r["y"]} | {db.now().year})
+    years = list(range(min(years), db.now().year + 1))
+    # D114b: the deeper views - plans & coupons, refunds, payouts, regions, staff scorecard, vendor commissions, alerts
+    y0, y1 = f"{year}-01-01", f"{year + 1}-01-01"
+    plans = {}
+    for r in rows:
+        if r["direction"] == "in" and r["category"] == "Premium":
+            key = (r["description"] or "Premium").replace("Premium ", "")
+            price = r["amount_cents"] // 100
+            label = f"{key} · {'Founding' if price in (49, 69, 109) else 'Regular'} ${price}"
+            plans.setdefault(label, [0, 0])
+            plans[label][0] += 1
+            plans[label][1] += r["amount_cents"]
+    refunds = [r for r in rows if r["direction"] == "out" and r["category"] == "Refund"]
+    region_in = {}
+    states = {x["user_id"]: x["state"] for x in db.query(
+        "SELECT l.user_id, p.state FROM pk_ledger l JOIN pk_profiles p ON p.user_id = l.user_id WHERE l.entry_date >= ? AND l.entry_date < ?",
+        (y0, y1))}
+    vstates = {x["id"]: x["state"] for x in db.query("SELECT id, state FROM pk_vendors WHERE id IN (SELECT vendor_id FROM pk_ledger "
+                                                      "WHERE vendor_id IS NOT NULL AND entry_date >= ? AND entry_date < ?)", (y0, y1))}
+    for r in rows:
+        if r["direction"] == "in":
+            st = states.get(r["user_id"]) or vstates.get(r["vendor_id"])
+            reg = org.region_of(st) or "Not linked"
+            region_in[reg] = region_in.get(reg, 0) + r["amount_cents"]
+    staff = db.query(
+        "SELECT u.id, u.staff_level, u.staff_area, p.first_name, p.last_name, p.state, "
+        "(SELECT COUNT(*) FROM pk_users m WHERE m.admin_id = u.id AND m.role = 1) AS members, "
+        "(SELECT COUNT(*) FROM pk_profiles v WHERE v.visited_by = u.id AND v.visited_at >= ? AND v.visited_at < ?) AS visits, "
+        "(SELECT COUNT(*) FROM pk_requests q WHERE q.decided_by = u.id AND q.decided_at >= ? AND q.decided_at < ?) AS decided, "
+        "(SELECT COUNT(*) FROM pk_vendor_leads l WHERE l.handled_by = u.id AND l.status = 'booked') AS booked "
+        "FROM pk_users u LEFT JOIN pk_profiles p ON p.user_id = u.id WHERE u.role = 2 AND u.is_active = 1", (y0, y1, y0, y1))
+    wed = org.wedding_counts()["admin"]
+    for x in staff:
+        x["weddings"] = wed.get(x["id"], {}).get("done", 0)
+        x["post"] = org.short_title(x["staff_level"], x["staff_area"] or x["state"])
+        x["score"] = x["visits"] * 3 + x["weddings"] * 10 + x["decided"] + x["booked"] * 2
+    staff.sort(key=lambda x: -x["score"])
+    vend = db.query("SELECT v.id, v.name, v.kind, v.state, v.commission_pct, COUNT(l.id) AS leads, "
+                    "SUM(CASE WHEN l.status = 'booked' THEN 1 ELSE 0 END) AS booked, "
+                    "COALESCE(SUM(CASE WHEN l.status = 'booked' THEN l.commission ELSE 0 END), 0) AS due "
+                    "FROM pk_vendors v JOIN pk_vendor_leads l ON l.vendor_id = v.id GROUP BY v.id, v.name, v.kind, v.state, v.commission_pct "
+                    "ORDER BY due DESC LIMIT 40")
+    got = {x["vendor_id"]: x["n"] for x in db.query("SELECT vendor_id, SUM(amount_cents) AS n FROM pk_ledger WHERE category = "
+                                                      "'Vendor commission' AND vendor_id IS NOT NULL GROUP BY vendor_id")}
+    for v in vend:
+        v["received"] = (got.get(v["id"]) or 0) // 100
+    late_bank = sum(1 for r in rows if r["direction"] == "in" and not r["in_bank"] and str(r["entry_date"])[:10]
+                    < (db.now().date() - timedelta(days=7)).isoformat())
+    fin_alerts = []
+    if late_bank:
+        fin_alerts.append(f"{late_bank} payments older than 7 days are still not ticked 'In bank' - check the Stripe payouts.")
+    if owed:
+        fin_alerts.append(f"{len(owed)} booked vendor leads still owe PKBS commission ({_money(sum(b['commission'] for b in owed) * 100)}).")
+    if tout > tin:
+        fin_alerts.append(f"Money out is higher than money in for {year} so far.")
+    tab = request.args.get("tab", "overview")
+    return render_template("admin/finance.html", year=year, years=years, rows=rows, months=months, cats_in=cats_in,
+                           plans=sorted(plans.items(), key=lambda x: -x[1][1]), refunds=refunds, region_in=region_in,
+                           staff=staff[:60], vend=vend, fin_alerts=fin_alerts, tab=tab,
+                           cats_out=cats_out, tin=tin, tout=tout, month_in=months[this_m - 1]["in"], not_in_bank=not_in_bank,
+                           owed=owed, owed_total=sum(b["commission"] for b in owed) * 100, joined=joined, people=people,
+                           payers=payers, money=_money, income_cats=INCOME_CATS, expense_cats=EXPENSE_CATS)
+
+
+@bp.route("/finance/ledger.csv")
+@portal_required("finance")
+def finance_csv():
+    """The year's ledger as a CSV file (for the accountant / taxes)."""
+    import csv
+    import io
+    year = request.args.get("year", type=int) or db.now().year
+    rows = db.query("SELECT entry_date, direction, category, amount_cents, description, source, ref, in_bank FROM pk_ledger "
+                    "WHERE entry_date >= ? AND entry_date < ? ORDER BY entry_date, id", (f"{year}-01-01", f"{year + 1}-01-01"))
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["Date", "In/Out", "Category", "Amount (USD)", "Description", "Source", "Reference", "In bank"])
+    for r in rows:
+        w.writerow([str(r["entry_date"])[:10], r["direction"], r["category"], f"{r['amount_cents'] / 100:.2f}",
+                    r["description"] or "", r["source"], r["ref"] or "", "yes" if r["in_bank"] else "no"])
+    return Response(out.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename=PKBS_ledger_{year}.csv"})
+
+
+# ---------- D117: System Health, AI Portal, Site Management ----------
+@bp.route("/system")
+@portal_required("health")
+def system():
+    """System Health portal: health checks, database size and biggest tables, sign-ups and logins for 30 days."""
+    return render_template("admin/system.html", checks=health.checks(), dbs=health.db_stats(), days=health.daily())
+
+
+@bp.route("/ai")
+@bp.route("/ai/<section>")
+@portal_required("ai")
+def ai(section="weekly"):
+    """AI Portal (D118): seven smart summaries, each its own page - Trends, Smart alerts, Better matches, Profile helper,
+    Fake profile check, Vendor upsell, Weekly summary. Worked out from the site's own data (no outside AI service)."""
+    if section not in insights.SECTIONS:
+        abort(404)
+    return render_template("admin/ai.html", section=section, sections=insights.SECTIONS, d=insights.BUILD[section]())
+
+
+@bp.route("/site", methods=["GET", "POST"])
+@role_required(db.ROLE_SUPER)
+def site():
+    """Site Management (Super Admin only): which portals each staff member may open. Nobody chosen = the defaults of
+    their level (Regional Manager / State Coordinator: Overview, Member, Team, Wedding; Matchmaker: Overview, Member,
+    Wedding)."""
+    me = current_user()
+    if request.method == "POST" and request.form.get("action") == "chain":   # D119: who approves new staff
+        org.save_staff_chain({k: request.form.getlist(f"chain_{k}") for k in org.CHAIN_POSTS}, me["id"])
+        flash("Staff approvals saved.")
+        return redirect(url_for("admin.site") + "#chain")
+    if request.method == "POST":
+        uid = request.form.get("uid", type=int)
+        if request.form.get("action") == "reset":
+            db.execute("DELETE FROM pk_portal_access WHERE user_id = ?", (uid,))
+            flash("Back to the defaults for their level.")
+        else:
+            portals.save(uid, request.form.getlist("portal"), me["id"])
+            flash("Portals saved.")
+        return redirect(url_for("admin.site", level=request.args.get("level", "")) + f"#u{uid}")
+    level = request.args.get("level") or "senior"
+    where = {"region": "u.staff_level = 'region'", "state": "u.staff_level = 'state'",
+             "pedda": "(u.staff_level IS NULL OR u.staff_level = '')", "senior": "u.staff_level IN ('region', 'state')"}
+    rows = db.query("SELECT u.id, u.email, u.staff_level, u.staff_area, u.can_geo, p.first_name, p.last_name, p.state FROM pk_users u "
+                    "LEFT JOIN pk_profiles p ON p.user_id = u.id WHERE u.role = 2 AND u.is_active = 1 AND "
+                    + where.get(level, where["senior"]) + " ORDER BY u.staff_level, u.staff_area, p.first_name LIMIT 400")
+    saved = {}
+    for r in db.query("SELECT user_id, portal FROM pk_portal_access"):
+        saved.setdefault(r["user_id"], set()).add(r["portal"])
+    for r in rows:
+        r["custom"] = r["id"] in saved
+        r["has"] = portals.allowed(dict(r, role=2)) if not r["custom"] else (saved[r["id"]] - {"_set"}) | ({"geo"} if r["can_geo"] else set())
+        g.pop("_pk_portals", None)
+        r["post"] = org.short_title(r["staff_level"], r["staff_area"] or r["state"])
+    return render_template("admin/site.html", rows=rows, level=level, grantable=portals.GRANTABLE, all=portals.PORTALS,
+                           chain=org.staff_chain(), posts=org.CHAIN_POSTS, stages=org.STAGE_NAMES)
+
+
+# ---------- D111: quote requests to wedding businesses (from the public Wedding services page) ----------
+LEAD_STATUS = ["new", "contacted", "booked", "lost"]
+
+
+@bp.route("/leads", methods=["GET", "POST"])
+@role_required(db.ROLE_ADMIN)
+def vendor_leads():
+    """Every "Get a quote" request: follow it up (new / contacted / booked / lost); when booked, the booking amount and
+    PKBS commission (the business's commission % if the Super Admin set one). Staff see their own area's requests."""
+    me = current_user()
+    mine = org.area_states(me) if (me["role"] >= db.ROLE_SUPER or me.get("staff_level")) else None
+    if me["role"] < db.ROLE_SUPER and not me.get("staff_level"):
+        p = members.profile(me["id"])
+        mine = [p["state"]] if p and p.get("state") else []           # a Matchmaker: their own state
+    if request.method == "POST":
+        lid = request.form.get("lead", type=int)
+        lead = db.query("SELECT l.*, v.commission_pct FROM pk_vendor_leads l LEFT JOIN pk_vendors v ON v.id = l.vendor_id "
+                        "WHERE l.id = ?", (lid,), one=True)
+        if not lead or (mine is not None and lead["state"] not in mine):
+            abort(404)
+        status = request.form.get("status") if request.form.get("status") in LEAD_STATUS else lead["status"]
+        amount = request.form.get("amount", type=int)
+        commission = request.form.get("commission", type=int)
+        if status == "booked" and amount and not commission and lead["commission_pct"]:
+            commission = round(amount * lead["commission_pct"] / 100)
+        db.execute("UPDATE pk_vendor_leads SET status = ?, amount = ?, commission = ?, handled_by = ?, updated_at = ? WHERE id = ?",
+                   (status, amount if amount and amount > 0 else None, commission if commission and commission >= 0 else None,
+                    me["id"], db.now(), lid))
+        flash("Saved.")
+        return redirect(url_for("admin.vendor_leads", status=request.args.get("status", "")) + f"#l{lid}")
+    want = request.args.get("status")
+    rows = db.query("SELECT l.*, v.name AS vendor_name, v.kind, v.commission_pct FROM pk_vendor_leads l "
+                    "LEFT JOIN pk_vendors v ON v.id = l.vendor_id ORDER BY l.created_at DESC LIMIT 500")
+    rows = [r for r in rows if mine is None or r["state"] in mine]
+    counts = {s: sum(1 for r in rows if r["status"] == s) for s in LEAD_STATUS}
+    money = {"booked": sum(r["amount"] or 0 for r in rows if r["status"] == "booked"),
+             "commission": sum(r["commission"] or 0 for r in rows if r["status"] == "booked")}
+    shown = [r for r in rows if not want or r["status"] == want]
+    handlers = _staff_names({r["handled_by"] for r in shown} - {None})
+    return render_template("admin/leads.html", rows=shown, counts=counts, money=money, want=want, statuses=LEAD_STATUS,
+                           handlers=handlers)
+
+
 @bp.route("/weddings")
 @role_required(db.ROLE_ADMIN)
 def weddings_list():
@@ -1269,7 +1713,7 @@ def wedding_detail(sid):
                            vendors=vendors, helpers=helpers, kinds=WEDDING_SERVICE_KINDS)
 
 
-WEDDING_SERVICE_KINDS = ["Hall", "Decorator", "Caterer", "Photographer", "Priest", "Mehendi", "Music", "Other"]
+WEDDING_SERVICE_KINDS = choices.VENDOR_KINDS
 
 
 @bp.route("/weddings/<int:sid>/services", methods=["POST"])

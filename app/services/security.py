@@ -153,6 +153,7 @@ def init_app(app):
     @app.before_request
     def _before():
         g.pop("user", None)          # look up the logged-in member fresh for every request
+        g.pop("planner", None)       # and the Wedding Plan account (D112)
         _check_csrf()
 
     @app.after_request

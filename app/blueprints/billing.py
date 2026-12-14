@@ -142,6 +142,13 @@ def _apply_session(s: dict) -> bool:
         add_premium(int(uid), int(months), "Stripe")
     db.execute("INSERT INTO pk_audit (actor_id, action, target_id, details, created_at) VALUES (?, 'stripe_paid', ?, ?, ?)",
                (int(uid), int(uid), s["id"], db.now()))
+    # D114: the money goes into the finance ledger by itself (Stripe pays it out to the bank a few days later)
+    cents = int(s.get("amount_total") or 0)
+    if cents and not db.scalar("SELECT COUNT(*) AS n FROM pk_ledger WHERE ref = ?", (s["id"],)):
+        db.execute("INSERT INTO pk_ledger (entry_date, direction, category, amount_cents, description, source, ref, user_id, "
+                   "created_at) VALUES (?, 'in', ?, ?, ?, 'stripe', ?, ?, ?)",
+                   (db.now().date().isoformat(), "Home-visit fee" if kind == "visit" else "Premium",
+                    cents, "Home-visit fee" if kind == "visit" else f"Premium {months} months", s["id"], int(uid), db.now()))
     return True
 
 

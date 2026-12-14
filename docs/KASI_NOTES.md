@@ -27,6 +27,13 @@ Suresh garu on PKBS. Paste or attach this file at the start of a new chat. No pa
 - Test data (D87): member0001-0010 = new families ($50 visit fee, not visited; 0001-0005 have fee requests in Needs your approval). member0011-0020 = cleared and free (Premium payment test). member0001's matchmaker is admin013 in the last local load.
 - Tests: `python -m pytest -q` (69 on 11 Dec 2026). PDF: `python scripts\build_requirements_pdf.py`.
 - Audio guide: `powershell -ExecutionPolicy Bypass -File scripts\make_audio_guide.ps1`.
+- **Every build that changes pages (D122, Suresh garu asked: manuals and training videos must always stay current):**
+  1. Manuals: `python scripts/make_manuals.py` (Render also rebuilds them on every deploy: `make_manuals.py --build`).
+  2. Training videos: run the site on port 5077 with test data -> `node scripts/training/capture.js` ->
+     `python3 scripts/training/build_videos.py` -> copy `out/training_*.mp4` to `app/static/video/`.
+     Update `scenes.json` captions when a screen's job changes. Voice: build_videos.py writes `narration.json`;
+     if the words changed, Suresh garu runs `make_training_voice.ps1` (Windows male voice) and the new
+     `voice\*.wav` files are staged back and the videos rebuilt. Voice files are kept out of git.
 
 ## Decided on 11 Dec 2026
 - Matchmaker pay: monthly commission on their families' Premium + a marriage bonus (amounts open).

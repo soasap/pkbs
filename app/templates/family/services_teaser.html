@@ -1,0 +1,18 @@
+{# D116: Wedding services for visitors - what PKBS has (counts by kind, no names) and a free sign-up. The list itself
+   is for signed-in families (members or Wedding Plan accounts). #}
+{% extends "base.html" %}{% block title %}Wedding services{% endblock %}
+{% block content %}
+<h1>{{ t('Wedding services') }}</h1>
+<div class="card wed-hero">
+  <h2 style="margin-top:0">{{ t('Planning a Telugu wedding in the US?') }}</h2>
+  <p>{{ '{:,}'.format(total) }} {{ t('wedding businesses in') }} {{ n_states }} {{ t('states - halls, priests, caterers, decorators, photographers and more. Many visited and verified by a PKBS matchmaker.') }}</p>
+  <p class="row" style="gap:10px">
+    <a class="btn gold" href="{{ url_for('auth.join', mode='plan') }}">{{ t('Plan my wedding - join free') }}</a>
+    <a class="btn line" href="{{ url_for('auth.login', mode='plan', next=url_for('family.services')) }}">{{ t('Log in') }}</a></p>
+  <p class="small muted">{{ t('Free for families. Your checklist, budget and free quotes in one place. No matchmaking profile needed.') }}</p>
+</div>
+<div class="fam-grid" style="margin-top:14px">
+  {% for k in kinds if counts.get(k) %}<div class="card fam-card"><span class="k">{{ C.VENDOR_KIND_LABELS.get(k, k) }}</span><h3>{{ counts[k] }}</h3><p class="small muted">{{ t('businesses') }}</p></div>{% endfor %}
+</div>
+<p class="small" style="margin-top:14px"><a href="{{ url_for('family.vendor_join') }}">{{ t('Run a wedding business? List it here.') }}</a></p>
+{% endblock %}

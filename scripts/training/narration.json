@@ -1,0 +1,166 @@
+[
+ {
+  "file": "family_00",
+  "text": "Welcome to P K B S. Family training. Using PKBS as a family."
+ },
+ {
+  "file": "family_01",
+  "text": "Your home page: today's steps, new matches, messages and your Matchmaker's name."
+ },
+ {
+  "file": "family_02",
+  "text": "Search: filter by age, state, job and heritage. Only families P K B S has checked appear."
+ },
+ {
+  "file": "family_03",
+  "text": "Open a profile: photos, family details and the green 'Checked by P K B S' ticks."
+ },
+ {
+  "file": "family_04",
+  "text": "Send an interest. When both families say yes, you can message each other."
+ },
+ {
+  "file": "family_05",
+  "text": "Messages: talk safely inside P K B S. Never send money, passwords or ID copies."
+ },
+ {
+  "file": "family_06",
+  "text": "Shortlist the families you like, to look at again later."
+ },
+ {
+  "file": "family_07",
+  "text": "Premium: see who viewed you and get more contacts. Payment is safe with Stripe."
+ },
+ {
+  "file": "family_08",
+  "text": "Engaged? 'My wedding plan' keeps your checklist, budget and wedding-business quotes."
+ },
+ {
+  "file": "family_09",
+  "text": "Settings: privacy, password and two-step login. Keep your account to yourself."
+ },
+ {
+  "file": "family_10",
+  "text": "Something feels wrong? Report the profile. A Matchmaker looks at every report."
+ },
+ {
+  "file": "family_99",
+  "text": "Thank you. Read your full manual under Manuals in the left menu. Questions? Ask your Matchmaker."
+ },
+ {
+  "file": "matchmaker_00",
+  "text": "Welcome to P K B S. Matchmaker training. Your daily work as a Matchmaker."
+ },
+ {
+  "file": "matchmaker_01",
+  "text": "Start every day at 'My work': your families, visits due and calls to make."
+ },
+ {
+  "file": "matchmaker_02",
+  "text": "My members: every family you look after, with their step and last contact."
+ },
+ {
+  "file": "matchmaker_03",
+  "text": "On a family's profile: book the home visit, then tick each check you saw with your own eyes."
+ },
+ {
+  "file": "matchmaker_04",
+  "text": "Write every call and visit in the private log. Never type ID or visa numbers."
+ },
+ {
+  "file": "matchmaker_05",
+  "text": "New profiles waiting for a check: approve, or ask the family to fix something."
+ },
+ {
+  "file": "matchmaker_06",
+  "text": "Member photos: approve only real, decent photos of the person."
+ },
+ {
+  "file": "matchmaker_07",
+  "text": "Reported profiles: look, talk to the family, and act quickly."
+ },
+ {
+  "file": "matchmaker_08",
+  "text": "Calls: phone families from P K B S; the call goes into the log."
+ },
+ {
+  "file": "matchmaker_09",
+  "text": "Team Portal: after your checks, the family waits for your State Coordinator's yes."
+ },
+ {
+  "file": "matchmaker_99",
+  "text": "Thank you. Read your full manual under Manuals in the left menu. Questions? Ask your State Coordinator."
+ },
+ {
+  "file": "state_00",
+  "text": "Welcome to P K B S. State Coordinator training. Leading the Matchmakers of your state."
+ },
+ {
+  "file": "state_01",
+  "text": "My team: your Matchmakers, how many families each has, and who has gone quiet."
+ },
+ {
+  "file": "state_02",
+  "text": "Your approval: new families after checks, fee requests and new Matchmakers. Decide within 48 hours."
+ },
+ {
+  "file": "state_03",
+  "text": "My area: every family in your state, and who looks after them."
+ },
+ {
+  "file": "state_04",
+  "text": "Org chart: your state, its Matchmakers and their families."
+ },
+ {
+  "file": "state_05",
+  "text": "Staff appointments: a new Matchmaker needs your yes, then the Regional Manager's."
+ },
+ {
+  "file": "state_06",
+  "text": "Wedding Portal: engaged couples and weddings in your state, and the services they booked."
+ },
+ {
+  "file": "state_07",
+  "text": "You can do any Matchmaker's work too - step in when someone is away."
+ },
+ {
+  "file": "state_99",
+  "text": "Thank you. Read your full manual under Manuals in the left menu. Questions? Ask your Regional Manager."
+ },
+ {
+  "file": "region_00",
+  "text": "Welcome to P K B S. Regional Manager training. Running your region."
+ },
+ {
+  "file": "region_01",
+  "text": "My team: every State Coordinator and Matchmaker in your region, active or quiet."
+ },
+ {
+  "file": "region_02",
+  "text": "Requests come to you when a State Coordinator is missing or slow (48 hours)."
+ },
+ {
+  "file": "region_03",
+  "text": "Org chart of your region: empty states stand out - find a State Coordinator for them."
+ },
+ {
+  "file": "region_04",
+  "text": "State Coordinators: call them, check their activity and families."
+ },
+ {
+  "file": "region_05",
+  "text": "New Matchmakers need the SC and your yes. New SCs and RMs go to the Super Admin."
+ },
+ {
+  "file": "region_06",
+  "text": "Every family in your region, by state."
+ },
+ {
+  "file": "region_07",
+  "text": "Weddings and wedding services in your region."
+ },
+ {
+  "file": "region_99",
+  "text": "Thank you. Read your full manual under Manuals in the left menu. Questions? Ask the Super Admin."
+ }
+]

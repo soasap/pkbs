@@ -1,0 +1,136 @@
+{# D114: Finance portal (Super Admin). Totals for the year, month-by-month money in / out, income and expenses by
+   category, commission still owed by businesses, members and payers, and the ledger (Stripe payments arrive by
+   themselves; bank deposits, staff pay, Render / Aiven bills ... are typed in). "In bank" = seen on the statement. #}
+{% extends "base.html" %}{% block title %}Finance{% endblock %}
+{% block content %}
+<h1>💰 Finance</h1>
+<nav class="tabs ov-tabs">{% for y in years %}<a class="{{ 'on' if y == year }}" href="{{ url_for('admin.finance', year=y, tab=tab) }}">{{ y }}</a>{% endfor %}
+  <a href="{{ url_for('admin.finance_csv', year=year) }}">⬇ Year-end CSV (accountant / CPA)</a>
+  <a href="javascript:window.print()">🖨 Year-end report (print / PDF)</a></nav>
+<nav class="tabs ov-tabs">{% for k, label in [('overview', '📈 Overview'), ('plans', '👑 Plans & coupons'), ('regions', '🗺️ By region'), ('staff', '🏅 Staff scorecard'), ('vendors', '🤝 Vendor commissions'), ('refunds', '↩️ Refunds & payouts')] %}
+  <a class="{{ 'on' if k == tab }}" href="{{ url_for('admin.finance', year=year, tab=k) }}">{{ label }}</a>{% endfor %}</nav>
+{% if fin_alerts %}<div class="card fin-alert">{% for a in fin_alerts %}<div>🚨 {{ a }}</div>{% endfor %}</div>{% endif %}
+
+{% if tab == 'plans' %}
+<section class="card"><b>Premium by plan · {{ year }}</b> <span class="small muted">· founding prices ($49 / $69 / $109) shown apart from regular ones</span>
+  <table class="table small org-table"><tr><th>Plan</th><th>Payments</th><th>Money</th></tr>
+  {% for label, v in plans %}<tr><td>{{ label }}</td><td>{{ v[0] }}</td><td><b class="pos">{{ money(v[1]) }}</b></td></tr>
+  {% else %}<tr><td colspan="3" class="muted">No Premium payments this year.</td></tr>{% endfor %}</table></section>
+{% elif tab == 'regions' %}
+<section class="card"><b>Money in by region · {{ year }}</b> <span class="small muted">· from the member's or business's state</span>
+  {% set mr = (region_in.values()|max) if region_in else 1 %}
+  {% for reg, c in region_in|dictsort(by='value', reverse=true) %}<div class="ov-row slim static"><span class="ov-label">{{ reg }}</span>
+    <span class="ov-track"><span class="ov-bar" style="width:{{ (c / mr * 100)|round(1) }}%;background:#16a34a"></span></span><span class="ov-num">{{ money(c) }}</span></div>{% endfor %}
+</section>
+{% elif tab == 'staff' %}
+<section class="card" style="overflow-x:auto"><b>Staff scorecard · {{ year }}</b> <span class="small muted">· score = home visits × 3 + weddings × 10 + approvals decided + vendor bookings × 2</span>
+  <table class="table small org-table"><tr><th>#</th><th>Name</th><th>Post</th><th>Members</th><th>Home visits</th><th>Approvals decided</th><th>Weddings</th><th>Vendor bookings</th><th>Score</th></tr>
+  {% for x in staff %}<tr><td>{{ loop.index }}</td><td><a href="{{ url_for('profile.view', uid=x.id) }}">{{ x.first_name or '' }} {{ x.last_name or '' }}</a></td><td>{{ x.post }}</td>
+    <td>{{ x.members }}</td><td>{{ x.visits }}</td><td>{{ x.decided }}</td><td>{{ x.weddings }}</td><td>{{ x.booked }}</td><td><b>{{ x.score }}</b></td></tr>{% endfor %}</table></section>
+{% elif tab == 'vendors' %}
+<section class="card" style="overflow-x:auto"><b>Vendor commissions</b> <span class="small muted">· quote requests, bookings, commission due and received</span>
+  <table class="table small org-table"><tr><th>Business</th><th>Kind</th><th>State</th><th>%</th><th>Requests</th><th>Booked</th><th>Due</th><th>Received</th><th>Still owed</th></tr>
+  {% for v in vend %}<tr><td>{{ v.name }}</td><td>{{ v.kind }}</td><td>{{ v.state or '' }}</td><td>{{ (v.commission_pct ~ '%') if v.commission_pct else '—' }}</td>
+    <td>{{ v.leads }}</td><td>{{ v.booked }}</td><td>${{ '{:,}'.format(v.due or 0) }}</td><td>${{ '{:,}'.format(v.received) }}</td>
+    <td><b class="{{ 'neg' if (v.due or 0) > v.received }}">${{ '{:,}'.format([(v.due or 0) - v.received, 0]|max) }}</b></td></tr>
+  {% else %}<tr><td colspan="9" class="muted">No vendor leads yet.</td></tr>{% endfor %}</table></section>
+{% elif tab == 'refunds' %}
+<div class="ov-grid">
+  <section class="card"><b>Refunds · {{ year }}</b> <span class="small muted">· type them in as Money out → Refund</span>
+    <table class="table small org-table"><tr><th>Date</th><th>Amount</th><th>What</th></tr>
+    {% for r in refunds %}<tr><td>{{ (r.entry_date|string)[:10] }}</td><td class="neg">{{ money(r.amount_cents) }}</td><td>{{ r.description or '' }}</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">No refunds.</td></tr>{% endfor %}</table></section>
+  <section class="card"><b>Stripe → bank</b>
+    <p class="small">Stripe pays card money out to the bank a few days later. Tick "In bank" in the ledger when it shows on the
+      statement; what is left here is money still on its way.</p>
+    <div class="fin-kpis" style="grid-template-columns:1fr 1fr"><div class="card"><small>Not yet in the bank</small><h2>{{ money(not_in_bank) }}</h2></div>
+      <div class="card"><small>In the bank</small><h2>{{ money(tin - not_in_bank) }}</h2></div></div></section>
+</div>
+{% else %}
+
+<div class="fin-kpis">
+  <div class="card"><small>Money in · {{ year }}</small><h2 class="pos">{{ money(tin) }}</h2></div>
+  <div class="card"><small>Money out · {{ year }}</small><h2 class="neg">{{ money(tout) }}</h2></div>
+  <div class="card"><small>Net (profit)</small><h2 class="{{ 'pos' if tin >= tout else 'neg' }}">{{ money(tin - tout) }}</h2></div>
+  <div class="card"><small>Money in this month</small><h2>{{ money(month_in) }}</h2></div>
+  <div class="card"><small>Not yet in the bank</small><h2>{{ money(not_in_bank) }}</h2></div>
+  <a class="card" href="#owed"><small>Commission owed by businesses</small><h2>{{ money(owed_total) }}</h2></a>
+  <div class="card"><small>Members · premium</small><h2>{{ '{:,}'.format(people.members) }} · {{ '{:,}'.format(people.premium) }}</h2></div>
+  <div class="card"><small>Paying families this year</small><h2>{{ payers }}</h2><small class="muted">{{ money((tin // payers) if payers else 0) }} each on average</small></div>
+</div>
+
+<section class="card" style="margin-top:14px">
+  <b>Month by month</b> <span class="small muted">· <i class="ov-sw fin-in"></i> money in <i class="ov-sw fin-out"></i> money out · number under = members who joined</span>
+  {% set mx = [months|map(attribute='in')|max, months|map(attribute='out')|max, 1]|max %}
+  <div class="ov-cols fin-cols">{% for x in months %}<div class="ov-col" title="{{ x.m }}/{{ year }}: in {{ money(x.in) }}, out {{ money(x.out) }}">
+    <div class="ov-pair"><i class="fin-in" style="height:{{ (x.in / mx * 100)|round(1) }}%"></i><i class="fin-out" style="height:{{ (x.out / mx * 100)|round(1) }}%"></i></div>
+    <span>{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x.m - 1] }}<br>{{ joined.get(x.m, 0) }}</span></div>{% endfor %}</div>
+</section>
+
+<div class="ov-grid" style="margin-top:14px">
+  <section class="card"><b>Income by kind</b>
+    {% set m1 = (cats_in.values()|max) if cats_in else 1 %}
+    {% for c in income_cats %}<div class="ov-row slim static"><span class="ov-label">{{ c }}</span>
+      <span class="ov-track"><span class="ov-bar" style="width:{{ ((cats_in.get(c, 0) / m1) * 100)|round(1) }}%;--c:#16a34a;background:#16a34a"></span></span>
+      <span class="ov-num">{{ money(cats_in.get(c, 0)) }}</span></div>{% endfor %}
+  </section>
+  <section class="card"><b>Expenses by kind</b>
+    {% set m2 = (cats_out.values()|max) if cats_out else 1 %}
+    {% for c in expense_cats if cats_out.get(c) %}<div class="ov-row slim static"><span class="ov-label">{{ c }}</span>
+      <span class="ov-track"><span class="ov-bar" style="width:{{ ((cats_out.get(c, 0) / m2) * 100)|round(1) }}%;background:#dc2626"></span></span>
+      <span class="ov-num">{{ money(cats_out.get(c, 0)) }}</span></div>{% else %}<p class="small muted">No expenses typed in for {{ year }} yet.</p>{% endfor %}
+  </section>
+</div>
+
+<section class="card" id="owed" style="margin-top:14px">
+  <b>Commission to collect</b> <span class="small muted">· booked vendor leads whose commission is not in the ledger yet</span>
+  <div style="overflow-x:auto"><table class="table small org-table">
+    <tr><th>Business</th><th>Family</th><th>Booking</th><th>PKBS commission</th><th>Booked</th><th></th></tr>
+    {% for b in owed %}<tr><td>{{ b.vendor_name or '' }}</td><td>{{ b.name }}</td><td>${{ '{:,}'.format(b.amount or 0) }}</td><td><b>${{ '{:,}'.format(b.commission) }}</b></td>
+      <td>{{ (b.updated_at|string)[:10] }}</td>
+      <td><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="commission">
+        <input type="hidden" name="lead_id" value="{{ b.id }}"><button class="btn tiny line show-me">Received</button></form></td></tr>
+    {% else %}<tr><td colspan="6" class="muted">Nothing owed. Mark leads "booked" with a commission under Vendor leads.</td></tr>{% endfor %}
+  </table></div>
+</section>
+
+{% endif %}
+
+<section class="card" id="ledger" style="margin-top:14px">
+  <b>Ledger · {{ year }}</b> <span class="small muted">· {{ rows|length }} entries{% if rows|length > 300 %} (newest 300 shown - the CSV has all){% endif %} · Stripe payments come in by themselves; type in the rest</span>
+  <form method="post" class="wed-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add">
+    <label><select name="direction" id="fin-dir"><option value="in">Money in</option><option value="out" selected>Money out</option></select></label>
+    <label>Category <select name="category" id="fin-cat">
+      <optgroup label="Money in">{% for c in income_cats %}<option data-d="in">{{ c }}</option>{% endfor %}</optgroup>
+      <optgroup label="Money out">{% for c in expense_cats %}<option data-d="out">{{ c }}</option>{% endfor %}</optgroup></select></label>
+    <label>Date <input type="date" name="entry_date"></label>
+    <label>$ <input type="number" name="amount" min="0" step="0.01" style="width:100px" required></label>
+    <label>What <input type="text" name="description" maxlength="300" placeholder="e.g. Render bill December"></label>
+    <label>Ref <input type="text" name="ref" maxlength="120" placeholder="check / invoice no." style="width:120px"></label>
+    <label><input type="checkbox" name="in_bank" value="1"> In bank</label>
+    <button class="btn small gold">Add</button>
+  </form>
+  <div style="overflow-x:auto"><table class="table small org-table">
+    <tr><th>Date</th><th>In / out</th><th>Category</th><th>Amount</th><th>What</th><th>From</th><th>In bank</th><th></th></tr>
+    {% for r in rows[:300] %}<tr>
+      <td class="nowrap">{{ (r.entry_date|string)[:10] }}</td>
+      <td>{% if r.direction == 'in' %}<span class="pill ok">In</span>{% else %}<span class="pill bad">Out</span>{% endif %}</td>
+      <td>{{ r.category }}</td><td class="nowrap"><b class="{{ 'pos' if r.direction == 'in' else 'neg' }}">{{ money(r.amount_cents) }}</b></td>
+      <td>{{ r.description or '' }}{% if r.ref %} <span class="muted">· {{ r.ref[:24] }}</span>{% endif %}</td>
+      <td class="small">{% if r.source == 'stripe' %}Stripe{% if r.user_id %} · <a href="{{ url_for('profile.view', uid=r.user_id) }}">{{ r.first_name or '' }} {{ r.last_name or '' }}</a>{% endif %}{% else %}Typed in{% endif %}{% if r.vendor_name %} · {{ r.vendor_name }}{% endif %}</td>
+      <td><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="bank"><input type="hidden" name="id" value="{{ r.id }}">
+        <button class="btn tiny line" title="Tick when it shows on the bank statement">{{ '✓ Yes' if r.in_bank else 'Not yet' }}</button></form></td>
+      <td>{% if r.source == 'manual' %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ r.id }}"><button class="btn tiny line" title="Remove">✕</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="8" class="muted">No money in or out recorded for {{ year }} yet.</td></tr>{% endfor %}
+  </table></div>
+</section>
+<script>
+  /* show only the categories that fit "Money in" / "Money out" */
+  (function () {
+    var d = document.getElementById('fin-dir'), c = document.getElementById('fin-cat');
+    function sync() { var first = null; [].forEach.call(c.options, function (o) { var ok = o.dataset.d === d.value; o.hidden = !ok; if (ok && !first) first = o; });
+      if (c.selectedOptions[0] && c.selectedOptions[0].hidden && first) first.selected = true; }
+    d.onchange = sync; sync();
+  })();
+</script>
+{% endblock %}

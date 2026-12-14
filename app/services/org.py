@@ -299,3 +299,83 @@ def how_label(u) -> str:
     if u["role"] == db.ROLE_ADMIN:
         return f"{TITLES.get(u.get('staff_level'), 'Matchmaker')} Manual"
     return "How PKBS works"
+
+
+# ---------- D119: who approves a new staff post (Matchmaker, State Coordinator, Regional Manager) ----------
+STAFF_POSTS = {"pedda": "Matchmaker", "state": "State Coordinator", "region": "Regional Manager"}
+STAFF_CHAIN_DEFAULT = {"pedda": ["state", "region"], "state": ["super"], "region": ["super"], "member": ["state"]}
+# D120: the same tick boxes also say who signs off a new family after the Matchmaker's home visit and checks.
+CHAIN_POSTS = {**STAFF_POSTS, "member": "New family (after the Matchmaker's visit and checks)"}
+
+
+def staff_chain() -> dict:
+    """{post: [stages that must approve, in order]} - set by the Super Admin in Site Management (tick boxes)."""
+    import json
+    raw = db.scalar("SELECT value FROM pk_settings WHERE name = 'staff_approvals'")
+    try:
+        got = json.loads(raw) if raw else {}
+    except ValueError:
+        got = {}
+    return {k: [x for x in STAGES if x in got.get(k, v)] for k, v in STAFF_CHAIN_DEFAULT.items()}
+
+
+def save_staff_chain(chain: dict, by: int) -> None:
+    import json
+    value = json.dumps({k: [x for x in STAGES if x in chain.get(k, [])] for k in CHAIN_POSTS})
+    db.execute("DELETE FROM pk_settings WHERE name = 'staff_approvals'")
+    db.execute("INSERT INTO pk_settings (name, value, updated_by, updated_at) VALUES ('staff_approvals', ?, ?, ?)",
+               (value, by, db.now()))
+
+
+def level_stage(u) -> str | None:
+    """The approval stage a person stands at: 'super', 'region', 'state' or None (a Matchmaker)."""
+    if u["role"] >= db.ROLE_SUPER:
+        return "super"
+    return u.get("staff_level") if u.get("staff_level") in ("state", "region") else None
+
+
+def next_staff_stage(post: str, after: str | None) -> str | None:
+    """The next stage that still has to approve a new `post`, after the stage `after` (None = from the start)."""
+    chain = staff_chain().get(post, ["super"])
+    rank = {None: -1, "state": 0, "region": 1, "super": 2}
+    for st in chain:
+        if rank[st] > rank[after]:
+            return st
+    return None
+
+
+# ---------- D120: Team Portal - everyone sees only the people below them ----------
+def team_below(u) -> dict:
+    """{'region': [...], 'state': [...], 'pedda': [...]} - the staff below this person. Super Admin: everyone;
+    Regional Manager: the State Coordinators and Matchmakers of their region; State Coordinator: the Matchmakers of
+    their state; Matchmaker: nobody (they see their own families and proposals)."""
+    if u["role"] >= db.ROLE_SUPER:
+        return {"region": people("region"), "state": people("state"), "pedda": people("pedda")}
+    level, states = u.get("staff_level"), area_states(u)
+    out = {"region": [], "state": [], "pedda": []}
+    if level == "region":
+        out["state"] = people("state", states)
+    if level in ("region", "state"):
+        out["pedda"] = people("pedda", states)
+    return out
+
+
+def steps_for(req) -> list:
+    """The approval steps of one request as [(label, 'done'|'now'|'next'|'skip')] for the step bar in the Team Portal."""
+    post = "member" if req["kind"] == "member_ok" else (req.get("proposed_level") or "pedda") if req["kind"] == "staff" else None
+    chain = staff_chain().get(post, list(STAGES)) if post else list(STAGES)
+    first = "Matchmaker's checks" if post == "member" else "Proposed"
+    out = [(first, "done")]
+    rank = {"state": 0, "region": 1, "super": 2}
+    now = req["stage"] or "state"
+    for st in STAGES:
+        if st not in chain and st != now:
+            continue
+        if req["status"] != "pending":
+            state = "done" if req["status"] == "approved" and rank[st] <= rank[now] else "skip"
+        else:
+            state = "done" if rank[st] < rank[now] else "now" if st == now else "next"
+        out.append((STAGE_NAMES[st], state))
+    end = {"approved": "Approved", "declined": "Declined"}.get(req["status"], "Final")
+    out.append((end, "done" if req["status"] == "approved" else "bad" if req["status"] == "declined" else "next"))
+    return out

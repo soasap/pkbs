@@ -494,7 +494,7 @@ CREATE TABLE IF NOT EXISTS pk_meetings (
 );
 CREATE TABLE IF NOT EXISTS pk_vendors (
   id {ID},
-  kind VARCHAR(20) NOT NULL CHECK (kind IN ('Priest', 'Caterer', 'Hall', 'Decorator', 'Photographer', 'Mehendi', 'Music', 'Other')),
+  kind VARCHAR(20) NOT NULL,                       -- D115: kinds listed in choices.VENDOR_KINDS
   name VARCHAR(120) NOT NULL,
   city VARCHAR(80) NULL,
   state VARCHAR(30) NULL,
@@ -579,10 +579,108 @@ CREATE TABLE IF NOT EXISTS pk_stories (
   FOREIGN KEY (b_id) REFERENCES pk_users(id) ON DELETE SET NULL,
   FOREIGN KEY (approved_by) REFERENCES pk_users(id) ON DELETE SET NULL
 );
+CREATE TABLE IF NOT EXISTS pk_planners (
+  id {ID},
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  name VARCHAR(80) NOT NULL,
+  phone VARCHAR(30) NULL,
+  is_active SMALLINT NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  session_version INTEGER NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL,
+  last_login_at DATETIME NULL
+);
+CREATE TABLE IF NOT EXISTS pk_wedding_plans (
+  id {ID},
+  planner_id {REF} NULL UNIQUE,
+  user_id {REF} NULL UNIQUE,
+  wedding_date DATE NULL,
+  city VARCHAR(80) NULL,
+  state VARCHAR(30) NULL,
+  guests INTEGER NULL,
+  budget INTEGER NULL,
+  notes VARCHAR(1000) NULL,
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME NULL,
+  FOREIGN KEY (planner_id) REFERENCES pk_planners(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS pk_plan_items (
+  id {ID},
+  plan_id {REF} NOT NULL,
+  kind VARCHAR(20) NOT NULL,
+  status VARCHAR(10) NOT NULL DEFAULT 'need' CHECK (status IN ('need', 'asked', 'booked', 'done')),
+  vendor_id {REF} NULL,
+  outside_name VARCHAR(120) NULL,
+  amount INTEGER NULL,
+  note VARCHAR(300) NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (plan_id) REFERENCES pk_wedding_plans(id) ON DELETE CASCADE,
+  FOREIGN KEY (vendor_id) REFERENCES pk_vendors(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS pk_vendor_leads (
+  id {ID},
+  vendor_id {REF} NULL,
+  name VARCHAR(80) NOT NULL,
+  email VARCHAR(255) NULL,
+  phone VARCHAR(30) NULL,
+  wedding_date DATE NULL,
+  city VARCHAR(80) NULL,
+  state VARCHAR(30) NULL,
+  guests INTEGER NULL,
+  message VARCHAR(1000) NULL,
+  user_id {REF} NULL,
+  planner_id {REF} NULL,
+  status VARCHAR(12) NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'contacted', 'booked', 'lost')),
+  amount INTEGER NULL,
+  commission INTEGER NULL,
+  handled_by {REF} NULL,
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME NULL,
+  FOREIGN KEY (vendor_id) REFERENCES pk_vendors(id) ON DELETE SET NULL,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (planner_id) REFERENCES pk_planners(id) ON DELETE SET NULL,
+  FOREIGN KEY (handled_by) REFERENCES pk_users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS pk_settings (
+  name VARCHAR(60) NOT NULL PRIMARY KEY,
+  value VARCHAR(2000) NULL,
+  updated_by {REF} NULL,
+  updated_at DATETIME NULL
+);
+CREATE TABLE IF NOT EXISTS pk_portal_access (
+  user_id {REF} NOT NULL,
+  portal VARCHAR(20) NOT NULL,
+  granted_by {REF} NULL,
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (user_id, portal),
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (granted_by) REFERENCES pk_users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS pk_ledger (
+  id {ID},
+  entry_date DATE NOT NULL,
+  direction VARCHAR(3) NOT NULL CHECK (direction IN ('in', 'out')),
+  category VARCHAR(30) NOT NULL,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+  description VARCHAR(300) NULL,
+  source VARCHAR(10) NOT NULL DEFAULT 'manual' CHECK (source IN ('stripe', 'manual')),
+  ref VARCHAR(120) NULL,
+  user_id {REF} NULL,
+  vendor_id {REF} NULL,
+  lead_id {REF} NULL,
+  in_bank SMALLINT NOT NULL DEFAULT 0 CHECK (in_bank IN (0, 1)),
+  added_by {REF} NULL,
+  created_at DATETIME NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE SET NULL,
+  FOREIGN KEY (vendor_id) REFERENCES pk_vendors(id) ON DELETE SET NULL,
+  FOREIGN KEY (lead_id) REFERENCES pk_vendor_leads(id) ON DELETE SET NULL,
+  FOREIGN KEY (added_by) REFERENCES pk_users(id) ON DELETE SET NULL
+);
 CREATE TABLE IF NOT EXISTS pk_wedding_services (
   id {ID},
   story_id {REF} NOT NULL,
-  kind VARCHAR(20) NOT NULL CHECK (kind IN ('Hall', 'Decorator', 'Caterer', 'Photographer', 'Priest', 'Mehendi', 'Music', 'Other')),
+  kind VARCHAR(20) NOT NULL,
   source VARCHAR(10) NOT NULL CHECK (source IN ('pkbs', 'outside')),
   vendor_id {REF} NULL,
   outside_name VARCHAR(120) NULL,
@@ -698,7 +796,7 @@ ADDED_COLUMNS = [("pk_users", "staff_since", "DATETIME NULL"),
                  ("pk_requests", "stage", "VARCHAR(10) NULL"), ("pk_requests", "stage_at", "DATETIME NULL"),
                  ("pk_users", "staff_level", "VARCHAR(10) NULL"), ("pk_users", "staff_area", "VARCHAR(40) NULL"),
                  ("pk_profiles", "cleared_at", "DATETIME NULL"), ("pk_users", "visit_fee", "INTEGER NULL"),
-                 ("pk_users", "visit_paid_at", "DATETIME NULL"), ("pk_site_switch", "visit_fee", "INTEGER NULL"),
+                 ("pk_users", "visit_paid_at", "DATETIME NULL"), ("pk_site_switch", "visit_fee", "INTEGER NULL"), ("pk_vendors", "commission_pct", "INTEGER NULL"), ("pk_requests", "proposed_level", "VARCHAR(10) NULL"), ("pk_requests", "proposed_area", "VARCHAR(30) NULL"),
                  ("pk_users", "family_hash", "VARCHAR(255) NULL"), ("pk_profiles", "visited_at", "DATETIME NULL"),
                  ("pk_profiles", "visited_by", "BIGINT NULL"),
                  ("pk_vendors", "status", "VARCHAR(10) NOT NULL DEFAULT 'approved'"),
@@ -797,6 +895,11 @@ INDEXES = [
     "CREATE INDEX pk_idx_photos_main ON pk_photos (user_id, status, kind, is_main, id)",
     "CREATE INDEX pk_idx_wedsvc_story ON pk_wedding_services (story_id, kind)",
     "CREATE INDEX pk_idx_wedsvc_vendor ON pk_wedding_services (vendor_id)",
+    "CREATE INDEX pk_idx_leads_status ON pk_vendor_leads (status, created_at)",
+    "CREATE INDEX pk_idx_leads_vendor ON pk_vendor_leads (vendor_id, created_at)",
+    "CREATE INDEX pk_idx_plan_items ON pk_plan_items (plan_id, kind)",
+    "CREATE INDEX pk_idx_ledger_date ON pk_ledger (entry_date, direction)",
+    "CREATE INDEX pk_idx_ledger_ref ON pk_ledger (ref)",
 ]
 
 
@@ -823,6 +926,14 @@ def create_schema():
             cur.execute(stmt)
         except Exception:
             pass  # already there
+    if mysql:                                          # D115/D122: drop the old fixed lists of business kinds
+        cur.execute("SELECT tc.TABLE_NAME AS t, tc.CONSTRAINT_NAME AS n FROM information_schema.TABLE_CONSTRAINTS tc "
+                    "JOIN information_schema.CHECK_CONSTRAINTS cc ON cc.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA "
+                    "AND cc.CONSTRAINT_NAME = tc.CONSTRAINT_NAME WHERE tc.TABLE_SCHEMA = DATABASE() "
+                    "AND tc.TABLE_NAME IN ('pk_vendors', 'pk_wedding_services', 'pk_plan_items') "
+                    "AND tc.CONSTRAINT_TYPE = 'CHECK' AND cc.CHECK_CLAUSE LIKE %s", ("%kind%",))
+        for r in cur.fetchall():
+            cur.execute(f"ALTER TABLE {r['t']} DROP CHECK `{r['n']}`")
     # The one switch row. A new database starts with live = FALSE (Coming Soon page).
     cur.execute("SELECT id FROM pk_site_switch WHERE id = 1")
     if not cur.fetchone():

@@ -111,24 +111,38 @@ def guide():
     return send_file(path, mimetype="application/pdf", download_name="How_PKBS_works.pdf")
 
 
+MANUALS = {"family": ("PKBS_Family_User_Guide.pdf", "Family User Guide"),
+           "pedda": ("PKBS_Matchmaker_Manual.pdf", "Matchmaker Manual"),
+           "state": ("PKBS_State_Coordinator_Manual.pdf", "State Coordinator Manual"),
+           "region": ("PKBS_Regional_Manager_Manual.pdf", "Regional Manager Manual"),
+           "super": ("PKBS_Super_Admin_Manual.pdf", "Super User Manual"),
+           "master": ("PKBS_Master_Manual.pdf", "System Manual")}
+
+
 @bp.route("/help/manual")
 @login_required
 def manual():
-    """My manual (D93): each person gets the PDF for their own role. The Master Manual is never served by the site."""
+    """My manual (D93): each person gets the PDF for their own role. D113: the Super Admin can open every manual
+    (?which=family / pedda / state / region / super / master); the System (Master) Manual only for the Super Admin,
+    never cached by the browser."""
     from pathlib import Path
     from flask import abort, send_file
     me = current_user()
+    which = request.args.get("which")
     if me["role"] >= db.ROLE_SUPER:
-        name = "PKBS_Super_Admin_Manual.pdf"
+        key = which if which in MANUALS else "super"
     elif me["role"] == db.ROLE_ADMIN:
-        name = {"region": "PKBS_Regional_Manager_Manual.pdf", "state": "PKBS_State_Coordinator_Manual.pdf"}.get(
-            me.get("staff_level") or "", "PKBS_Matchmaker_Manual.pdf")
+        key = {"region": "region", "state": "state"}.get(me.get("staff_level") or "", "pedda")
     else:
-        name = "PKBS_Family_User_Guide.pdf"
+        key = "family"
+    name = MANUALS[key][0]
     path = Path(__file__).resolve().parents[2] / "manuals" / name
     if not path.exists():
         abort(404)
-    return send_file(path, mimetype="application/pdf", download_name=name, as_attachment=request.args.get("download") == "1")
+    resp = send_file(path, mimetype="application/pdf", download_name=name, as_attachment=request.args.get("download") == "1")
+    if key == "master":
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @bp.route("/report-problem", methods=["POST"])

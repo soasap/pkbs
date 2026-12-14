@@ -1,0 +1,18 @@
+{# D121: Team Portal > Training videos. Four short captioned videos (no sound - safe to watch anywhere).
+   The person's own post comes first. Videos live in static/video; remake them with scripts/training. #}
+{% extends "base.html" %}{% block title %}Training videos{% endblock %}
+{% block content %}
+<h1>🎓 Training videos</h1>
+<p class="muted small">Short videos of the real PKBS screens, with captions (no sound - watch anywhere). Start with your own role,
+  then watch the family one so you know what families see. The full details are in <b>Manuals</b> in the left menu.</p>
+<div class="tr-grid">
+{% for key, name, what, icon in vids %}
+  <section class="card tr-card{{ ' own' if key == own }}">
+    <h2 class="tp-h">{{ icon }} {{ name }} {% if key == own %}<span class="pill ok">Your role</span>{% endif %}</h2>
+    <video controls preload="metadata" playsinline poster="{{ url_for('static', filename='video/training_' ~ key ~ '.jpg') }}" src="{{ url_for('static', filename='video/training_' ~ key ~ '.mp4') }}"
+           aria-label="{{ name }} training video"></video>
+    <p class="small muted">{{ what }}</p>
+  </section>
+{% endfor %}
+</div>
+{% endblock %}

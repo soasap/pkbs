@@ -41,6 +41,9 @@ def send_verify_email(user):
 # ---------- join ----------
 @bp.route("/join", methods=["GET", "POST"])
 def join():
+    if request.args.get("mode") == "plan":             # D112: "Plan my wedding" on the same join page
+        from app.blueprints import plan
+        return plan.join()
     if current_user():
         return redirect(url_for("main.dashboard"))
     form = request.form
@@ -125,6 +128,10 @@ def resend_verify():
 # ---------- log in and out ----------
 @bp.route("/login", methods=["GET", "POST"])
 def login():
+    mode = "plan" if request.args.get("mode") == "plan" else "match"
+    if mode == "plan":                                  # D112: Wedding Plan sign-in on the same page
+        from app.blueprints import plan
+        return plan.login()
     if current_user():
         return redirect(url_for("main.dashboard"))
     if request.method == "POST":
@@ -132,24 +139,24 @@ def login():
         ip_key, email_key = f"login:{security.client_ip()}", f"login:{email}"
         if security.too_many(ip_key, 20, 900) or security.too_many(email_key, 8, 900):
             flash("Too many tries. Please wait 15 minutes and try again.")
-            return render_template("auth/login.html"), 429
+            return render_template("auth/login.html", mode=mode), 429
         user = db.query("SELECT * FROM pk_users WHERE email = ?", (email,), one=True)
         typed = request.form.get("password", "")
         parents = bool(user and user.get("family_hash") and not security.check_password(user["password_hash"], typed)
                        and security.check_password(user["family_hash"], typed))      # parents' login (D49)
         if not user or not (parents or security.check_password(user["password_hash"], typed)):
             flash("The email or password is not right.")
-            return render_template("auth/login.html"), 401
+            return render_template("auth/login.html", mode=mode), 401
         if not user["is_active"]:
             flash("This account is suspended. Please contact us if you think this is a mistake.")
-            return render_template("auth/login.html"), 403
+            return render_template("auth/login.html", mode=mode), 403
         security.login_user(user)
         if parents:
             session["family"] = True
             flash("Welcome! This is the parents' login: you can look at profiles and shortlist.")
         geo.record(user["id"], "login")
         return redirect(_safe_next(request.args.get("next", "")))
-    return render_template("auth/login.html")
+    return render_template("auth/login.html", mode=mode)
 
 
 @bp.route("/logout", methods=["POST"])

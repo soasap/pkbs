@@ -1,0 +1,7 @@
+{# D112: the one sign-in / join page asks what the visitor wants: Find a match (matchmaking member) or Plan my wedding. #}
+<div class="mode-pick" role="radiogroup" aria-label="{{ t('What would you like to do?') }}">
+  <a class="mode {{ 'on' if mode != 'plan' }}" href="{{ url_for(page, mode='match') }}" role="radio" aria-checked="{{ 'true' if mode != 'plan' else 'false' }}">
+    <span class="dot"></span><b>💍 {{ t('Find a match') }}</b><small>{{ t('Matchmaking with a PKBS matchmaker') }}</small></a>
+  <a class="mode {{ 'on' if mode == 'plan' }}" href="{{ url_for(page, mode='plan') }}" role="radio" aria-checked="{{ 'true' if mode == 'plan' else 'false' }}">
+    <span class="dot"></span><b>🎊 {{ t('Plan my wedding') }}</b><small>{{ t('Match already settled - halls, priests, caterers') }}</small></a>
+</div>

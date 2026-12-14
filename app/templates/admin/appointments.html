@@ -1,0 +1,21 @@
+{# D119: Team Portal - staff appointments. Who was proposed for which post, by whom, who must approve next, decisions. #}
+{% extends "base.html" %}{% block title %}Staff appointments{% endblock %}
+{% block content %}
+<h1>🧑‍💼 Staff appointments</h1>
+<p class="muted small">Propose someone from their profile ("Propose for a staff post"). Approvals needed now:
+  {% for k, label in posts.items() %}<b>{{ label }}</b> → {% for st in chain[k] %}{{ stages[st] }}{{ ' → ' if not loop.last }}{% else %}none{% endfor %}{{ ' · ' if not loop.last }}{% endfor %}.
+  {% if me.role >= ROLE_SUPER %}<a href="{{ url_for('admin.site') }}#chain">Change</a>{% endif %}</p>
+<div class="card org-table" style="overflow-x:auto">
+  <table class="table small">
+    <tr><th>Proposed (UTC)</th><th>Person</th><th>State</th><th>Post</th><th>Proposed by</th><th>Status</th><th>Decide</th></tr>
+    {% for r in rows %}<tr>
+      <td class="nowrap">{{ (r.asked_at|string)[:16] }}</td>
+      <td><a href="{{ url_for('profile.view', uid=r.member_id) }}">{{ r.first_name or '' }} {{ r.last_name or '' }}</a></td>
+      <td>{{ r.state or '' }}</td><td><b>{{ r.post }}</b></td><td>{{ r.by }}</td>
+      <td>{% if r.status == 'pending' %}<span class="pill warn">Waiting for {{ r.waiting }}</span>
+        {% elif r.status == 'approved' %}<span class="pill ok">Approved · {{ r.decider }}</span>{% else %}<span class="pill bad">Declined · {{ r.decider }}</span>{% endif %}</td>
+      <td>{% if r.mine %}<a class="btn tiny line show-me" href="{{ url_for('admin.approval_detail', rid=r.id) }}">Open</a>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="7" class="muted">No staff proposals yet.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

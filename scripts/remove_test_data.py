@@ -43,6 +43,9 @@ with app.app_context():
     if "--yes" not in sys.argv and input("Type YES to remove all test data: ").strip() != "YES":
         sys.exit("Nothing removed.")
 
+    db.execute("DELETE FROM pk_ledger WHERE ref LIKE ?", ("test-%",))                      # D114 test money
+    db.execute("DELETE FROM pk_vendor_leads WHERE email LIKE ?", ("%@example.com",))        # D111 test leads
+    db.execute("DELETE FROM pk_planners WHERE email LIKE ?", ("%@example.com",))            # D112 (plans go with them)
     db.execute("DELETE FROM pk_stories WHERE a_id IN (SELECT id FROM pk_users WHERE email LIKE ?)", ("%@example.com",))
     db.execute("DELETE FROM pk_vendors WHERE note = 'test data'")             # D109 test vendors
     db.execute("DELETE FROM pk_users WHERE email LIKE ?", ("%@example.com",))   # links clean up by CASCADE

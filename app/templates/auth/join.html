@@ -1,8 +1,10 @@
-{# Sign-up: just the basics; the rest of the profile comes step by step after #}
+{# Sign-up: just the basics; the rest of the profile comes step by step after.
+   D112: the radio choice on top switches to "Plan my wedding" (plan/join.html). #}
 {% extends "base.html" %}{% block title %}Join{% endblock %}
 {% block body_class %}themed{% endblock %}
 {% block content %}
 <div class="card" style="max-width:520px;margin:0 auto">
+  {% with mode='match', page='auth.join' %}{% include "plan/_mode.html" %}{% endwith %}
   <img class="card-art" src="{{ art('partner') }}" alt="A couple exchanging garlands">
   <h1>{{ t('Create a free profile') }}</h1>
   <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

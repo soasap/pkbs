@@ -1,0 +1,22 @@
+{# D118: AI Portal - one of seven smart summaries (tabs). Numbers on top, the headline in words, then the list to act on. #}
+{% extends "base.html" %}{% block title %}AI · {{ sections[section][1] }}{% endblock %}
+{% block content %}
+<h1>🤖 AI Portal · {{ sections[section][1] }}</h1>
+<nav class="tabs ov-tabs">{% for k, (ico, label) in sections.items() %}<a class="{{ 'on' if k == section }}" href="{{ url_for('admin.ai', section=k) }}">{{ ico }} {{ label }}</a>{% endfor %}</nav>
+<div class="card ai-head"><b>{{ d.headline }}</b></div>
+<div class="fin-kpis" style="margin-top:12px">{% for num, label in d.cards %}<div class="card"><small>{{ label }}</small><h2>{{ num }}</h2></div>{% endfor %}</div>
+{% for title, pairs in d.get('extra', []) %}<section class="card" style="margin-top:12px"><b>{{ title }}</b>
+  {% set mx = (pairs|map(attribute=1)|max) if pairs else 1 %}
+  {% for k, v in pairs %}<div class="ov-row slim static"><span class="ov-label">{{ k }}</span>
+    <span class="ov-track"><span class="ov-bar" style="width:{{ (v / mx * 100)|round(1) }}%;background:#7c3aed"></span></span><span class="ov-num">{{ v }}</span></div>{% endfor %}
+</section>{% endfor %}
+<section class="card" style="margin-top:12px;overflow-x:auto">
+  <table class="table small org-table">
+    <tr>{% for c in d.cols %}<th>{{ c }}</th>{% endfor %}</tr>
+    {% for r in d.rows %}<tr>{% for c in r %}<td>{% if c is sameas none %}{% elif c is iterable and c is not string and c|length == 2 and c[0] in ('profile', 'wedding') %}
+      <a class="btn tiny line show-me" href="{{ url_for('profile.view', uid=c[1]) if c[0] == 'profile' else url_for('admin.wedding_detail', sid=c[1]) }}">Open</a>{% else %}{{ c }}{% endif %}</td>{% endfor %}</tr>
+    {% else %}<tr><td colspan="{{ d.cols|length }}" class="muted">Nothing here right now.</td></tr>{% endfor %}
+  </table>
+</section>
+<p class="small muted" style="margin-top:10px">💡 {{ d.note }}</p>
+{% endblock %}

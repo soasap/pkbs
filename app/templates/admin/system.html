@@ -1,0 +1,25 @@
+{# D117: System Health portal - health checks, the database, and 30 days of sign-ups and logins. #}
+{% extends "base.html" %}{% block title %}System Health{% endblock %}
+{% block content %}
+<h1>🩺 System Health</h1>
+<div class="ov-grid">
+  <section class="card">
+    <b>Health checks</b>
+    <table class="table small ov-checks">{% for c in checks %}<tr><td>{{ c.name }}</td>
+      <td>{% if c.ok %}<span class="pill ok">OK</span>{% else %}<span class="pill warn">Check</span>{% endif %}</td><td class="muted">{{ c.detail }}</td></tr>{% endfor %}</table>
+  </section>
+  <section class="card">
+    <b>Database</b> <span class="small muted">· {{ dbs.kind }}{% if dbs.size_mb is not none %} · {{ '%.1f'|format(dbs.size_mb) }} MB{% endif %} · {{ '{:,}'.format(dbs.total_rows) }} rows</span>
+    {% set mx3 = (dbs.tables|map(attribute=1)|max) if dbs.tables else 1 %}
+    {% for name, n in dbs.tables %}<div class="ov-row slim static"><span class="ov-label"><code>{{ name }}</code></span>
+      <span class="ov-track"><span class="ov-bar db" style="width:{{ (n / (mx3 or 1) * 100)|round(1) }}%"></span></span><span class="ov-num">{{ '{:,}'.format(n) }}</span></div>{% endfor %}
+  </section>
+</div>
+<section class="card" style="margin-top:14px">
+  <b>Last 30 days</b> <span class="small muted">· <i class="ov-sw j"></i> new sign-ups <i class="ov-sw l"></i> last logins</span>
+  {% set mx4 = [days|map(attribute='joined')|max, days|map(attribute='logins')|max, 1]|max %}
+  <div class="ov-cols">{% for d in days %}<div class="ov-col" title="{{ d.day }}: {{ d.joined }} joined, {{ d.logins }} logged in">
+    <div class="ov-pair"><i class="j" style="height:{{ (d.joined / mx4 * 100)|round(1) }}%"></i><i class="l" style="height:{{ (d.logins / mx4 * 100)|round(1) }}%"></i></div>
+    <span>{{ d.day[8:] }}</span></div>{% endfor %}</div>
+</section>
+{% endblock %}

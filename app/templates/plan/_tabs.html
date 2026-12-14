@@ -1,0 +1,6 @@
+{# D116: the Wedding portal's own menu for Wedding Plan families (no matchmaking pages at all). #}
+<nav class="tabs ov-tabs wed-tabs">
+  <a class="{{ 'on' if request.endpoint == 'plan.home' }}" href="{{ url_for('plan.home') }}">📋 {{ t('My wedding plan') }}</a>
+  <a class="{{ 'on' if request.endpoint == 'family.services' }}" href="{{ url_for('family.services', state=(wplan.state if wplan else '')) }}">💐 {{ t('Find wedding businesses') }}</a>
+  <a href="{{ url_for('plan.home') }}#quotes">💬 {{ t('My quote requests') }}</a>
+</nav>

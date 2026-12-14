@@ -21,7 +21,7 @@ from app.services.security import current_user, login_required, role_required
 
 bp = Blueprint("family", __name__)
 
-VENDOR_KINDS = ["Priest", "Caterer", "Hall", "Decorator", "Photographer", "Mehendi", "Music", "Other"]
+VENDOR_KINDS = C.VENDOR_KINDS                       # D115: one list for the whole site
 
 # Pages a parents' login may open. Everything else (messages, interests, profile edits, settings, payments) is closed.
 FAMILY_OPEN = {"main.home", "main.dashboard", "main.how", "main.safety", "main.privacy", "main.terms", "main.healthz",
@@ -63,7 +63,10 @@ def mark_visit(uid):
     _log(uid, "visit", "Home visit done. " + (note or "Family met in person; details checked."))
     security.audit("home_visit", uid)
     flash("Home visit saved. The 'Visited at home' seal now shows on the profile.")
-    if not members.refresh_cleared(uid) and members.checks_needed(uid):
+    done = members.refresh_cleared(uid, by=current_user())
+    if not done and members.awaiting_signoff(uid):
+        flash(f"Visit and checks complete - now waiting for the {members.awaiting_signoff(uid)} to approve this family.")
+    elif not done and members.checks_needed(uid):
         flash("Still to tick before this family can use PKBS: " + (", ".join(members.checks_needed(uid)) or "nothing") + ".")
     return redirect(url_for("profile.view", uid=uid) + "#log")
 
@@ -279,10 +282,13 @@ def vendors_in(state=None, kind=None, limit=300) -> list:
 
 
 @bp.route("/services", methods=["GET", "POST"])
-@login_required
 def services():
+    """D111: open to everyone, no login - families already settled can find wedding help too. Visitors reach a
+    business through "Get a quote" (recorded as a lead, so PKBS can earn a commission); members also see phones."""
     me = current_user()
     if request.method == "POST":
+        if not me:
+            abort(403)
         if me["role"] < db.ROLE_ADMIN:
             abort(403)
         if request.form.get("delete", "").isdigit():
@@ -297,13 +303,84 @@ def services():
                 flash("Added to wedding services.")
         return redirect(url_for("family.services"))
     state, kind = request.args.get("state") or "", request.args.get("kind") or ""
-    mine = {r["vendor_id"]: r for r in db.query("SELECT * FROM pk_vendor_reviews WHERE user_id = ?", (me["id"],))}
+    from app.blueprints import plan as _plan
+    if not me and not _plan.current_planner():
+        # D116: the list itself is for signed-in families only; visitors see what is there and join free
+        counts = db.query("SELECT kind, COUNT(*) AS n FROM pk_vendors WHERE status = 'approved' GROUP BY kind")
+        total = sum(r["n"] for r in counts)
+        n_states = db.scalar("SELECT COUNT(DISTINCT state) AS n FROM pk_vendors WHERE status = 'approved'") or 0
+        return render_template("family/services_teaser.html", counts={r["kind"]: r["n"] for r in counts}, total=total,
+                               n_states=n_states, kinds=VENDOR_KINDS)
+    mine = {r["vendor_id"]: r for r in db.query("SELECT * FROM pk_vendor_reviews WHERE user_id = ?", (me["id"],))} if me else {}
     reviews = {}
     for r in db.query("SELECT r.*, p.first_name FROM pk_vendor_reviews r LEFT JOIN pk_profiles p ON p.user_id = r.user_id "
                       "ORDER BY r.created_at DESC"):
         reviews.setdefault(r["vendor_id"], []).append(r)
+    p = members.profile(me["id"]) if me else None
+    me_name = f"{(p or {}).get('first_name') or ''} {(p or {}).get('last_name') or ''}".strip()
+    from app.blueprints import plan as _plan
+    pl = _plan.current_planner()
+    if pl and not me:
+        me_name = pl["name"]
     return render_template("family/services.html", rows=vendors_in(state, kind), kinds=VENDOR_KINDS, state=state,
-                           kind=kind, mine=mine, reviews=reviews, prices=PRICE_RANGES)
+                           kind=kind, mine=mine, reviews=reviews, prices=PRICE_RANGES, me_name=me_name)
+
+
+@bp.route("/services/<int:vid>/quote", methods=["POST"])
+def vendor_quote(vid):
+    """D111: a signed-in family (member or Wedding Plan account, D112) asks a wedding business for a quote through PKBS.
+    The request is kept (pk_vendor_leads) so the
+    team can follow it up and PKBS can claim its commission when it turns into a booking; the business and PKBS
+    are emailed, and the visitor gets a copy."""
+    v = db.query("SELECT * FROM pk_vendors WHERE id = ? AND status = 'approved'", (vid,), one=True)
+    if not v:
+        abort(404)
+    back = url_for("family.services", state=request.form.get("back_state", ""), kind=request.form.get("back_kind", "")) + f"#v{vid}"
+    if request.form.get("website_url"):                       # hidden trap field: bots fill it, people don't
+        return redirect(back)
+    if security.too_many(f"quote:{security.client_ip()}", 10, 3600):
+        flash("Too many requests from here. Please try again later.")
+        return redirect(back)
+    me = current_user()
+    from app.blueprints import plan as _plan
+    planner = _plan.current_planner()
+    if not me and not planner:                                 # D112: sign up first (keeps spam out)
+        flash("Please join free (Plan my wedding) or log in to ask for a quote.")
+        return redirect(url_for("auth.join", mode="plan"))
+    name = (request.form.get("name") or "").strip()[:80]
+    email = (request.form.get("email") or "").strip().lower()[:255] or None
+    phone = (request.form.get("phone") or "").strip()[:30] or None
+    if not name or not (email or phone):
+        flash("Please give your name and an email or phone, so the business can reach you.")
+        return redirect(back)
+    wday = request.form.get("wedding_date") or None
+    try:
+        wday = date.fromisoformat(wday).isoformat() if wday else None
+    except ValueError:
+        wday = None
+    guests = request.form.get("guests", type=int)
+    state = request.form.get("state") if request.form.get("state") in C.US_STATES else v["state"]
+    msg = (request.form.get("message") or "").strip()[:1000] or None
+    db.execute("INSERT INTO pk_vendor_leads (vendor_id, name, email, phone, wedding_date, city, state, guests, message, user_id, "
+               "planner_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)",
+               (vid, name, email, phone, wday, (request.form.get("city") or "").strip()[:80] or None, state,
+                guests if guests and guests > 0 else None, msg, me["id"] if me else None,
+                planner["id"] if planner and not me else None, db.now()))
+    _plan.link_quote_to_plan(v)                                # the plan checklist shows "Asked for a quote"
+    facts = (f"From: {name}\nEmail: {email or '-'}\nPhone: {phone or '-'}\nWedding date: {wday or 'not set'}\n"
+             f"Place: {request.form.get('city') or ''} {state or ''}\nGuests: {guests or '-'}\n\n{msg or ''}")
+    if v["email"]:
+        mailer.send(v["email"], f"New quote request through PKBS: {name}", "personal", sender="PKBS", background=True,
+                    message=f"Namaste {v['contact_name'] or v['name']}! A family found you on PKBS wedding services:\n\n{facts}"
+                            "\n\nPlease reply to them directly, and tell PKBS when it becomes a booking.")
+    mailer.send("contact@pkbs.com", f"[PKBS lead] {v['kind']} {v['name']} - {name}", "personal", sender="PKBS website",
+                background=True, message=f"New quote request for {v['name']} ({v['kind']}, {v['state'] or ''}):\n\n{facts}")
+    if email:
+        mailer.send(email, f"Your request to {v['name']}", "personal", sender="PKBS", background=True,
+                    message=f"Namaste {name}! We sent your request to {v['name']} ({v['kind']}). They will contact you soon. "
+                            "If you need any help, just reply to this email.")
+    flash(f"Thank you! Your request went to {v['name']}. They will contact you soon.")
+    return redirect(back)
 
 
 @bp.route("/services/<int:vid>/review", methods=["POST"])
@@ -364,6 +441,9 @@ def check_vendors():
             months = int(request.form.get("months") or 3)
             until = (db.now().date() + timedelta(days=31 * min(max(months, 1), 12))).isoformat()
             db.execute("UPDATE pk_vendors SET featured_until = ? WHERE id = ?", (until, vid))
+        elif action == "commission" and me["role"] >= db.ROLE_SUPER:      # D111: PKBS share of each booking
+            pct = request.form.get("pct", type=int)
+            db.execute("UPDATE pk_vendors SET commission_pct = ? WHERE id = ?", (pct if pct and 0 < pct <= 50 else None, vid))
         elif action == "unfeature" and me["role"] >= db.ROLE_SUPER:
             db.execute("UPDATE pk_vendors SET featured_until = NULL WHERE id = ?", (vid,))
         else:

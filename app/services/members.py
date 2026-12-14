@@ -303,21 +303,52 @@ def checks_needed(uid: int) -> list:
     return [CHECK_NAMES[k] for k in need if k not in done]
 
 
-def refresh_cleared(uid: int, may_close: bool = False) -> bool:
-    """Open the member to the site once the home visit is done and every required check is ticked. With may_close
-    (a tick was taken back) a cleared member is closed again. Returns True when the member is cleared."""
+def refresh_cleared(uid: int, may_close: bool = False, by=None) -> bool:
+    """Open the member to the site once the home visit is done, every required check is ticked and (D120) the
+    levels ticked in Site Management have signed off (default: the State Coordinator). `by` = the staff member who
+    just finished; their own level counts as a yes. With may_close (a tick was taken back) a cleared member is closed
+    again and a waiting sign-off is withdrawn. Returns True when the member is cleared."""
+    from app.services import notify, org
     row = db.query("SELECT visited_at, cleared_at FROM pk_profiles WHERE user_id = ?", (uid,), one=True)
     if not row:
         return False
     ok = bool(row["visited_at"]) and not checks_needed(uid)
-    if ok and not row["cleared_at"]:
-        db.execute("UPDATE pk_profiles SET cleared_at = ? WHERE user_id = ?", (db.now(), uid))
-        from app.services import notify
-        notify.add(uid, "Your home visit and checks are complete. Your profile is now open to families on PKBS!",
-                   "/dashboard")
-    elif not ok and row["cleared_at"] and may_close:
-        db.execute("UPDATE pk_profiles SET cleared_at = NULL WHERE user_id = ?", (uid,))
-    return ok or bool(row["cleared_at"] and not may_close)
+    if not ok:
+        db.execute("DELETE FROM pk_requests WHERE member_id = ? AND kind = 'member_ok' AND status = 'pending'", (uid,))
+        if row["cleared_at"] and may_close:
+            db.execute("UPDATE pk_profiles SET cleared_at = NULL WHERE user_id = ?", (uid,))
+        return bool(row["cleared_at"] and not may_close)
+    if row["cleared_at"]:
+        return True
+    nxt = org.next_staff_stage("member", org.level_stage(by) if by else None)
+    if nxt:                                                  # D120: someone above still signs off
+        if not db.scalar("SELECT COUNT(*) FROM pk_requests WHERE member_id = ? AND kind = 'member_ok' AND status = 'pending'", (uid,)):
+            db.execute("INSERT INTO pk_requests (member_id, kind, note, asked_by, asked_at, stage, stage_at) "
+                       "VALUES (?, 'member_ok', ?, ?, ?, ?, ?)",
+                       (uid, "Home visit and every check done - please look and approve this family.",
+                        by["id"] if by else None, db.now(), nxt, db.now()))
+            org.advance_requests()
+            d = org._decider(nxt, org.family_state(uid))
+            if d and d.get("id"):
+                notify.add(d["id"], "A new family is ready for your approval.", "/admin/approvals")
+        return False
+    clear(uid)
+    return True
+
+
+def clear(uid: int) -> None:
+    """Open the family to the site (all checks and sign-offs done)."""
+    from app.services import notify
+    db.execute("UPDATE pk_profiles SET cleared_at = ? WHERE user_id = ? AND cleared_at IS NULL", (db.now(), uid))
+    notify.add(uid, "Your home visit and checks are complete. Your profile is now open to families on PKBS!", "/dashboard")
+
+
+def awaiting_signoff(uid: int) -> str | None:
+    """D120: the level a finished family is waiting for, or None."""
+    from app.services import org
+    st = db.scalar("SELECT stage FROM pk_requests WHERE member_id = ? AND kind = 'member_ok' AND status = 'pending'", (uid,))
+    return org.STAGE_NAMES.get(st or "state") if st is not None or db.scalar(
+        "SELECT COUNT(*) FROM pk_requests WHERE member_id = ? AND kind = 'member_ok' AND status = 'pending'", (uid,)) else None
 
 
 def is_cleared(uid: int) -> bool:

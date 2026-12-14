@@ -19,6 +19,7 @@ from app.db import ADDED_COLUMNS, INDEXES, SCHEMA  # noqa: E402
 HELPERS = """-- Two small helpers: add a column or an index only when it is missing (MySQL 8 has no IF NOT EXISTS for these).
 DROP PROCEDURE IF EXISTS pk_add_column;
 DROP PROCEDURE IF EXISTS pk_add_index;
+DROP PROCEDURE IF EXISTS pk_drop_kind_checks;
 DELIMITER $$
 CREATE PROCEDURE pk_add_column(IN t VARCHAR(64), IN c VARCHAR(64), IN def VARCHAR(255))
 BEGIN
@@ -35,6 +36,25 @@ BEGIN
     SET @s = CONCAT('CREATE INDEX ', i, ' ON ', t, ' ', cols);
     PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
   END IF;
+END$$
+-- D115/D122: the old fixed lists of business kinds are removed from pk_vendors, pk_wedding_services and pk_plan_items
+-- (the site checks kinds itself). Drops every CHECK on those tables that mentions `kind`, one at a time.
+CREATE PROCEDURE pk_drop_kind_checks()
+BEGIN
+  DECLARE t VARCHAR(64);
+  DECLARE n VARCHAR(64);
+  drop_loop: LOOP
+    SET t = NULL, n = NULL;
+    SELECT tc.TABLE_NAME, tc.CONSTRAINT_NAME INTO t, n FROM information_schema.TABLE_CONSTRAINTS tc
+      JOIN information_schema.CHECK_CONSTRAINTS cc ON cc.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA AND cc.CONSTRAINT_NAME = tc.CONSTRAINT_NAME
+      WHERE tc.TABLE_SCHEMA = DATABASE() AND tc.TABLE_NAME IN ('pk_vendors', 'pk_wedding_services', 'pk_plan_items')
+        AND tc.CONSTRAINT_TYPE = 'CHECK' AND cc.CHECK_CLAUSE LIKE '%kind%' LIMIT 1;
+    IF n IS NULL THEN
+      LEAVE drop_loop;
+    END IF;
+    SET @s = CONCAT('ALTER TABLE ', t, ' DROP CHECK `', n, '`');
+    PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+  END LOOP;
 END$$
 DELIMITER ;
 """
@@ -70,6 +90,8 @@ def build(dbname: str, live: bool) -> str:
         out.append(f"CALL pk_add_index('{m.group(2)}', '{m.group(1)}', '{m.group(3)}');")
     out += [
         "",
+        "CALL pk_drop_kind_checks();",
+        "DROP PROCEDURE pk_drop_kind_checks;",
         "DROP PROCEDURE pk_add_column;",
         "DROP PROCEDURE pk_add_index;",
         "",

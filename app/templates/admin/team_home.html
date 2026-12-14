@@ -1,0 +1,61 @@
+{# D120: Team Portal home - "My team".
+   Everyone on the staff has it, but each person sees only their own part of the tree (Super Admin: everybody;
+   Regional Manager: their State Coordinators and Matchmakers; State Coordinator: their Matchmakers; Matchmaker:
+   their own families and proposals). Sections: numbers, waiting for MY yes, approvals moving through my area
+   (step bar: who said yes, who is next), recent decisions, then my team by level. #}
+{% extends "base.html" %}{% block title %}My team{% endblock %}
+{% macro stepbar(r) -%}
+<ol class="tp-steps" aria-label="Approval steps">{% for label, st in r.steps %}<li class="{{ st }}">{{ label }}</li>{% endfor %}</ol>
+{%- endmacro %}
+{% macro reqrow(r, act) -%}
+<div class="tp-req{{ ' mine' if act }}">
+  <div class="tp-who"><a href="{{ url_for('profile.view', uid=r.member_id) }}"><b>{{ r.first_name or '' }} {{ r.last_name or '' }}</b></a>
+    <span class="pill{{ ' gold' if r.kind == 'staff' }}">{{ r.what }}</span> <span class="small muted">{{ r.state or '' }} · by {{ r.by }} · {{ (r.asked_at|string)[:10] }}</span></div>
+  {{ stepbar(r) }}
+  {% if act %}<a class="btn small gold" href="{{ url_for('admin.approval_detail', rid=r.id) }}">Look &amp; decide</a>{% endif %}
+</div>
+{%- endmacro %}
+{% block content %}
+<h1>🤝 My team</h1>
+<p class="muted small">{% if me.role >= ROLE_SUPER %}You see the whole team.{% elif me.staff_level == 'region' %}Your region: your State Coordinators and Matchmakers.{% elif me.staff_level == 'state' %}Your state: your Matchmakers.{% else %}Your families and the people you proposed.{% endif %}
+  Approvals move up by themselves: each level logs in, looks, and says yes - no emails needed.</p>
+
+<div class="tp-stats">
+  {% if me.role >= ROLE_SUPER %}<div><b>{{ stats.rm }}</b><span>Regional Managers</span></div>{% endif %}
+  {% if me.role >= ROLE_SUPER or me.staff_level == 'region' %}<div><b>{{ stats.sc }}</b><span>State Coordinators</span></div>{% endif %}
+  {% if me.role >= ROLE_SUPER or me.staff_level %}<div><b>{{ stats.mm }}</b><span>Matchmakers</span></div>{% endif %}
+  <div><b>{{ stats.families }}</b><span>Families looked after</span></div>
+  <div class="{{ 'warn' if waiting }}"><b>{{ waiting|length }}</b><span>Waiting for your yes</span></div>
+  <div><b>{{ moving|length }}</b><span>Moving up</span></div>
+  {% if me.role >= ROLE_SUPER or me.staff_level %}<div class="{{ 'warn' if stats.quiet }}"><b>{{ stats.quiet }}</b><span>Not seen in 7 days</span></div>{% endif %}
+</div>
+
+<section class="card">
+  <h2 class="tp-h">✅ Waiting for your yes <span class="cnt">{{ waiting|length }}</span></h2>
+  {% for r in waiting %}{{ reqrow(r, true) }}{% else %}<p class="muted small">Nothing waits for you. 🎉</p>{% endfor %}
+</section>
+
+<section class="card">
+  <h2 class="tp-h">🔄 Moving through {{ 'the team' if me.role >= ROLE_SUPER else 'your area' }} <span class="cnt">{{ moving|length }}</span></h2>
+  {% for r in moving %}{{ reqrow(r, false) }}{% else %}<p class="muted small">No other approvals in progress.</p>{% endfor %}
+</section>
+
+{% if done %}<section class="card">
+  <h2 class="tp-h">🗂️ Decided in the last 30 days</h2>
+  {% for r in done %}{{ reqrow(r, false) }}{% endfor %}
+</section>{% endif %}
+
+{% for lvl, label in [('region', 'Regional Managers'), ('state', 'State Coordinators'), ('pedda', 'Matchmakers')] if team[lvl] %}
+<section class="card">
+  <h2 class="tp-h">{{ label }} <span class="cnt">{{ team[lvl]|length }}</span></h2>
+  <div class="tp-people">{% for p in team[lvl] %}
+    <a class="tp-person{{ ' off' if not p.is_active }}" href="{{ url_for('profile.view', uid=p.id) }}">
+      <b>{{ p.first_name or p.email }} {{ p.last_name or '' }}</b>
+      <span class="small muted">{{ p.staff_area or p.state or '' }}{% if p.city %} · {{ p.city }}{% endif %}</span>
+      <span class="small">{{ p.families or 0 }} families · {% if not p.last_login_at %}<span class="pill bad">never logged in</span>{% elif (p.last_login_at|string) < week_ago %}<span class="pill warn">quiet 7+ days</span>{% else %}<span class="pill ok">active</span>{% endif %}</span>
+    </a>{% endfor %}</div>
+</section>{% endfor %}
+
+<p class="small muted">Who must approve: {% for k, label in posts.items() %}<b>{{ label }}</b> → {% for st in chain[k] %}{{ stages[st] }}{{ ' → ' if not loop.last }}{% else %}nobody{% endfor %}{{ ' · ' if not loop.last }}{% endfor %}.
+  {% if me.role >= ROLE_SUPER %}<a href="{{ url_for('admin.site') }}#chain">Change with tick boxes</a>{% endif %}</p>
+{% endblock %}

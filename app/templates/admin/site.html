@@ -1,0 +1,35 @@
+{# D117: Site Management (Super Admin only) - which portals each staff member may open. #}
+{% extends "base.html" %}{% block title %}Site Management{% endblock %}
+{% block content %}
+<h1>⚙️ Site Management · Portals</h1>
+<p class="muted small">Tick the portals each person may open, then Save. Nobody saved = the defaults of their level
+  (Regional Manager / State Coordinator: Overview, Member, Team, Wedding · Matchmaker: Overview, Member, Team (own part), Wedding).
+  "Defaults" puts a person back. Site Management stays yours only.</p>
+<nav class="tabs ov-tabs">{% for k, label in [('senior', 'RMs & SCs'), ('region', 'Regional Managers'), ('state', 'State Coordinators'), ('pedda', 'Matchmakers')] %}
+  <a class="{{ 'on' if k == level }}" href="{{ url_for('admin.site', level=k) }}">{{ label }}</a>{% endfor %}</nav>
+<div class="card org-table site-grid">
+  <table class="table small">
+    <tr><th>Person</th><th>Post</th>{% for k in grantable %}<th title="{{ all[k][1] }}">{{ all[k][0] }}<br><small>{{ all[k][1].replace(' Portal', '') }}</small></th>{% endfor %}<th></th></tr>
+    {% for r in rows %}<tr id="u{{ r.id }}"><form method="post" action="{{ url_for('admin.site', level=level) }}">
+      <td><a href="{{ url_for('profile.view', uid=r.id) }}">{{ r.first_name or r.email }} {{ r.last_name or '' }}</a>{% if not r.custom %} <span class="pill">defaults</span>{% endif %}</td>
+      <td>{{ r.post }}</td>
+      {% for k in grantable %}<td style="text-align:center"><input type="checkbox" name="portal" value="{{ k }}" {{ 'checked' if k in r.has }} aria-label="{{ all[k][1] }}"></td>{% endfor %}
+      <td class="nowrap"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="uid" value="{{ r.id }}">
+        <button class="btn tiny">Save</button> <button class="btn tiny line" name="action" value="reset">Defaults</button></td></form></tr>
+    {% else %}<tr><td colspan="{{ grantable|length + 3 }}" class="muted">No staff in this list.</td></tr>{% endfor %}
+  </table>
+</div>
+
+<section class="card" id="chain" style="margin-top:16px">
+  <b>🔐 Who approves a new staff post or a new family</b> <span class="small muted">· tick the levels that must say yes, in order (lower first). The person who proposes counts for their own level.</span>
+  <form method="post" action="{{ url_for('admin.site') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="chain">
+    <div class="site-grid"><table class="table small org-table" style="max-width:640px">
+      <tr><th>New post</th>{% for st, label in stages.items() %}<th style="text-align:center">{{ label }}</th>{% endfor %}</tr>
+      {% for k, label in posts.items() %}<tr><td><b>{{ label }}</b></td>
+        {% for st in stages %}<td style="text-align:center"><input type="checkbox" name="chain_{{ k }}" value="{{ st }}" {{ 'checked' if st in chain[k] }} aria-label="{{ label }} needs {{ stages[st] }}"></td>{% endfor %}</tr>{% endfor %}
+    </table></div>
+    <button class="btn small gold">Save approvals</button>
+  </form>
+  <p class="small muted">Now: {% for k, label in posts.items() %}{{ label }} → {% for st in chain[k] %}{{ stages[st] }}{{ ' → ' if not loop.last }}{% else %}no approval needed{% endfor %}{{ '; ' if not loop.last }}{% endfor %}.</p>
+</section>
+{% endblock %}

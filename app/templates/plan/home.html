@@ -1,0 +1,57 @@
+{# D112: the wedding plan - details, a countdown, budget, the checklist (need / asked / booked / done) with a PKBS
+   vendor or outside business and the amount, and the quote requests already sent. #}
+{% extends "base.html" %}{% block title %}My wedding plan{% endblock %}
+{% block content %}
+<h1>📋 {{ t('My wedding plan') }}</h1>
+{% with wplan = plan %}{% include "plan/_tabs.html" %}{% endwith %}
+<div class="plan-top">
+  <div class="card"><h2>{{ days if days is not none and days >= 0 else '—' }}</h2><p class="small muted">{{ t('Days to the wedding') }}</p></div>
+  <div class="card"><h2>{{ done }} / {{ items|length }}</h2><p class="small muted">{{ t('Booked or done') }}</p></div>
+  <div class="card"><h2>${{ '{:,}'.format(spent) }}</h2><p class="small muted">{{ t('Booked so far') }}</p></div>
+  <div class="card"><h2>{{ ('$' ~ '{:,}'.format(plan.budget - spent)) if plan.budget else '—' }}</h2><p class="small muted">{{ t('Budget left') }}</p></div>
+</div>
+
+<section class="card">
+  <b>{{ t('The wedding') }}</b>
+  <form method="post" class="wed-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="details">
+    <label>{{ t('Date') }} <input type="date" name="wedding_date" value="{{ (plan.wedding_date|string)[:10] if plan.wedding_date else '' }}"></label>
+    <label>{{ t('City') }} <input type="text" name="city" maxlength="80" value="{{ plan.city or '' }}"></label>
+    <label>{{ t('State') }} <select name="state"><option value="">{{ t('Choose') }}</option>{% for s in C.US_STATES %}<option {{ 'selected' if plan.state == s }}>{{ s }}</option>{% endfor %}</select></label>
+    <label>{{ t('Guests') }} <input type="number" name="guests" min="1" value="{{ plan.guests or '' }}" style="width:90px"></label>
+    <label>{{ t('Budget $') }} <input type="number" name="budget" min="0" value="{{ plan.budget or '' }}" style="width:110px"></label>
+    <label style="flex:1 1 100%">{{ t('Notes') }} <input type="text" name="notes" maxlength="1000" value="{{ plan.notes or '' }}" style="max-width:none;flex:1"></label>
+    <button class="btn small">{{ t('Save') }}</button>
+  </form>
+  {% if not plan.state %}<p class="small muted">{{ t('Choose your state to see PKBS wedding businesses near you.') }}</p>{% endif %}
+</section>
+
+<section class="card" style="margin-top:14px">
+  <b>{{ t('Checklist') }}</b> <span class="small muted">· {{ t('pick a PKBS business or type an outside one; ask for a free quote any time') }}</span>
+  {% for i in items %}<div class="plan-item" id="i{{ i.id }}" style="border-top:1px solid var(--line);padding:10px 0">
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="item"><input type="hidden" name="item" value="{{ i.id }}">
+      <span class="k st-{{ i.status }}">{{ i.kind }}</span>
+      <select name="status">{% for k, label in statuses %}<option value="{{ k }}" {{ 'selected' if k == i.status }}>{{ t(label) }}</option>{% endfor %}</select>
+      <select name="vendor_id"><option value="">{{ t('— outside / not chosen —') }}</option>{% for v in vendors.get(i.kind, []) %}<option value="{{ v.id }}" {{ 'selected' if v.id == i.vendor_id }}>{{ v.name }}{{ ' · ' ~ v.city if v.city }}{{ ' ✓' if v.verified_at }}</option>{% endfor %}</select>
+      <input type="text" name="outside_name" maxlength="120" placeholder="{{ t('or outside business') }}" value="{{ i.outside_name or '' }}">
+      <input name="amount" type="number" min="0" placeholder="$" value="{{ i.amount or '' }}" style="width:90px">
+      <input type="text" name="note" maxlength="300" placeholder="{{ t('note') }}" value="{{ i.note or '' }}">
+      <button class="btn tiny">{{ t('Save') }}</button>
+      <a class="btn tiny line show-me" href="{{ url_for('family.services', state=plan.state or '', kind=i.kind) }}">{{ t('Find & get quotes') }}</a>
+      <button class="btn tiny line" name="action" value="remove" title="{{ t('Remove') }}">✕</button>
+    </form>
+    {% if i.vendor_name and i.vendor_phone and me %}<span class="small muted">📞 {{ i.vendor_phone }}</span>{% endif %}
+  </div>{% endfor %}
+  <form method="post" class="row" style="gap:8px;margin-top:10px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add">
+    <select name="kind">{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select><button class="btn tiny">{{ t('Add to checklist') }}</button></form>
+</section>
+
+<section class="card" id="quotes" style="margin-top:14px">
+  <b>{{ t('My quote requests') }}</b>
+  <table class="table small">
+    <tr><th>{{ t('Sent') }}</th><th>{{ t('Business') }}</th><th>{{ t('Status') }}</th></tr>
+    {% for l in leads %}<tr><td>{{ (l.created_at|string)[:10] }}</td><td>{{ l.vendor_name or '' }} <span class="muted">· {{ l.kind or '' }}</span></td>
+      <td>{{ {'new': t('Sent'), 'contacted': t('They contacted you'), 'booked': t('Booked'), 'lost': t('Closed')}.get(l.status, l.status) }}</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">{{ t('None yet - use "Find & get quotes" on any item.') }}</td></tr>{% endfor %}
+  </table>
+</section>
+{% endblock %}

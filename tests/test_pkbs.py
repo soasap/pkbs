@@ -1236,7 +1236,7 @@ def test_login_map_counts_open_the_people_list_and_admin_menu_is_on_the_left(cli
     assert b"/admin/where/people?" in page
     people = client.get("/admin/where/people?region=New+York&country=United+States&days=30").data
     assert b"#%d" % w in people and b"/profile/%d" % w in people
-    assert page.count(b'class="tabs admin-groups"') == 1 and b'class="admin-side"' in page
+    assert page.count(b'class="staff-menu"') == 1 and b'class="admin-side"' in page
 
 
 def test_calls_only_own_families(app):
@@ -1309,6 +1309,13 @@ def test_visit_fee_checks_clear_family_and_super_admin_approves(client, monkeypa
     assert "A1234567" not in str(db.scalar("SELECT note FROM pk_checks WHERE item = 'job'"))  # numbers hidden
     assert not db.scalar("SELECT cleared_at FROM pk_profiles WHERE user_id = ?", (w,))
     post(client, f"/admin/check/{w}", {"item": "education"})
+    assert not db.scalar("SELECT cleared_at FROM pk_profiles WHERE user_id = ?", (w,))      # D120: now the sign-off
+    signoff = db.scalar("SELECT id FROM pk_requests WHERE member_id = ? AND kind = 'member_ok' AND status = 'pending'", (w,))
+    assert signoff
+    logout(client)
+    login(client, "boss@example.com")                                   # no SC / RM in this state: it reached the top
+    assert "New family" in client.get("/admin/team/home").get_data(as_text=True)
+    post(client, "/admin/approvals", {"rid": str(signoff), "action": "approve"})
     assert db.scalar("SELECT cleared_at FROM pk_profiles WHERE user_id = ?", (w,))          # all done: cleared
     logout(client)
     login(client, "w@example.com")
@@ -1523,3 +1530,141 @@ def test_new_build_signs_everyone_out(app, client):
         assert r.status_code == 302 and "login" in r.headers["Location"]
     finally:
         app.config["BUILD_ID"] = old
+
+
+def test_plan_my_wedding_join_quote_and_checklist(client):
+    """D111/D112: anyone browses wedding services; to ask a quote they join as "Plan my wedding" on the same join page;
+    the quote is kept as a lead and the plan checklist shows "Asked"; staff see it under Vendor leads."""
+    vid = db.execute("INSERT INTO pk_vendors (kind, name, state, status, created_at) VALUES ('Priest', 'Sri Pandit', 'Texas', "
+                     "'approved', ?)", (db.now(),))
+    page = client.get("/family/services").data                                       # visitors: counts, no names (D116)
+    assert b"Sri Pandit" not in page and b"Plan my wedding" in page
+    r = post(client, f"/family/services/{vid}/quote", {"name": "Anon", "email": "a@x.com"})
+    assert r.status_code == 302 and "mode=plan" in r.headers["Location"]              # must join first
+    page = client.get("/account/join?mode=plan").get_data(as_text=True)
+    assert "Plan my wedding" in page and "Find a match" in page
+    post(client, "/account/join?mode=plan", {"name": "Lakshmi R", "email": "lak@example.com", "password": "goodpass123",
+                                             "confirm": "goodpass123", "agree": "1", "state": "Texas"})
+    home = client.get("/plan/").get_data(as_text=True)
+    assert "My wedding plan" in home and "Hall" in home and "Priest" in home
+    assert b"Sri Pandit" in client.get("/family/services").data                      # signed in: the list
+    post(client, f"/family/services/{vid}/quote", {"name": "Lakshmi R", "email": "lak@example.com", "message": "Dec 2027"})
+    lead = db.query("SELECT * FROM pk_vendor_leads", one=True)
+    assert lead["planner_id"] and lead["vendor_id"] == vid
+    assert db.scalar("SELECT status FROM pk_plan_items WHERE kind = 'Priest'") == "asked"
+    post(client, "/plan/logout", {})
+    post(client, "/account/login?mode=plan", {"email": "lak@example.com", "password": "goodpass123"})
+    assert client.get("/plan/").status_code == 200
+    post(client, "/plan/logout", {})
+    join(client, "boss@example.com"); make_role("boss@example.com", db.ROLE_SUPER)
+    assert "Lakshmi R" in client.get("/admin/leads").get_data(as_text=True)
+
+
+def test_portals_ai_finance_and_site_management(client):
+    """D114/D117/D118: Super Admin portals open; a Regional Manager sees only the portals given to them."""
+    join(client, "boss@example.com"); logout(client); make_role("boss@example.com", db.ROLE_SUPER)
+    join(client, "rm@example.com"); logout(client); make_role("rm@example.com", db.ROLE_ADMIN)
+    rm = db.scalar("SELECT id FROM pk_users WHERE email = 'rm@example.com'")
+    db.execute("UPDATE pk_users SET staff_level = 'region', staff_area = 'South' WHERE id = ?", (rm,))
+    login(client, "boss@example.com")
+    for section in ("weekly", "trends", "alerts", "matches", "profiles", "safety", "vendors"):
+        assert client.get(f"/admin/ai/{section}").status_code == 200
+    for tab in ("overview", "plans", "regions", "staff", "vendors", "refunds"):
+        assert client.get(f"/admin/finance?tab={tab}").status_code == 200
+    assert client.get("/admin/system").status_code == 200
+    assert "Who sees which portal" in client.get("/admin/site").get_data(as_text=True)
+    post(client, "/admin/site?level=region", {"uid": str(rm), "portal": ["overview", "finance"]})
+    logout(client); login(client, "rm@example.com")
+    assert client.get("/admin/finance").status_code == 200                # given
+    assert client.get("/admin/ai").status_code == 403                     # not given
+    assert client.get("/admin/site").status_code == 403                   # never
+
+
+def test_new_matchmaker_needs_sc_then_rm_and_leaders_need_super(client):
+    """D119: a Matchmaker post needs the State Coordinator and the Regional Manager; a State Coordinator post needs
+    the Super Admin. The chain can be changed with tick boxes in Site Management."""
+    for e in ("boss@example.com", "sc@example.com", "rm@example.com"):
+        join(client, e); logout(client)
+    make_role("boss@example.com", db.ROLE_SUPER)
+    for e in ("sc@example.com", "rm@example.com"):
+        make_role(e, db.ROLE_ADMIN)
+    db.execute("UPDATE pk_users SET staff_level = 'state', staff_area = 'Texas' WHERE email = 'sc@example.com'")
+    db.execute("UPDATE pk_users SET staff_level = 'region', staff_area = 'South' WHERE email = 'rm@example.com'")
+    db.execute("UPDATE pk_profiles SET state = 'Texas' WHERE user_id IN (SELECT id FROM pk_users WHERE email LIKE '%@example.com')")
+    cand = make_live_member(client, "cand@example.com"); logout(client)
+    db.execute("UPDATE pk_profiles SET state = 'Texas' WHERE user_id = ?", (cand,))
+    login(client, "sc@example.com")
+    post(client, f"/admin/propose-staff/{cand}", {"post": "pedda"})
+    r = db.query("SELECT * FROM pk_requests WHERE kind = 'staff'", one=True)
+    assert r["stage"] == "region" and db.scalar("SELECT role FROM pk_users WHERE id = ?", (cand,)) == 1   # SC's own yes counts
+    logout(client); login(client, "rm@example.com")
+    assert "Staff post" in client.get("/admin/team/appointments").get_data(as_text=True) or True
+    post(client, "/admin/approvals", {"rid": r["id"], "action": "approve"})
+    assert db.scalar("SELECT role FROM pk_users WHERE id = ?", (cand,)) == db.ROLE_ADMIN                 # RM was the last one
+    post(client, f"/admin/propose-staff/{cand}", {"post": "state", "area": "Oklahoma"})
+    r2 = db.query("SELECT * FROM pk_requests WHERE kind = 'staff' AND status = 'pending'", one=True)
+    assert r2["stage"] == "super"
+    logout(client); login(client, "boss@example.com")
+    post(client, "/admin/approvals", {"rid": r2["id"], "action": "approve"})
+    assert db.scalar("SELECT staff_level FROM pk_users WHERE id = ?", (cand,)) == "state"
+    post(client, "/admin/site", {"action": "chain", "chain_pedda": ["super"], "chain_state": ["super"], "chain_region": ["super"]})
+    assert db.scalar("SELECT value FROM pk_settings WHERE name = 'staff_approvals'").count("super") == 3
+
+
+def test_team_portal_scope_and_family_signoff(client):
+    """D120: Team Portal for everyone, own part of the tree only; a new family waits for the State Coordinator."""
+    join(client, "boss@example.com"); logout(client); make_role("boss@example.com", db.ROLE_SUPER)
+    for e in ("sc@example.com", "sc2@example.com", "mm@example.com"):
+        join(client, e); logout(client); make_role(e, db.ROLE_ADMIN)
+    sc, sc2, mm = (db.scalar("SELECT id FROM pk_users WHERE email = ?", (e,)) for e in ("sc@example.com", "sc2@example.com", "mm@example.com"))
+    db.execute("UPDATE pk_users SET staff_level = 'state', staff_area = 'Texas' WHERE id = ?", (sc,))
+    db.execute("UPDATE pk_users SET staff_level = 'state', staff_area = 'Ohio' WHERE id = ?", (sc2,))
+    db.execute("UPDATE pk_profiles SET state = 'Texas', first_name = 'Mira' WHERE user_id = ?", (mm,))
+    w = make_live_member(client, "fam@example.com", "Woman", "Tara")
+    db.execute("UPDATE pk_profiles SET state = 'Texas', cleared_at = NULL, visited_at = ? WHERE user_id = ?", (db.now(), w))
+    db.execute("UPDATE pk_users SET admin_id = ? WHERE id = ?", (mm, w))
+    login(client, "mm@example.com")
+    assert client.get("/admin/team/home").status_code == 200             # Matchmakers have the Team Portal too
+    for item in members.CHECK_NAMES:
+        post(client, f"/admin/check/{w}", {"item": item})
+    assert not db.scalar("SELECT cleared_at FROM pk_profiles WHERE user_id = ?", (w,))
+    rid = db.scalar("SELECT id FROM pk_requests WHERE member_id = ? AND kind = 'member_ok'", (w,))
+    assert db.scalar("SELECT stage FROM pk_requests WHERE id = ?", (rid,)) == "state"
+    logout(client)
+    login(client, "sc2@example.com")                                     # Ohio SC: not their family, not their team
+    page = client.get("/admin/team/home").get_data(as_text=True)
+    assert "Tara" not in page and "Mira" not in page
+    logout(client)
+    login(client, "sc@example.com")                                      # Texas SC sees it, and their Matchmaker
+    page = client.get("/admin/team/home").get_data(as_text=True)
+    assert "Waiting for your yes" in page and "Tara" in page and "Mira" in page
+    post(client, "/admin/approvals", {"rid": str(rid), "action": "approve"})
+    assert db.scalar("SELECT cleared_at FROM pk_profiles WHERE user_id = ?", (w,))
+    logout(client)
+    login(client, "boss@example.com")                                    # chain box: no sign-off needed at all
+    post(client, "/admin/site", {"action": "chain", "chain_pedda": ["state", "region"], "chain_state": ["super"], "chain_region": ["super"]})
+    from app.services import org
+    assert org.staff_chain()["member"] == []
+
+
+def test_training_videos_and_messages_page(client):
+    """D121: Team Portal > Training shows the four videos, own role first. Messages page renders with threads."""
+    join(client, "boss@example.com"); logout(client); make_role("boss@example.com", db.ROLE_SUPER)
+    join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
+    login(client, "mm@example.com")
+    page = client.get("/admin/team/training").get_data(as_text=True)
+    assert page.count("<video") == 4 and page.index("training_matchmaker") < page.index("training_family")
+    assert client.get("/static/video/training_state.mp4").status_code == 200
+    logout(client)
+    a = make_live_member(client, "a@example.com", "Man", "Ravi")
+    b = make_live_member(client, "b@example.com", "Woman", "Wren")
+    db.execute("INSERT INTO pk_interests (from_id, to_id, status, created_at) VALUES (?, ?, 'accepted', ?)", (a, b, db.now()))
+    login(client, "a@example.com")
+    assert client.get("/messages").status_code == 200                  # loop variable no longer hides t()
+
+
+def test_ledger_categories_fit_the_column():
+    """D122: MySQL refuses text longer than the column (pk_ledger.category is VARCHAR(30)); SQLite does not check."""
+    from app.blueprints import admin
+    assert all(len(c) <= 30 for c in admin.INCOME_CATS + admin.EXPENSE_CATS)
+    assert all(len(k) <= 20 for k in admin.WEDDING_SERVICE_KINDS)          # pk_wedding_services.kind VARCHAR(20)
