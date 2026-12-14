@@ -24,13 +24,38 @@
 
       {# sign-in (D77, layout B): email and password on the left, Log in and Create a free profile on the right #}
       <div class="hero-login">
-        <form method="post" action="{{ url_for('auth.login') }}" class="hl-grid">
+        {# D123: small choice above the boxes - Find a match or Plan my wedding. Nothing is pre-chosen; Log in and
+           Create a free profile ask the visitor to pick one first. #}
+        <form method="post" action="{{ url_for('auth.login') }}" class="hl-grid" id="hl-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="from" value="home">
+          <div class="hl-mode" role="radiogroup" aria-label="{{ t('What would you like to do?') }}">
+            <label><input type="radio" name="mode" value="match" required> 💍 {{ t('Find a match') }}</label>
+            <label><input type="radio" name="mode" value="plan"> 🎊 {{ t('Plan my wedding') }}</label>
+            <span class="hl-pick" id="hl-pick" role="alert" hidden>{{ t('Please select one of these.') }}</span>
+          </div>
           <input type="email" name="email" placeholder="{{ t('Email') }}" autocomplete="email" required aria-label="{{ t('Email') }}">
           <button class="hl-go" type="submit">{{ t('Log in') }}</button>
           <input type="password" name="password" placeholder="{{ t('Password') }}" autocomplete="current-password" required aria-label="{{ t('Password') }}">
-          <a class="hl-join" href="{{ url_for('auth.join') }}">{{ t('Create a free profile') }}</a>
+          <a class="hl-join" id="hl-join" href="{{ url_for('auth.join') }}" data-match="{{ url_for('auth.join', mode='match') }}" data-plan="{{ url_for('auth.join', mode='plan') }}">{{ t('Create a free profile') }}</a>
         </form>
+        <script>
+        (function () {   /* D123: no choice made -> "Please select one of these." (Log in and Create a free profile) */
+          var f = document.getElementById("hl-form"), pick = document.getElementById("hl-pick"),
+              join = document.getElementById("hl-join"), radios = f.querySelectorAll("input[name=mode]");
+          function chosen() { for (var i = 0; i < radios.length; i++) if (radios[i].checked) return radios[i].value; return ""; }
+          function ask() { pick.hidden = false; radios[0].focus(); }
+          for (var i = 0; i < radios.length; i++) {
+            radios[i].addEventListener("change", function () { pick.hidden = true; });
+            radios[i].addEventListener("invalid", function (e) { e.preventDefault(); ask(); });
+          }
+          join.addEventListener("click", function (e) {
+            var m = chosen(); e.preventDefault();
+            if (!m) { ask(); return; }
+            location.href = join.getAttribute("data-" + m);
+          });
+        })();
+        </script>
         <div class="hl-links">
           <a href="{{ url_for('auth.forgot') }}">{{ t('Forgot password?') }}</a>
           <a href="{{ url_for('main.how') }}">{{ t('How it works') }}</a>

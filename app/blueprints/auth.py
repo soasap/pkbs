@@ -128,7 +128,11 @@ def resend_verify():
 # ---------- log in and out ----------
 @bp.route("/login", methods=["GET", "POST"])
 def login():
-    mode = "plan" if request.args.get("mode") == "plan" else "match"
+    picked = request.args.get("mode") or request.form.get("mode")
+    if request.method == "POST" and request.form.get("from") == "home" and picked not in ("match", "plan"):
+        flash("Please select one of these: Find a match or Plan my wedding.")   # D123: home page choice is required
+        return redirect(url_for("main.home"))
+    mode = "plan" if picked == "plan" else "match"
     if mode == "plan":                                  # D112: Wedding Plan sign-in on the same page
         from app.blueprints import plan
         return plan.login()

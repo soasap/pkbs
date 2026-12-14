@@ -1668,3 +1668,13 @@ def test_ledger_categories_fit_the_column():
     from app.blueprints import admin
     assert all(len(c) <= 30 for c in admin.INCOME_CATS + admin.EXPENSE_CATS)
     assert all(len(k) <= 20 for k in admin.WEDDING_SERVICE_KINDS)          # pk_wedding_services.kind VARCHAR(20)
+
+
+def test_home_sign_in_needs_a_choice(client):
+    """D123: home sign-in has Find a match / Plan my wedding, nothing pre-chosen; no choice -> asked to pick one."""
+    page = client.get("/").get_data(as_text=True)
+    assert 'name="mode" value="match" required' in page and 'value="plan"' in page and "checked" not in page.split('id="hl-form"')[1].split("</form>")[0]
+    r = post(client, "/account/login", {"from": "home", "email": "x@example.com", "password": "nope"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/")
+    r = post(client, "/account/login", {"from": "home", "mode": "plan", "email": "x@example.com", "password": "nope"})
+    assert r.status_code == 401                                          # went to the Wedding Plan sign-in
