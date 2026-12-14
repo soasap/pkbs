@@ -1,7 +1,14 @@
-{# D112: the one sign-in / join page asks what the visitor wants: Find a match (matchmaking member) or Plan my wedding. #}
+{# D112: the one sign-in / join page asks what the visitor wants: Find a match (matchmaking member) or Plan my wedding.
+   D123: when the visitor already chose on the home page (?mode= in the address, or the home form), it is not asked
+   again - one small line says what they chose, with a link to switch. #}
+{% if request.args.get('mode') in ('match', 'plan') or request.form.get('mode') in ('match', 'plan') %}
+<p class="mode-chosen small">{% if mode == 'plan' %}🎊 <b>{{ t('Plan my wedding') }}</b> · <a href="{{ url_for(page, mode='match') }}">{{ t('Find a match instead') }}</a>
+  {% else %}👫 <b>{{ t('Find a match') }}</b> · <a href="{{ url_for(page, mode='plan') }}">{{ t('Plan my wedding instead') }}</a>{% endif %}</p>
+{% else %}
 <div class="mode-pick" role="radiogroup" aria-label="{{ t('What would you like to do?') }}">
   <a class="mode {{ 'on' if mode != 'plan' }}" href="{{ url_for(page, mode='match') }}" role="radio" aria-checked="{{ 'true' if mode != 'plan' else 'false' }}">
-    <span class="dot"></span><b>💍 {{ t('Find a match') }}</b><small>{{ t('Matchmaking with a PKBS matchmaker') }}</small></a>
+    <span class="dot"></span><b>👫 {{ t('Find a match') }}</b><small>{{ t('Matchmaking with a PKBS matchmaker') }}</small></a>
   <a class="mode {{ 'on' if mode == 'plan' }}" href="{{ url_for(page, mode='plan') }}" role="radio" aria-checked="{{ 'true' if mode == 'plan' else 'false' }}">
     <span class="dot"></span><b>🎊 {{ t('Plan my wedding') }}</b><small>{{ t('Match already settled - halls, priests, caterers') }}</small></a>
 </div>
+{% endif %}

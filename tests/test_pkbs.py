@@ -1678,3 +1678,11 @@ def test_home_sign_in_needs_a_choice(client):
     assert r.status_code == 302 and r.headers["Location"].endswith("/")
     r = post(client, "/account/login", {"from": "home", "mode": "plan", "email": "x@example.com", "password": "nope"})
     assert r.status_code == 401                                          # went to the Wedding Plan sign-in
+
+
+def test_choice_from_home_is_not_asked_again(client):
+    """D123: after choosing on the home page, Join / Log in show the choice as one line, not the picker again."""
+    page = client.get("/account/join?mode=match").get_data(as_text=True)
+    assert "mode-pick" not in page and "Plan my wedding instead" in page
+    page = client.get("/account/join").get_data(as_text=True)
+    assert "mode-pick" in page                                               # straight to Join: still asks

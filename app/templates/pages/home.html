@@ -30,7 +30,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="from" value="home">
           <div class="hl-mode" role="radiogroup" aria-label="{{ t('What would you like to do?') }}">
-            <label><input type="radio" name="mode" value="match" required> 💍 {{ t('Find a match') }}</label>
+            <label><input type="radio" name="mode" value="match" required> 👫 {{ t('Find a match') }}</label>
             <label><input type="radio" name="mode" value="plan"> 🎊 {{ t('Plan my wedding') }}</label>
             <span class="hl-pick" id="hl-pick" role="alert" hidden>{{ t('Please select one of these.') }}</span>
           </div>
