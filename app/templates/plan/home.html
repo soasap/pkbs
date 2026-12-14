@@ -36,7 +36,7 @@
       <input name="amount" type="number" min="0" placeholder="$" value="{{ i.amount or '' }}" style="width:90px">
       <input type="text" name="note" maxlength="300" placeholder="{{ t('note') }}" value="{{ i.note or '' }}">
       <button class="btn tiny">{{ t('Save') }}</button>
-      <a class="btn tiny line show-me" href="{{ url_for('family.services', state=plan.state or '', kind=i.kind) }}">{{ t('Find & get quotes') }}</a>
+      <a class="btn tiny line show-me" href="{{ url_for('family.services', state=plan.state or 'all', kind=i.kind) }}">{{ t('Find & get quotes') }}</a>
       <button class="btn tiny line" name="action" value="remove" title="{{ t('Remove') }}">✕</button>
     </form>
     {% if i.vendor_name and i.vendor_phone and me %}<span class="small muted">📞 {{ i.vendor_phone }}</span>{% endif %}

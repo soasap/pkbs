@@ -1,6 +1,6 @@
 {# D90: Organization chart. Super Admin at the top -> 4 Regional Managers -> State Coordinators -> Matchmakers -> families.
    Click a box to go one level down; every filled box has profile, voice-call and video-call buttons. #}
-{% extends "base.html" %}{% block title %}Organization{% endblock %}
+{% extends "base.html" %}{% from "admin/_pick.html" import region_state %}{% block title %}Organization{% endblock %}
 {% macro person_box(b, head=false) %}
 <div class="org-box{{ ' head' if head }}{{ ' vacant' if not b.person }}{{ ' quiet' if b.quiet }}" data-band="{{ b.band or '' }}">
   <div class="org-label">{{ b.label }}</div>
@@ -48,6 +48,40 @@
       <td><a class="btn tiny line show-me" href="{{ row.href }}" title="{{ row.open }}">Open</a></td></tr>{% endfor %}
   </table>
 </div>{% endif %}
+{% if not view.state %}
+<h2 class="st-title">State by state</h2>
+{{ region_state(regions, sr, ss, top_region, none, rkey='sr', skey='ss', rm_names=rm_names, people=people, who=sw, wkey='sw') }}
+{% if not state_tables %}<p class="muted">Choose a region and a state (or "All") to see each state's team as a table.</p>{% endif %}
+{% endif %}
+{% if state_tables %}
+{# D130: state by state - a framed table per state, each in its own colour: State Coordinator on top, Matchmakers below #}
+{% set ns = namespace(i=0) %}
+{% for reg in state_tables %}
+<div class="st-region" data-band="{{ reg.region }}">
+  <div class="st-region-head"><b>{{ reg.region }}</b> · Regional Manager:
+    {% if reg.manager %}<a href="{{ url_for('profile.view', uid=reg.manager.id) }}">{{ reg.manager.first_name }} {{ reg.manager.last_name or '' }}</a>{% else %}<span class="pill warn">Vacant</span>{% endif %}
+    <span class="muted">· {{ reg.states|length }} states</span></div>
+  <div class="st-grid">
+  {% for x in reg.states %}{% set ns.i = ns.i + 1 %}
+    <div class="st-wrap"><table class="st-table c{{ ns.i % 8 }}">
+      <caption><span class="st-name">{{ x.state }}</span>
+        <span class="st-sc">SC: {% if x.coordinator %}<a href="{{ url_for('profile.view', uid=x.coordinator.id) }}">{{ x.coordinator.first_name }} {{ x.coordinator.last_name or '' }}</a>{% if x.coordinator.phone %} · {{ x.coordinator.phone }}{% endif %}{% else %}<span class="pill warn">Vacant</span>{% endif %}</span>
+        <span class="st-n">{{ x.peddas }} Matchmakers · {{ x.families }} members · 💛 {{ x.engaged }} · 💍 {{ x.done }}</span></caption>
+      {% if x.matchmakers %}<thead><tr><th>Matchmaker</th><th>City</th><th>Phone</th><th>Members</th><th>Last login</th><th></th></tr></thead>
+      <tbody>{% for p in x.matchmakers %}<tr class="{{ 'off' if not p.is_active }}">
+        <td><a href="{{ url_for('profile.view', uid=p.id) }}">{{ p.first_name or p.email }} {{ p.last_name or '' }}</a></td>
+        <td>{{ p.city or '' }}</td><td class="nowrap">{{ p.phone or '' }}</td>
+        <td><a href="{{ url_for('admin.member_list', admin=p.id) }}">{{ p.families or 0 }}</a></td>
+        <td class="nowrap">{{ (p.last_login_at|string)[:10] if p.last_login_at else '-' }}</td>
+        <td>{% if not p.is_active %}<span class="pill">paused</span>{% elif not p.last_login_at %}<span class="pill bad">never</span>{% elif (p.last_login_at|string) < week_ago %}<span class="pill warn">quiet</span>{% else %}<span class="pill ok">active</span>{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+      {% else %}<tbody><tr><td class="muted" colspan="6">No Matchmakers yet{% if x.families %} - the SC / RM looks after these members{% endif %}.</td></tr></tbody>{% endif %}
+    </table></div>
+  {% endfor %}
+  </div>
+</div>
+{% endfor %}
+{% endif %}
 <p class="small muted" style="margin-top:14px">Lists: <a href="{{ url_for('admin.organization_list', level='region') }}">Regional Managers</a> ·
   <a href="{{ url_for('admin.organization_list', level='state') }}">State Coordinators</a> ·
   <a href="{{ url_for('admin.organization_list', level='pedda') }}">Matchmakers</a>{% if me.role >= ROLE_SUPER %} · To fill a post: open the person's profile → Staff role.{% endif %}</p>

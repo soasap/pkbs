@@ -3,7 +3,7 @@
    Regional Manager: their State Coordinators and Matchmakers; State Coordinator: their Matchmakers; Matchmaker:
    their own families and proposals). Sections: numbers, waiting for MY yes, approvals moving through my area
    (step bar: who said yes, who is next), recent decisions, then my team by level. #}
-{% extends "base.html" %}{% block title %}My team{% endblock %}
+{% extends "base.html" %}{% from "admin/_pick.html" import region_state %}{% block title %}My team{% endblock %}
 {% macro stepbar(r) -%}
 <ol class="tp-steps" aria-label="Approval steps">{% for label, st in r.steps %}<li class="{{ st }}">{{ label }}</li>{% endfor %}</ol>
 {%- endmacro %}
@@ -45,16 +45,26 @@
   {% for r in done %}{{ reqrow(r, false) }}{% endfor %}
 </section>{% endif %}
 
-{% for lvl, label in [('region', 'Regional Managers'), ('state', 'State Coordinators'), ('pedda', 'Matchmakers')] if team[lvl] %}
+{% if me.role >= ROLE_SUPER %}<h2 class="tp-h" style="margin-top:18px">{{ t('Team') }}</h2>
+{{ region_state(regions, t_region, t_state, rm_names=rm_names, people=people, who=who) }}
+{% if not t_chosen %}<p class="muted">Choose a region and a state (or "All") to see the team table.</p>{% endif %}{% endif %}
+{% if tree_rows %}
 <section class="card">
-  <h2 class="tp-h">{{ label }} <span class="cnt">{{ team[lvl]|length }}</span></h2>
-  <div class="tp-people">{% for p in team[lvl] %}
-    <a class="tp-person{{ ' off' if not p.is_active }}" href="{{ url_for('profile.view', uid=p.id) }}">
-      <b>{{ p.first_name or p.email }} {{ p.last_name or '' }}</b>
-      <span class="small muted">{{ p.staff_area or p.state or '' }}{% if p.city %} · {{ p.city }}{% endif %}</span>
-      <span class="small">{{ p.families or 0 }} families · {% if not p.last_login_at %}<span class="pill bad">never logged in</span>{% elif (p.last_login_at|string) < week_ago %}<span class="pill warn">quiet 7+ days</span>{% else %}<span class="pill ok">active</span>{% endif %}</span>
-    </a>{% endfor %}</div>
-</section>{% endfor %}
+  <h2 class="tp-h">{{ t('Team') }} <span class="cnt">{{ tree_rows|length }}</span></h2>
+  {# D130: one table, hierarchy order: Regional Manager > State Coordinators > Matchmakers #}
+  <div style="overflow-x:auto"><table class="table small tp-tree">
+    <tr><th>{{ t('Post') }}</th><th>{{ t('Name') }}</th><th>{{ t('Area') }}</th><th>{{ t('Families') }}</th><th>{{ t('Last seen') }}</th><th>{{ t('Status') }}</th></tr>
+    {% for p in tree_rows %}<tr class="lvl{{ p.lvl }}{{ ' off' if not p.is_active }}">
+      <td class="post"><span class="ind">{{ '└ ' if p.lvl }}</span>{{ p.post }}</td>
+      <td><a href="{{ url_for('profile.view', uid=p.id) }}">{{ p.first_name or p.email }} {{ p.last_name or '' }}</a></td>
+      <td>{{ p.area or '' }}{% if p.lvl == 2 and p.city %} · {{ p.city }}{% endif %}</td>
+      <td>{{ p.families or 0 }}</td>
+      <td class="nowrap">{{ (p.last_login_at|string)[:10] if p.last_login_at else '-' }}</td>
+      <td>{% if not p.is_active %}<span class="pill">{{ t('paused') }}</span>{% elif not p.last_login_at %}<span class="pill bad">{{ t('never logged in') }}</span>{% elif (p.last_login_at|string) < week_ago %}<span class="pill warn">{{ t('quiet 7+ days') }}</span>{% else %}<span class="pill ok">{{ t('active') }}</span>{% endif %}</td>
+    </tr>{% endfor %}
+  </table></div>
+</section>
+{% endif %}
 
 <p class="small muted">Who must approve: {% for k, label in posts.items() %}<b>{{ label }}</b> → {% for st in chain[k] %}{{ stages[st] }}{{ ' → ' if not loop.last }}{% else %}nobody{% endfor %}{{ ' · ' if not loop.last }}{% endfor %}.
   {% if me.role >= ROLE_SUPER %}<a href="{{ url_for('admin.site') }}#chain">Change with tick boxes</a>{% endif %}</p>

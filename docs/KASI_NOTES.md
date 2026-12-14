@@ -75,3 +75,5 @@ Suresh garu on PKBS. Paste or attach this file at the start of a new chat. No pa
 
 ## Render Build Command (both pkbs and pkbs-test) - D100
 pip install -r requirements.txt && python scripts/get_geoip.py && python scripts/make_manuals.py --build
+
+- D131 rule (Suresh garu): portal pages stay sleek - long lists need a choice first (Region -> State, Kind ...; always an "All" option) and 50 rows a page. Use admin/_pick.html (region_state, pager) and admin._page / _pick_area.

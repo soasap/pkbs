@@ -10,12 +10,25 @@
 {% elif planner and not me %}{% with wplan = none %}{% include "plan/_tabs.html" %}{% endwith %}{% endif %}
 <p class="muted">{{ t('After the families say yes: priests, caterers, halls and more across the US.') }} <b>{{ t('✓ Verified') }}</b> {{ t('means a PKBS matchmaker visited the business.') }} <a href="{{ url_for('family.vendor_join') }}">{{ t('Run a wedding business? List it here.') }}</a></p>
 <form class="card row" method="get" style="gap:12px;align-items:flex-end;flex-wrap:wrap">
-  <label class="small">{{ t('State') }}<select name="state" autocomplete="pkbs-no-autofill"><option value="">{{ t('All states') }}</option>{% for s in C.US_STATES %}<option {{ 'selected' if s == state }}>{{ s }}</option>{% endfor %}</select></label>
-  <label class="small">{{ t('Kind') }}<select name="kind"><option value="">{{ t('All') }}</option>{% for k in kinds %}<option {{ 'selected' if k == kind }}>{{ k }}</option>{% endfor %}</select></label>
+  <label class="small pick-box">{{ t('State') }}<input type="search" class="pick-find" placeholder="{{ t('Type to search…') }}"><select name="state" autocomplete="pkbs-no-autofill" required><option value="">{{ t('Choose a state…') }}</option><option value="all" {{ 'selected' if state == 'all' }}>{{ t('All states') }}</option>{% for s in C.US_STATES %}<option {{ 'selected' if s == state }}>{{ s }}</option>{% endfor %}</select></label>
+  <label class="small pick-box">{{ t('Kind') }}<input type="search" class="pick-find" placeholder="{{ t('Type to search…') }}"><select name="kind" required><option value="">{{ t('Choose a kind…') }}</option><option value="all" {{ 'selected' if kind == 'all' }}>{{ t('All kinds') }}</option>{% for k in kinds %}<option {{ 'selected' if k == kind }}>{{ k }}</option>{% endfor %}</select></label>
   <label class="small">{{ t('Name or city') }}<input type="text" name="q" value="{{ q }}" maxlength="60" placeholder="{{ t('e.g. Dallas') }}"></label>
   <button class="btn small">{{ t('Show') }}</button>
 </form>
+<script>  /* D132: type in the small box above a list to jump to it */
+document.querySelectorAll(".pick-find").forEach(function (box) {
+  box.addEventListener("input", function () {
+    var sel = box.parentNode.querySelector("select"), q = box.value.trim().toLowerCase(), first = null;
+    Array.prototype.forEach.call(sel.options, function (o) {
+      var ok = !o.value || o.value === "all" || !q || o.text.toLowerCase().indexOf(q) >= 0;
+      o.hidden = !ok; if (ok && q && o.value && o.value !== "all" && !first) first = o;
+    });
+    if (first) sel.value = first.value;
+  });
+});
+</script>
 {# D128: a plain table - one line per business; the name opens its own page with every detail #}
+{% if not chosen %}<p class="muted" style="margin-top:12px">{{ t('Choose a state and a kind (or "All") to see the businesses.') }}</p>{% else %}
 <p class="small muted" style="margin:10px 0 6px">{{ total }} {{ t('businesses') }}{% if pages > 1 %} · {{ t('page') }} {{ page }} / {{ pages }}{% endif %}</p>
 <div class="card org-table vendor-table" style="overflow-x:auto;padding:0">
   <table class="table small">
@@ -31,6 +44,7 @@
 {% if pages > 1 %}<nav class="pager">{% if page > 1 %}<a class="btn tiny line" href="{{ url_for('family.services', state=state, kind=kind, q=q, page=page - 1) }}">← {{ t('Previous') }}</a>{% endif %}
   <span class="small muted">{{ page }} / {{ pages }}</span>
   {% if page < pages %}<a class="btn tiny line" href="{{ url_for('family.services', state=state, kind=kind, q=q, page=page + 1) }}">{{ t('Next') }} →</a>{% endif %}</nav>{% endif %}
+{% endif %}
 {% if me and me.role >= ROLE_ADMIN %}
 <p style="margin-top:16px"><a class="btn small gold" href="{{ url_for('family.check_vendors') }}">Businesses waiting for approval</a></p>
 <form class="card stack" method="post" style="margin-top:16px;max-width:620px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

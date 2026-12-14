@@ -771,7 +771,7 @@ def test_services_and_meetups(client):
                                      "place": "Hindu Temple of Dallas"})
     logout(client)
     login(client, "w@example.com")
-    assert "Sri Sharma garu" in client.get("/family/services?state=Texas").get_data(as_text=True)
+    assert "Sri Sharma garu" in client.get("/family/services?state=Texas&kind=all").get_data(as_text=True)
     post(client, "/family/services", {"kind": "Priest", "name": "Fake"})                   # members cannot add
     assert db.scalar("SELECT COUNT(*) AS n FROM pk_vendors") == 1
     eid = db.scalar("SELECT id FROM pk_events")
@@ -873,7 +873,7 @@ def test_wedding_business_joins_is_approved_verified_reviewed(client):
     logout(client)
     login(client, "w@example.com")
     post(client, f"/family/services/{vid}/review", {"rating": "5", "review": "Delicious pulihora!"})
-    page = client.get("/family/services?state=North+Carolina").get_data(as_text=True)
+    page = client.get("/family/services?state=North+Carolina&kind=all").get_data(as_text=True)
     assert "Annapurna Caterers" in page and "Verified" in page and "Featured" in page              # D128: table row
     page = client.get(f"/family/services/{vid}").get_data(as_text=True)                          # its own page
     assert "Verified by PKBS" in page and "Delicious pulihora" in page and "Get a free quote" in page
@@ -1517,7 +1517,7 @@ def test_wedding_services_added_and_listed(client):
     post(client, f"/admin/weddings/{sid}/services", {"kind": "Decorator", "source": "outside", "outside_name": "Friends"})
     html = client.get(f"/admin/weddings/{sid}").get_data(as_text=True)
     assert "Lotus Hall" in html and "Friends" in html and "$5,000" in html and "1 through PKBS vendors" in html
-    assert "PKBS 1" in client.get("/admin/weddings?kind=done").get_data(as_text=True)
+    assert "PKBS 1" in client.get("/admin/weddings?kind=done&region=all&state=all").get_data(as_text=True)
 
 
 def test_new_build_signs_everyone_out(app, client):
@@ -1549,7 +1549,8 @@ def test_plan_my_wedding_join_quote_and_checklist(client):
                                              "confirm": "goodpass123", "agree": "1", "state": "Texas"})
     home = client.get("/plan/").get_data(as_text=True)
     assert "My wedding plan" in home and "Hall" in home and "Priest" in home
-    assert b"Sri Pandit" in client.get("/family/services").data                      # signed in: the list
+    assert b"Choose a state" in client.get("/family/services").data                  # D131: choose first
+    assert b"Sri Pandit" in client.get("/family/services?state=all&kind=all").data   # signed in: the list
     post(client, f"/family/services/{vid}/quote", {"name": "Lakshmi R", "email": "lak@example.com", "message": "Dec 2027"})
     lead = db.query("SELECT * FROM pk_vendor_leads", one=True)
     assert lead["planner_id"] and lead["vendor_id"] == vid
@@ -1559,7 +1560,7 @@ def test_plan_my_wedding_join_quote_and_checklist(client):
     assert client.get("/plan/").status_code == 200
     post(client, "/plan/logout", {})
     join(client, "boss@example.com"); make_role("boss@example.com", db.ROLE_SUPER)
-    assert "Lakshmi R" in client.get("/admin/leads").get_data(as_text=True)
+    assert "Lakshmi R" in client.get("/admin/leads?region=all&state=all").get_data(as_text=True)
 
 
 def test_portals_ai_finance_and_site_management(client):
@@ -1733,3 +1734,20 @@ def test_training_languages(client, tmp_path):
         assert "training_matchmaker_te.mp4" in page and "తెలుగు" in page
     finally:
         os.remove(te)
+
+
+def test_three_step_picker(client):
+    """D132: Region (with its RM) -> State -> Matchmaker, each with All and type-to-search; one Matchmaker narrows the list."""
+    join(client, "boss@example.com"); logout(client); make_role("boss@example.com", db.ROLE_SUPER)
+    for e, st in (("m1@example.com", "Texas"), ("m2@example.com", "Ohio")):
+        join(client, e); logout(client); make_role(e, db.ROLE_ADMIN)
+        db.execute("UPDATE pk_profiles SET state = ?, first_name = ? WHERE user_id = (SELECT id FROM pk_users WHERE email = ?)",
+                   (st, e[:2].upper(), e))
+    login(client, "boss@example.com")
+    page = client.get("/admin/organization/list/pedda").get_data(as_text=True)
+    assert "pick-find" in page and "3 · Matchmaker" in page and "Choose a region" in page and "to see the list" in page
+    page = client.get("/admin/organization/list/pedda?region=all&state=all&who=all").get_data(as_text=True)
+    assert page.count("m1@example.com") and page.count("m2@example.com")
+    m1 = db.scalar("SELECT id FROM pk_users WHERE email = 'm1@example.com'")
+    page = client.get(f"/admin/organization/list/pedda?region=all&state=all&who={m1}").get_data(as_text=True)
+    assert "m1@example.com" in page and "m2@example.com" not in page and "1 matchmakers" in page

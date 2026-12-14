@@ -315,12 +315,14 @@ def services():
                                n_states=n_states, kinds=VENDOR_KINDS)
     # D128: a table, 50 a page; a click on a business opens its own page with all its details
     q = (request.args.get("q") or "").strip()[:60]
-    rows = vendors_in(state, kind, q=q)
+    # D131: nothing until a State and a Kind are chosen ("All" is a choice); keeps the page short
+    chosen = bool(state) and bool(kind)
+    rows = vendors_in("" if state == "all" else state, "" if kind == "all" else kind, q=q) if chosen else []
     per, page = 50, max(1, request.args.get("page", 1, type=int))
     pages = max(1, (len(rows) + per - 1) // per)
     page = min(page, pages)
     return render_template("family/services.html", rows=rows[(page - 1) * per: page * per], total=len(rows), page=page,
-                           pages=pages, q=q, kinds=VENDOR_KINDS, state=state, kind=kind, prices=PRICE_RANGES)
+                           pages=pages, q=q, kinds=VENDOR_KINDS, state=state, kind=kind, prices=PRICE_RANGES, chosen=chosen)
 
 
 @bp.route("/services/<int:vid>")

@@ -1084,3 +1084,45 @@ body.plan-side .btn:not(.line):not(.gold) { background: linear-gradient(180deg, 
 .vendor-page .kv th { width: 120px; color: var(--muted); font-weight: 600; }
 @media (max-width: 800px) { .vendor-page { grid-template-columns: 1fr; } }
 .vendor-page .k { display: block; } .vendor-page h1 { font-size: 1.7rem; }
+
+/* ---------- D130: Team Portal team table in hierarchy order ---------- */
+.tp-tree td, .tp-tree th { padding: 7px 10px; }
+.tp-tree tr.lvl0 td { background: #fbf1e3; font-weight: 700; }
+.tp-tree tr.lvl1 td { background: #fffaf3; font-weight: 600; }
+.tp-tree tr.lvl1 td.post { padding-left: 22px; }
+.tp-tree tr.lvl2 td.post { padding-left: 40px; color: #6b5a48; }
+.tp-tree .ind { color: #c9a227; }
+.tp-tree tr.off td { opacity: .55; }
+
+/* ---------- D130: Organization - state by state, a framed coloured table per state ---------- */
+.st-title { margin: 26px 0 8px; }
+.st-region { margin: 14px 0 22px; padding: 12px; border-radius: 16px; background: rgba(255,255,255,.55); border: 1px solid #ecdcc4; }
+.st-region-head { font-size: .95rem; margin: 0 4px 10px; }
+.st-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }   /* one state after another */
+.st-wrap { overflow-x: auto; border-radius: 12px; }
+.st-table { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border-radius: 12px; overflow: hidden;
+  border: 2px solid var(--st, #c9a227); box-shadow: 0 4px 14px rgba(90, 30, 30, .07); font-size: .82rem; }
+.st-table caption { caption-side: top; text-align: left; padding: 10px 12px; background: var(--st, #c9a227); color: #fff;
+  border-radius: 12px 12px 0 0; }
+.st-table caption a { color: #fff; text-decoration: underline; }
+.st-name { font-family: var(--serif, Georgia, serif); font-size: 1.15rem; font-weight: 700; }
+.st-sc, .st-n { font-size: .8rem; opacity: .95; margin-left: 12px; }
+.st-n { display: block; margin: 2px 0 0; }
+.st-table th { background: var(--st-soft, #fbf3e3); color: #5a3a2a; text-align: left; padding: 6px 10px; font-size: .74rem; text-transform: uppercase; letter-spacing: .03em; }
+.st-table td { padding: 6px 10px; border-top: 1px solid var(--st-soft, #f1e6d2); }
+.st-table tbody tr:nth-child(even) td { background: var(--st-soft, #fdf8ef); }
+.st-table tr.off td { opacity: .5; }
+.st-table.c0 { --st: #8a1c2b; --st-soft: #fbecee; } .st-table.c1 { --st: #b0701c; --st-soft: #fdf1df; }
+.st-table.c2 { --st: #2f7d5b; --st-soft: #e8f5ee; } .st-table.c3 { --st: #2c5d8f; --st-soft: #e7eff8; }
+.st-table.c4 { --st: #7a3b8f; --st-soft: #f3e9f7; } .st-table.c5 { --st: #a24a2a; --st-soft: #fbeae3; }
+.st-table.c6 { --st: #4b6b1f; --st-soft: #eef4e3; } .st-table.c7 { --st: #1f6f78; --st-soft: #e3f3f4; }
+
+/* ---------- D132: Region -> State -> Matchmaker picker with type-to-search ---------- */
+.pick { padding: 14px 16px; }
+.pick-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.pick-box { display: grid; gap: 4px; min-width: 200px; flex: 1 1 200px; font-size: .78rem; color: #6b5a48; }
+.pick-box > span { font-weight: 700; letter-spacing: .02em; }
+.pick-box .pick-find { padding: 6px 10px; font-size: .82rem; border-radius: 8px 8px 0 0; border: 1px solid #e3d3bb; border-bottom: 0; background: #fffdf8; }
+.pick-box select { border-radius: 0 0 8px 8px; }
+.pick-box .pick-find[hidden] + select { border-radius: 8px; }
+.pick-go { height: 42px; }

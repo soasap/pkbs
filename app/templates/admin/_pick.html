@@ -1,0 +1,70 @@
+{# D131/D132: Region -> State -> Matchmaker picker. Nothing shows until a choice is made; "All" in a box means
+   everything for that box. Region shows its Regional Manager; the State box lists only that region's states; the
+   Matchmaker box (when given `people`) lists only that state's Matchmakers. Every box has a "type to search" field.
+   fixed_region / fixed_state = the person's own scope (RM / SC). `people` = [{id, name, state, region}]. #}
+{% macro region_state(regions, region, state, fixed_region=none, fixed_state=none, show_state=true, rkey='region', skey='state', button='Show me', keep={}, rm_names={}, people=none, who='', wkey='who') %}
+<form method="get" class="card pick">
+  {% for k, v in keep.items() if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <div class="pick-row">
+  <label class="pick-box"><span>1 · Region / Regional Manager</span>
+    <input type="search" class="pick-find" placeholder="Type to search…" aria-label="Search regions" {{ 'hidden' if fixed_region }}>
+    <select name="{{ rkey }}" class="pick-region" {{ 'disabled' if fixed_region }} size="1">
+      {% if not fixed_region %}<option value="">Choose a region…</option><option value="all" {{ 'selected' if region == 'all' }}>All regions</option>{% endif %}
+      {% for r in regions %}{% if not fixed_region or r == fixed_region %}<option class="opt" value="{{ r }}" {{ 'selected' if r == region or r == fixed_region }}>{{ r }}{% if rm_names.get(r) %} · {{ rm_names[r] }}{% endif %}</option>{% endif %}{% endfor %}
+    </select>{% if fixed_region %}<input type="hidden" name="{{ rkey }}" value="{{ fixed_region }}">{% endif %}</label>
+  {% if show_state %}<label class="pick-box"><span>2 · State</span>
+    <input type="search" class="pick-find" placeholder="Type to search…" aria-label="Search states" {{ 'hidden' if fixed_state }}>
+    <select name="{{ skey }}" class="pick-state" {{ 'disabled' if fixed_state }}>
+      {% if not fixed_state %}<option value="">Choose a state…</option><option value="all" {{ 'selected' if state == 'all' }}>All states</option>{% endif %}
+      {% for r, sts in regions.items() %}{% for s in sts|sort %}{% if not fixed_state or s == fixed_state %}<option class="opt" value="{{ s }}" data-region="{{ r }}" {{ 'selected' if s == state or s == fixed_state }}>{{ s }}</option>{% endif %}{% endfor %}{% endfor %}
+    </select>{% if fixed_state %}<input type="hidden" name="{{ skey }}" value="{{ fixed_state }}">{% endif %}</label>{% endif %}
+  {% if people is not none %}<label class="pick-box"><span>3 · Matchmaker</span>
+    <input type="search" class="pick-find" placeholder="Type a name…" aria-label="Search Matchmakers">
+    <select name="{{ wkey }}" class="pick-who">
+      <option value="all" {{ 'selected' if not who or who == 'all' }}>All Matchmakers</option>
+      {% for p in people|sort(attribute='name') %}<option class="opt" value="{{ p.id }}" data-region="{{ p.region }}" data-state="{{ p.state }}" {{ 'selected' if who|string == p.id|string }}>{{ p.name }} · {{ p.state }}</option>{% endfor %}
+    </select></label>{% endif %}
+  <button class="btn small gold pick-go">{{ button }}</button>
+  </div>
+</form>
+<script>
+(function () {  /* D132: each box lists only what fits the box before it, and has its own type-to-search */
+  var f = document.currentScript.previousElementSibling;
+  var r = f.querySelector(".pick-region"), s = f.querySelector(".pick-state"), w = f.querySelector(".pick-who");
+  function fits(o) {                                     // does this option belong under the choices above it?
+    var reg = r ? r.value : "", st = s ? s.value : "";
+    if (o.dataset.region && reg && reg !== "all" && o.dataset.region !== reg) return false;
+    if (o.dataset.state && st && st !== "all" && o.dataset.state !== st) return false;
+    return true;
+  }
+  function apply(sel) {
+    if (!sel) return;
+    var box = sel.parentNode.querySelector(".pick-find"), q = box && !box.hidden ? box.value.trim().toLowerCase() : "";
+    sel.querySelectorAll("option.opt").forEach(function (o) {
+      var ok = fits(o) && (!q || o.text.toLowerCase().indexOf(q) >= 0);
+      o.hidden = !ok; o.disabled = !ok;
+    });
+    var cur = sel.selectedOptions[0];
+    if (cur && cur.disabled) sel.value = sel.querySelector("option[value=all]") ? "all" : "";
+  }
+  f.querySelectorAll(".pick-find").forEach(function (box) {
+    box.addEventListener("input", function () {
+      var sel = box.parentNode.querySelector("select");
+      apply(sel);
+      var first = Array.prototype.find.call(sel.querySelectorAll("option.opt"), function (o) { return !o.hidden; });
+      if (first && box.value.trim()) { sel.value = first.value; sel.dispatchEvent(new Event("change")); }
+    });
+  });
+  if (r) r.addEventListener("change", function () { apply(s); apply(w); });
+  if (s) s.addEventListener("change", function () { apply(w); });
+  apply(r); apply(s); apply(w);
+})();
+</script>
+{% endmacro %}
+
+{# D131: Previous / Next under a long table (50 a page). args = the current filters to keep. #}
+{% macro pager(endpoint, page, pages, args) %}
+{% if pages > 1 %}<nav class="pager">{% if page > 1 %}<a class="btn tiny line" href="{{ url_for(endpoint, page=page - 1, **args) }}">← Previous</a>{% endif %}
+  <span class="small muted">{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn tiny line" href="{{ url_for(endpoint, page=page + 1, **args) }}">Next →</a>{% endif %}</nav>{% endif %}
+{% endmacro %}

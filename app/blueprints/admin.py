@@ -1260,7 +1260,34 @@ def team_home():
                           if not p["last_login_at"] or str(p["last_login_at"]) < str(db.now() - timedelta(days=7)))}
     if not me.get("staff_level") and me["role"] < db.ROLE_SUPER:
         stats["families"] = db.scalar("SELECT COUNT(*) FROM pk_users WHERE admin_id = ? AND role = 1", (me["id"],)) or 0
-    return render_template("admin/team_home.html", team=team, waiting=waiting, moving=moving, done=done, stats=stats,
+    # D130: the team as ONE table in hierarchy order - Regional Manager, then each of their State Coordinators,
+    # then that state's Matchmakers (level 0 / 1 / 2 gives the indent)
+    tree_rows = []
+    regions = sorted({r["region"] or "-" for lvl in team.values() for r in lvl})
+    for reg in regions:
+        tree_rows += [dict(r, lvl=0, post="Regional Manager", area=r["staff_area"]) for r in team["region"] if (r["region"] or "-") == reg]
+        states = sorted({r["staff_area"] for r in team["state"] if (r["region"] or "-") == reg} |
+                        {r["state"] for r in team["pedda"] if (r["region"] or "-") == reg and r["state"]})
+        for st in states:
+            tree_rows += [dict(r, lvl=1, post="State Coordinator", area=st) for r in team["state"] if r["staff_area"] == st]
+            tree_rows += [dict(r, lvl=2, post="Matchmaker", area=st) for r in team["pedda"] if r["state"] == st]
+    # D131: the Super Admin chooses Region -> State before the (long) team table shows; RM / SC see theirs at once
+    t_region, t_state, t_chosen = request.args.get("region") or "", request.args.get("state") or "", True
+    if me["role"] >= db.ROLE_SUPER:
+        t_chosen = bool(t_region and t_state)
+        if not t_chosen:
+            tree_rows = []
+        else:
+            tree_rows = [r for r in tree_rows if (t_region == "all" or (r["region"] or "-") == t_region)
+                         and (t_state == "all" or r["lvl"] == 0 or r["area"] == t_state)]
+            who = request.args.get("who") or "all"                   # D132: one Matchmaker
+            if who.isdigit():                                       # that Matchmaker with their SC and RM above
+                me_row = next((r for r in tree_rows if r["id"] == int(who) and r["lvl"] == 2), None)
+                tree_rows = [r for r in tree_rows if me_row and (r is me_row or (r["lvl"] == 1 and r["area"] == me_row["area"])
+                                                                 or (r["lvl"] == 0 and r["region"] == me_row["region"]))]
+    return render_template("admin/team_home.html", team=team, tree_rows=tree_rows, t_region=t_region, t_state=t_state,
+                           t_chosen=t_chosen, regions=org.REGIONS, rm_names=_rm_names(),
+                           people=_pick_people(me) if me["role"] >= db.ROLE_SUPER else None, who=request.args.get("who") or "", waiting=waiting, moving=moving, done=done, stats=stats,
                            chain=org.staff_chain(), posts=org.CHAIN_POSTS, stages=org.STAGE_NAMES, week_ago=str(db.now() - timedelta(days=7)))
 
 
@@ -1399,7 +1426,30 @@ def organization(region=None, state=None):
         view["boxes"] = []
     for row in view.get("table", []):
         row["call"] = bool(row.get("who")) and looks_after(me, row["who"]["id"])
-    return render_template("admin/organization.html", view=view, top_region=top_region, top_state=top_state)
+    # D130: state by state - one framed, coloured table per state (State Coordinator on top, its Matchmakers below),
+    # grouped under each Regional Manager. Super Admin: every region; Regional Manager: their region.
+    state_tables = []
+    sr = top_region or request.args.get("sr") or ""                # D131: Region -> State picker for the tables
+    ss = request.args.get("ss") or ""
+    if not state and sr and ss:
+        mms = {}
+        for p in org.people("pedda"):
+            mms.setdefault(p["state"], []).append(p)
+        for r, t in tree.items():
+            if (region and r != region) or (sr != "all" and r != sr):
+                continue
+            sw = request.args.get("sw") or "all"                     # D132: one Matchmaker
+            sts = [x for x in t["states"] if ss == "all" or x["state"] == ss]
+            if sw.isdigit():
+                sts = [x for x in sts if any(p["id"] == int(sw) for p in mms.get(x["state"], []))]
+                mms = {k: [p for p in v if p["id"] == int(sw)] for k, v in mms.items()}
+            if sts:
+                state_tables.append({"region": r, "manager": t["manager"], "states": [
+                    dict(x, matchmakers=sorted(mms.get(x["state"], []), key=lambda p: (p["city"] or "", p["first_name"] or "")))
+                    for x in sts]})
+    return render_template("admin/organization.html", view=view, top_region=top_region, top_state=top_state,
+                           state_tables=state_tables, week_ago=str(db.now() - timedelta(days=7)), sr=sr, ss=ss,
+                           regions=org.REGIONS, rm_names=_rm_names(), people=_pick_people(me), sw=request.args.get("sw") or "")
 
 
 # ---------- D114: Finance portal (Super Admin) ----------
@@ -1654,7 +1704,8 @@ def vendor_leads():
                    (status, amount if amount and amount > 0 else None, commission if commission and commission >= 0 else None,
                     me["id"], db.now(), lid))
         flash("Saved.")
-        return redirect(url_for("admin.vendor_leads", status=request.args.get("status", "")) + f"#l{lid}")
+        return redirect(url_for("admin.vendor_leads", status=request.args.get("status", ""), region=request.args.get("region", ""),
+                                state=request.args.get("state", ""), page=request.args.get("page", 1)) + f"#l{lid}")
     want = request.args.get("status")
     rows = db.query("SELECT l.*, v.name AS vendor_name, v.kind, v.commission_pct FROM pk_vendor_leads l "
                     "LEFT JOIN pk_vendors v ON v.id = l.vendor_id ORDER BY l.created_at DESC LIMIT 500")
@@ -1663,9 +1714,65 @@ def vendor_leads():
     money = {"booked": sum(r["amount"] or 0 for r in rows if r["status"] == "booked"),
              "commission": sum(r["commission"] or 0 for r in rows if r["status"] == "booked")}
     shown = [r for r in rows if not want or r["status"] == want]
+    shown, region, state, chosen, tr, ts = _pick_area(me, shown)       # D131: Region -> State first
+    total = len(shown)
+    shown, page, pages = _page(shown)
     handlers = _staff_names({r["handled_by"] for r in shown} - {None})
     return render_template("admin/leads.html", rows=shown, counts=counts, money=money, want=want, statuses=LEAD_STATUS,
-                           handlers=handlers)
+                           handlers=handlers, total=total, page=page, pages=pages, region=region, state=state,
+                           chosen=chosen, top_region=tr, top_state=ts, regions=org.REGIONS, rm_names=_rm_names())
+
+
+def _rm_names() -> dict:
+    """D132: region -> its Regional Manager's name, for the first box of the picker."""
+    out = {}
+    for r in org.REGIONS:
+        h = org.holder("region", r)
+        if h:
+            out[r] = f"{h.get('first_name') or ''} {h.get('last_name') or ''}".strip() or h.get("email")
+    return out
+
+
+def _pick_people(me) -> list:
+    """D132: the Matchmakers this person may pick in the third box (their own area)."""
+    return [{"id": p["id"], "name": f"{p['first_name'] or ''} {p['last_name'] or ''}".strip() or p["email"],
+             "state": p["state"] or "", "region": p["region"] or ""}
+            for p in org.people("pedda", org.area_states(me)) if p["is_active"]]
+
+
+def _page(rows, per=50):
+    """D131: one page of a long list -> (rows on this page, page, pages)."""
+    pages = max(1, (len(rows) + per - 1) // per)
+    page = min(max(1, request.args.get("page", 1, type=int)), pages)
+    return rows[(page - 1) * per: page * per], page, pages
+
+
+def _pick_area_args(me, rows, region, state, key="state"):
+    """Like _pick_area, with region/state already worked out (still limited to the person's scope)."""
+    saved = dict(request.args)
+    tr, ts = _pick_area(me, [], key)[4:]
+    region, state = tr or region, ts or state
+    if region != "all":
+        rows = [r for r in rows if org.region_of(r[key]) == region]
+    if state != "all":
+        rows = [r for r in rows if r[key] == state]
+    return rows, region, state, True, tr, ts
+
+
+def _pick_area(me, rows, key="state"):
+    """D131: Region -> State choice from ?region=&state= (scope-limited). Returns (rows, region, state, chosen)."""
+    top_region, top_state = (None, None) if me["role"] >= db.ROLE_SUPER else (
+        (me["staff_area"], None) if me.get("staff_level") == "region" else
+        ((org.region_of(me["staff_area"]), me["staff_area"]) if me.get("staff_level") == "state" else (None, None)))
+    region = top_region or request.args.get("region") or ""
+    state = top_state or request.args.get("state") or ""
+    chosen = bool(region and state)
+    if chosen:
+        if region != "all":
+            rows = [r for r in rows if org.region_of(r[key]) == region]
+        if state != "all":
+            rows = [r for r in rows if r[key] == state]
+    return (rows if chosen else []), region, state, chosen, top_region, top_state
 
 
 @bp.route("/weddings")
@@ -1680,14 +1787,21 @@ def weddings_list():
     rows = [r for r in org.weddings() if mine is None or r["state"] in mine]
     if kind in ("done", "engaged"):
         rows = [r for r in rows if r["kind"] == kind]
-    if region in org.REGIONS:
-        rows = [r for r in rows if r["state"] in org.REGIONS[region]]
-    if state:
-        rows = [r for r in rows if r["state"] == state]
     who = None
     if admin_id:
         rows = [r for r in rows if admin_id in (r["a_admin"], r["b_admin"])]
         who = _asker_title(admin_id)
+        pick = {"chosen": True, "region": "", "state": "", "top_region": None, "top_state": None}
+    else:                                          # D131: choose Region -> State first ("All" allowed)
+        if region and not state and region in org.REGIONS:
+            state = "all"                          # links from the chart that name only a region
+        if state and not region:
+            region = org.region_of(state) or "all"
+        rows, region, state, chosen, tr, ts = _pick_area(me, rows) if not (region or state) else \
+            _pick_area_args(me, rows, region, state)
+        pick = {"chosen": chosen, "region": region, "state": state, "top_region": tr, "top_state": ts}
+    total = len(rows)
+    rows, page, pages = _page(rows)
     names = _staff_names({x for r in rows for x in (r["a_admin"], r["b_admin"]) if x})   # one query for all (D107)
     svc = {}                                                  # D109: services per couple, one query
     for x in db.query("SELECT story_id, source, COUNT(*) AS n FROM pk_wedding_services GROUP BY story_id, source"):
@@ -1696,8 +1810,9 @@ def weddings_list():
         r["matchmakers"] = ", ".join(names[x] for x in dict.fromkeys((r["a_admin"], r["b_admin"])) if x in names)
         r["svc"] = svc.get(r["id"], {})
     what = {"done": "Weddings Done", "engaged": "Engaged"}.get(kind, "Weddings")
-    where = who or state or region or "All regions"
-    return render_template("admin/weddings.html", rows=rows, what=what, where=where, kind=kind)
+    where = who or (state if state and state != "all" else "") or (region if region and region != "all" else "") or "All regions"
+    return render_template("admin/weddings.html", rows=rows, what=what, where=where, kind=kind, total=total, page=page,
+                           pages=pages, regions=org.REGIONS, rm_names=_rm_names(), admin_id=admin_id, **pick)
 
 
 @bp.route("/weddings/<int:sid>")
@@ -1775,8 +1890,25 @@ def organization_list(level):
     if level not in ("region", "state", "pedda"):
         abort(404)
     _org_scope(me)
-    rows = org.people(level, org.area_states(me))
+    top_region, top_state = _org_scope(me)
+    # D131: nothing until Region (and State) are chosen; "All" shows everything in the person's scope
+    region = top_region or request.args.get("region") or ""
+    state = top_state or request.args.get("state") or ""
+    chosen = bool(region) and (level == "region" or bool(state))
+    rows = []
+    if chosen:
+        rows = org.people(level, org.area_states(me))
+        if region != "all":
+            rows = [r for r in rows if r["region"] == region]
+        if level != "region" and state and state != "all":
+            rows = [r for r in rows if (r["staff_area"] if level == "state" else r["state"]) == state]
+        who = request.args.get("who") or "all"                       # D132: one Matchmaker
+        if level == "pedda" and who.isdigit():
+            rows = [r for r in rows if r["id"] == int(who)]
     for r in rows:
         r["call"] = looks_after(me, r["id"])
     names = {"region": "Regional Managers", "state": "State Coordinators", "pedda": "Matchmakers"}
-    return render_template("admin/organization_list.html", rows=rows, level=level, title=names[level])
+    return render_template("admin/organization_list.html", rows=rows, level=level, title=names[level], chosen=chosen,
+                           region=region, state=state, top_region=top_region, top_state=top_state, regions=org.REGIONS,
+                           rm_names=_rm_names(), people=_pick_people(me) if level == "pedda" else None,
+                           who=request.args.get("who") or "")

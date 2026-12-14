@@ -29,7 +29,7 @@
       {# Logged in: the full menu is on the left (D83/D84); the header keeps only a home link and the essentials. #}
       {% if me and me.role >= ROLE_ADMIN %}
         {{ nav(url_for('admin.dashboard'), 'Super Admin' if me.role >= ROLE_SUPER else (staff_title(me) if me.staff_level else PEDDA), true) }}
-        {% if me.role >= ROLE_SUPER or me.staff_level %}<a class="approve-pill" href="{{ url_for('admin.approvals') }}">Your approval{% if approvals_n %} <b>{{ approvals_n }}</b>{% endif %}</a>{% endif %}
+        {# D129: "Your approval" lives only in the left menu (Overview > Your approval) - no second copy up here #}
       {% elif me %}
         {{ nav(url_for('main.dashboard'), 'My page') }}
         {% if me.plan != 'premium' %}<a class="go-premium" href="{{ url_for('billing.plans') }}"><span aria-hidden="true">👑</span> {{ t('Go Premium') }}</a>
