@@ -342,6 +342,8 @@ def clear(uid: int) -> None:
     from app.services import notify
     db.execute("UPDATE pk_profiles SET cleared_at = ? WHERE user_id = ? AND cleared_at IS NULL", (db.now(), uid))
     notify.add(uid, "Your home visit and checks are complete. Your profile is now open to families on PKBS!", "/dashboard")
+    from app.services import youth
+    youth.reward_referral(uid)                       # D150: the family who invited them gets a free month
 
 
 def awaiting_signoff(uid: int) -> str | None:

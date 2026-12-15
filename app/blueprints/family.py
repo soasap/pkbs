@@ -795,3 +795,15 @@ def success_stories():
     rows = db.query("SELECT a_name, b_name, city, state, wedding_date, story, approved_at FROM pk_stories "
                     "WHERE status = 'approved' ORDER BY approved_at DESC LIMIT 60")
     return render_template("family/success_stories.html", rows=rows)
+
+
+# ---------- D150: invite a family ----------
+@bp.route("/invite")
+@login_required
+def invite():
+    """The member's invite link (copy or WhatsApp) and the families they invited."""
+    me = current_user()
+    if me["role"] != db.ROLE_MEMBER:
+        abort(404)
+    link = url_for("auth.join", ref=members.ref(me["id"]), mode="match", _external=True)
+    return render_template("family/invite.html", link=link, rows=youth.my_referrals(me["id"]))

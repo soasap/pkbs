@@ -126,3 +126,5 @@ light cream cloud, in the visitor's own language.
 - **Talk before yes:** eight guided topics (money, in-laws, roles, careers, children, faith, health, dreams) that
   both tick; then "We are engaged" tells both matchmakers and opens the free Wedding Plan and story page.
 - **Modern meetups:** cricket, hikes, coffee meets, volunteering, festivals and games nights, checked members only.
+- **Invite a family:** every member has an invite link; when the invited family is checked, the inviter gets a free
+  month of Premium. Growth by word of mouth, and safe, because only real, visited families count.

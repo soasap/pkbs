@@ -7,7 +7,10 @@
   {% with mode='match', page='auth.join' %}{% include "plan/_mode.html" %}{% endwith %}
   <img class="card-art" src="{{ art('partner') }}" alt="A couple exchanging garlands">
   <h1>{{ t('Create a free profile') }}</h1>
+  {% set invite = request.args.get('ref') or form.get('ref', '') %}
+  {% if invite %}<p class="invited">🎁 {{ t('Invited by a PKBS family. Welcome!') }}</p>{% endif %}
   <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="ref" value="{{ invite[:12] }}">
     <label for="created_for">{{ t('This profile is for') }}</label>
     <select id="created_for" name="created_for">{% for o in C.CREATED_FOR %}<option {{ 'selected' if form.get('created_for') == o }}>{{ o }}</option>{% endfor %}</select>
     {# D140 who runs the profile; the final yes is always the bride's or groom's #}

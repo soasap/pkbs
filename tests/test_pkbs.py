@@ -1912,3 +1912,33 @@ def test_meetup_style(client):
     assert db.scalar("SELECT style FROM pk_events") == "cricket"
     assert "Sunday cricket" in client.get("/family/meetups?style=cricket").get_data(as_text=True)
     assert "Sunday cricket" not in client.get("/family/meetups?style=hike").get_data(as_text=True)
+
+
+# ---------- D150 referrals ----------
+def test_invite_gives_free_month_only_after_checks(client):
+    a = make_live_member(client, "a@example.com", "Woman", "Anu")
+    login(client, "a@example.com")
+    page = client.get("/family/invite").get_data(as_text=True)
+    code = members.ref(a)
+    assert code in page and "wa.me" in page
+    logout(client)
+    assert "Invited by a PKBS family" in client.get(f"/account/join?ref={code}&mode=match").get_data(as_text=True)
+    post(client, "/account/join", {"email": "b@example.com", "password": "goodpass123", "confirm": "goodpass123",
+                                   "gender": "Man", "first_name": "Bala", "birth_date": "1994-02-01",
+                                   "created_for": "Myself", "ref": code, "agree": "1"})
+    b = db.scalar("SELECT id FROM pk_users WHERE email = 'b@example.com'")
+    assert db.scalar("SELECT referred_by FROM pk_profiles WHERE user_id = ?", (b,)) == a
+    assert db.scalar("SELECT plan FROM pk_users WHERE id = ?", (a,)) == "free"        # not yet: no checks
+    members.clear(b)                                                                    # visit + checks done
+    assert db.scalar("SELECT plan FROM pk_users WHERE id = ?", (a,)) == "premium"
+    first = db.scalar("SELECT plan_until FROM pk_users WHERE id = ?", (a,))
+    db.execute("UPDATE pk_profiles SET cleared_at = NULL WHERE user_id = ?", (b,))
+    members.clear(b)                                                                    # cleared again: no second month
+    assert db.scalar("SELECT plan_until FROM pk_users WHERE id = ?", (a,)) == first
+
+
+def test_bad_invite_code_is_ignored(client):
+    post(client, "/account/join", {"email": "c@example.com", "password": "goodpass123", "confirm": "goodpass123",
+                                   "gender": "Man", "first_name": "Chandu", "birth_date": "1994-02-01",
+                                   "created_for": "Myself", "ref": "PK99999", "agree": "1"})
+    assert db.scalar("SELECT referred_by FROM pk_profiles p JOIN pk_users u ON u.id = p.user_id WHERE u.email = 'c@example.com'") is None

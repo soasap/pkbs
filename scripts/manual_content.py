@@ -290,7 +290,8 @@ ROLE_GUIDES = {
                 "Privacy (Settings): hide your profile from people at your own company; browse quietly so you do not show in 'Who viewed me'.",
                 "Talk before yes: once connected, open 'Talk before yes' for 8 topics (money, in-laws, roles, careers, children, faith, health, dreams). Tick each one you have talked about; both ticks turn it green.",
                 "Engaged? Press 'We are engaged' at the end of Talk before yes. Both Matchmakers are told, and your free Wedding Plan and story page are ready.",
-                "Meetups: cricket, hikes, coffee meets, volunteering, festivals and games nights in your state. Choose a kind at the top of the Meetups page."]),
+                "Meetups: cricket, hikes, coffee meets, volunteering, festivals and games nights in your state. Choose a kind at the top of the Meetups page.",
+                "Invite a family (left menu, Premium): share your link by WhatsApp. When that family finishes its home visit and checks, you get one month of Premium free - for every family you bring."]),
             ("Safety", [
                 "Never send money to anyone. Report anything strange with the Report button.",
                 "Your Matchmaker can call you on PKBS - you will see a 'Join call' bar."]),

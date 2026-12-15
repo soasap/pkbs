@@ -825,7 +825,9 @@ ADDED_COLUMNS = [("pk_users", "staff_since", "DATETIME NULL"),
                  # D140-D146 youth build: who runs the profile, prompts, privacy, meetup style, engaged
                  ("pk_profiles", "run_by", "VARCHAR(10) NULL"), ("pk_profiles", "prompts", "VARCHAR(1500) NULL"),
                  ("pk_profiles", "hide_same_work", "SMALLINT NULL"), ("pk_users", "incognito", "SMALLINT NULL"),
-                 ("pk_events", "style", "VARCHAR(20) NULL"), ("pk_interests", "engaged_at", "DATETIME NULL")] + [("pk_profiles", c, t + " NULL") for c, t in [
+                 ("pk_events", "style", "VARCHAR(20) NULL"), ("pk_interests", "engaged_at", "DATETIME NULL"),
+                 # D150 referrals: who invited this family, and when the inviter got the free Premium month
+                 ("pk_profiles", "referred_by", "BIGINT NULL"), ("pk_profiles", "referral_rewarded_at", "DATETIME NULL")] + [("pk_profiles", c, t + " NULL") for c, t in [
     ("sub_caste", "VARCHAR(80)"),
     ("gothram", "VARCHAR(60)"),
     ("physical_status", "VARCHAR(30)"),

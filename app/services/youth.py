@@ -15,6 +15,9 @@ D143  Privacy: hide my profile from people at my own company; browse quietly (no
 D144  Modern meetups: each meetup has a style (cricket, hike, coffee, volunteering, festival, family).
 D145  Talk before yes: after connecting, guided topics (money, in-laws, roles...) both can tick as talked about.
 D146  Engaged: "We are engaged" on the talk page tells both matchmakers and opens the wedding plan and story.
+D150  Referrals: every member has an invite link. When the invited family finishes its home visit and checks
+      (cleared), the member who invited them gets one free month of Premium - once per family. Fake families
+      cannot earn it, because nobody is cleared without a matchmaker's visit.
 """
 import re
 from datetime import datetime, timedelta
@@ -231,3 +234,43 @@ def mark_engaged(me_id: int, other_id: int) -> bool:
             if mm:
                 notify.add(mm, f"💍 Engaged: {a} and {b}. Please call both families to congratulate them.", f"/profile/{uid}")
     return True
+
+
+# ---------- D150: invite a family, get a free Premium month ----------
+REFERRAL_DAYS = 30
+
+
+def referrer_from(code: str):
+    """The member id behind an invite code like PK12613, or None."""
+    code = (code or "").upper().replace("PK", "").strip()
+    if not code.isdigit():
+        return None
+    uid = int(code) - 10000
+    return uid if db.scalar("SELECT id FROM pk_users WHERE id = ? AND role = 1 AND is_active = 1", (uid,)) else None
+
+
+def reward_referral(uid: int) -> bool:
+    """Called when a family is cleared: gives the member who invited them 30 more days of Premium, once."""
+    p = db.query("SELECT referred_by, referral_rewarded_at, first_name FROM pk_profiles WHERE user_id = ?", (uid,), one=True)
+    if not p or not p.get("referred_by") or p.get("referral_rewarded_at"):
+        return False
+    who = p["referred_by"]
+    u = db.query("SELECT plan, plan_until, role, is_active FROM pk_users WHERE id = ?", (who,), one=True)
+    if not u or u["role"] != 1 or not u["is_active"]:
+        return False
+    now = db.now()
+    until = _dt(u["plan_until"]) if u.get("plan_until") else None
+    start = until if (u["plan"] == "premium" and until and until > now) else now
+    end = start + timedelta(days=REFERRAL_DAYS)
+    db.execute("UPDATE pk_users SET plan = 'premium', plan_until = ? WHERE id = ?", (end, who))
+    db.execute("UPDATE pk_profiles SET referral_rewarded_at = ? WHERE user_id = ?", (now, uid))
+    db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, NULL, 'note', ?, ?)",
+               (who, f"Referral reward: 30 days of Premium for inviting family {members.ref(uid)} (until {end:%d %b %Y}).", now))
+    notify.add(who, f"🎁 Thank you! The family you invited is now checked. You get one free month of Premium "
+                    f"(until {end:%d %b %Y}).", "/family/invite")
+    return True
+
+
+def my_referrals(uid: int) -> list:
+    return db.query("SELECT p.user_id, p.first_name, p.cleared_at, p.referral_rewarded_at, u.created_at FROM pk_profiles p "
+                    "JOIN pk_users u ON u.id = p.user_id WHERE p.referred_by = ? ORDER BY u.created_at DESC", (uid,))

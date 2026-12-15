@@ -84,12 +84,16 @@ def join():
         uid = db.execute("INSERT INTO pk_users (email, password_hash, created_at) VALUES (?, ?, ?)",
                          (email, security.hash_password(password), now))
         gender = form["gender"]
+        from app.services import youth
+        referred_by = youth.referrer_from(form.get("ref", ""))                                # D150
         run_by = form.get("run_by") if form.get("run_by") in C.RUN_BY else \
             ("self" if (form.get("created_for") or "Myself") == "Myself" else "family")      # D140
         db.execute("INSERT INTO pk_profiles (user_id, status, created_for, first_name, gender, looking_for, "
                    "birth_date, updated_at, run_by) VALUES (?, 'draft', ?, ?, ?, ?, ?, ?, ?)",
                    (uid, form.get("created_for") or "Myself", form.get("first_name", "").strip()[:50], gender,
                     "Man" if gender == "Woman" else "Woman", birth.isoformat(), now, run_by))
+        if referred_by:
+            db.execute("UPDATE pk_profiles SET referred_by = ? WHERE user_id = ?", (referred_by, uid))
         # came back? link the new account to their old history line so matchmakers can check them
         before = db.scalar("SELECT id FROM pk_departed WHERE email_hash = ? ORDER BY id DESC LIMIT 1", (email_hash(email),))
         if before:

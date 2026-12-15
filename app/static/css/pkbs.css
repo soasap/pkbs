@@ -1231,3 +1231,22 @@ body.home .ring { width: min(262px, 100%); }
 .talk.done { background: #eef9e6; border-color: #8cc46a; }
 .engaged-box { text-align: center; background: linear-gradient(180deg, #fffaf0, #fdf0d2); border: 1.5px solid #e2bf72; }
 .meet-styles { flex-wrap: wrap; margin-bottom: 10px; }
+
+/* D150 invite a family */
+.invited { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: #fff1d6; border: 1px solid #e8c77e;
+           color: #7a4a05; font-weight: 700; }
+.invite-box { max-width: 720px; }
+
+/* ---------------------------------------------------------------------------
+   D151 - Left menu opens smoothly: a group slides down (and up) over about a third of a second instead of
+   jumping open. Browsers without ::details-content simply open it at once, as before.
+   --------------------------------------------------------------------------- */
+.staff-menu { interpolate-size: allow-keywords; }
+.staff-menu details::details-content { height: 0; overflow: hidden; opacity: 0;
+  transition: height .38s ease, opacity .3s ease, content-visibility .38s allow-discrete; }
+.staff-menu details[open]::details-content { height: auto; opacity: 1; }
+.staff-menu details > summary::after { transition: transform .3s ease; }
+.staff-menu .mitems a { transition: background-color .2s ease, color .2s ease, box-shadow .2s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .staff-menu details::details-content { transition: none; }
+}

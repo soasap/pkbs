@@ -699,6 +699,8 @@ CALL pk_add_column('pk_profiles', 'hide_same_work', 'SMALLINT NULL');
 CALL pk_add_column('pk_users', 'incognito', 'SMALLINT NULL');
 CALL pk_add_column('pk_events', 'style', 'VARCHAR(20) NULL');
 CALL pk_add_column('pk_interests', 'engaged_at', 'DATETIME NULL');
+CALL pk_add_column('pk_profiles', 'referred_by', 'BIGINT NULL');
+CALL pk_add_column('pk_profiles', 'referral_rewarded_at', 'DATETIME NULL');
 CALL pk_add_column('pk_profiles', 'sub_caste', 'VARCHAR(80) NULL');
 CALL pk_add_column('pk_profiles', 'gothram', 'VARCHAR(60) NULL');
 CALL pk_add_column('pk_profiles', 'physical_status', 'VARCHAR(30) NULL');

@@ -535,6 +535,23 @@ TE = {
     'My favourite food from home...': 'ఇంటి వంటల్లో నాకిష్టమైనది...',
     'Something I am learning right now...': 'ఇప్పుడు నేను నేర్చుకుంటున్నది...',
     'Together we could...': 'ఇద్దరం కలిసి చేయగలిగేది...',
+    # D150 invite a family
+    '🎁 Invite a family': '🎁 ఒక కుటుంబాన్ని ఆహ్వానించండి',
+    'Invite a family': 'ఒక కుటుంబాన్ని ఆహ్వానించండి',
+    'Invited by a PKBS family. Welcome!': 'ఒక PKBS కుటుంబం మిమ్మల్ని ఆహ్వానించింది. స్వాగతం!',
+    'Know a family looking for a match for their son or daughter? Send them your link. When they join and finish their home visit and checks, you get one month of Premium free - for every family you bring.': 'అబ్బాయికి లేదా అమ్మాయికి సంబంధం వెతుకుతున్న కుటుంబం మీకు తెలుసా? మీ link పంపండి. వాళ్ళు చేరి, home visit, checks పూర్తి చేసుకున్నాక, మీకు ఒక నెల Premium ఉచితం - మీరు తెచ్చిన ప్రతి కుటుంబానికీ.',
+    'Your invite link': 'మీ ఆహ్వాన link',
+    'Copy': 'Copy',
+    'Join PKBS, where every family is met in person by a matchmaker:': 'PKBS లో చేరండి - ఇక్కడ ప్రతి కుటుంబాన్ని ఒక పెళ్ళి పెద్ద స్వయంగా కలుస్తారు:',
+    'Your free month starts after your current Premium ends, so nothing is lost.': 'మీ ఉచిత నెల, ఇప్పుడున్న Premium ముగిశాక మొదలవుతుంది. ఏదీ వృథా కాదు.',
+    'Families you invited': 'మీరు ఆహ్వానించిన కుటుంబాలు',
+    'Family': 'కుటుంబం',
+    'Joined': 'చేరిన తేదీ',
+    'Status': 'స్థితి',
+    'Checked - your free month is on': 'Check అయింది - మీ ఉచిత నెల మొదలైంది',
+    'Checked': 'Check అయింది',
+    'Waiting for home visit': 'Home visit కోసం ఎదురుచూపు',
+    'No families yet. Share your link on WhatsApp with friends and relatives.': 'ఇంకా ఎవరూ లేరు. మీ link ని WhatsApp లో స్నేహితులు, బంధువులతో పంచుకోండి.',
 }
 
 
