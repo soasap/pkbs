@@ -3,6 +3,8 @@
 # D122 voice: writes narration.json (what is said on each screen). If voice/<video>_<NN>.wav exists (made on the laptop
 # by make_training_voice.ps1 with a Windows voice), that screen plays it and lasts as long as the speech + a pause;
 # otherwise the screen is silent. Every scene file carries an audio track so they join with -c copy.
+# D134 pace: the voice is played slower (TEMPO, default 0.85 = 15% slower, same pitch) with a longer pause after each
+# screen, so people can follow. No new ElevenLabs credits: the same voice files are just stretched here.
 import json, os, subprocess, textwrap
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 S = json.load(open("scenes.json"))
@@ -42,6 +44,10 @@ def scene(src, path, caption, n, total, title):
         d.text((640, y), line, font=sans(32), fill=(255, 255, 255), anchor="mm"); y += 44
     im.convert("RGB").save(path, quality=92)
 
+TEMPO = float(os.environ.get("TEMPO", "0.85"))    # 1.0 = as spoken; smaller = slower
+PAUSE = float(os.environ.get("PAUSE", "2.0"))     # seconds of quiet after the speech on each screen
+
+
 def voice_len(wav):
     if not os.path.exists(wav):
         return 0.0
@@ -51,13 +57,13 @@ def voice_len(wav):
 
 
 def encode(img, out, secs, wav=None):
-    """One scene: the still (with fades) plus its voice, or silence. Lasts max(secs, speech + 1.2 s)."""
-    speech = voice_len(wav) if wav else 0.0
-    secs = round(max(secs, speech + 1.2), 2)
+    """One scene: the still (with fades) plus its voice (slowed by TEMPO), or silence. Lasts max(secs, speech + PAUSE)."""
+    speech = voice_len(wav) / TEMPO if wav else 0.0
+    secs = round(max(secs, 0.5 + speech + PAUSE), 2)
     tmp = out[:-4] + ".tmp.mp4"
     fo = secs - 0.4
     audio = ["-i", wav] if speech else ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono"]
-    afilter = f"adelay=500|500,apad,atrim=duration={secs},aresample=44100" if speech else f"atrim=duration={secs}"
+    afilter = f"atempo={TEMPO},adelay=500|500,apad,atrim=duration={secs},aresample=44100" if speech else f"atrim=duration={secs}"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-i", img] + audio + ["-vf",
                     f"format=yuv420p,loop=-1:1,trim=duration={secs},fade=t=in:st=0:d=0.4,fade=t=out:st={fo}:d=0.4",
                     "-af", afilter, "-ac", "1", "-c:v", "libx264", "-crf", "26", "-preset", "veryfast", "-pix_fmt", "yuv420p",

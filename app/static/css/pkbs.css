@@ -1126,3 +1126,45 @@ body.plan-side .btn:not(.line):not(.gold) { background: linear-gradient(180deg, 
 .pick-box select { border-radius: 0 0 8px 8px; }
 .pick-box .pick-find[hidden] + select { border-radius: 8px; }
 .pick-go { height: 42px; }
+
+/* ---------------------------------------------------------------------------
+   D133 - Left menus on every portal (staff, member, wedding plan):
+   * their own font (Trebuchet) so the menu does not look like the page text,
+   * reddish, bolder labels (same size),
+   * light lemon-green background for the open group and hover,
+   * a stronger lemon-green highlight for the selected page.
+   --------------------------------------------------------------------------- */
+:root { --nav-red: #a3271f; --nav-red-dk: #7a1712; --nav-lemon: #f3fadc; --nav-lemon-on: #cdeb7a; --nav-green: #4f7a12; }
+.staff-menu, .side-menu, .member-menu { font-family: "Trebuchet MS", "Lucida Sans Unicode", Tahoma, sans-serif; }
+html[lang="te"] .staff-menu, html[lang="te"] .side-menu { font-family: "Mandali", "Noto Sans Telugu", "Trebuchet MS", sans-serif; }
+
+/* staff menu (Super Admin / team) */
+.staff-menu .mgrp { margin: 2px 0; border-left: 4px solid transparent; }
+.staff-menu .mgrp > summary { color: var(--nav-red-dk); font-weight: 800; letter-spacing: .01em; }
+.staff-menu .mgrp > summary::after { color: var(--nav-red); }
+.staff-menu summary:hover { background: var(--nav-lemon); }
+.staff-menu .mgrp[open] { background: var(--nav-lemon); border-left-color: var(--nav-green); }
+.staff-menu .mitems a { font-weight: 700; color: var(--nav-red); }
+.staff-menu .mitems a:hover { background: #fff; color: var(--nav-red-dk); }
+.staff-menu .mitems a.on { background: var(--nav-lemon-on); color: #2c3d06; font-weight: 800;
+  box-shadow: inset 4px 0 0 var(--nav-green), 0 1px 4px rgba(60, 90, 10, .25); }
+.staff-menu .mitems a .cnt { color: var(--nav-red-dk); font-weight: 700; }
+.staff-menu .mitems a.on .cnt { color: #2c3d06; }
+.staff-menu .msub { border-left-color: #c8e08a; }
+.staff-menu .msub > summary { color: var(--nav-red-dk); font-weight: 700; }
+
+/* member side menu and the wedding-plan side */
+.side-menu .lbl { font-weight: 700; color: var(--nav-red); }
+.side-menu a:hover, .side-menu a:focus-visible { background: var(--nav-lemon); }
+.side-menu a.on, .side-menu a[aria-current="page"] { background: var(--nav-lemon-on); box-shadow: inset 4px 0 0 var(--nav-green); }
+.side-menu a.on .lbl, .side-menu a[aria-current="page"] .lbl { color: #2c3d06; font-weight: 800; }
+
+/* D133 member menu (left side on member pages): same look as the staff menu */
+.admin-groups { font-family: "Trebuchet MS", "Lucida Sans Unicode", Tahoma, sans-serif; }
+html[lang="te"] .admin-groups { font-family: "Mandali", "Noto Sans Telugu", "Trebuchet MS", sans-serif; }
+.admin-side .admin-groups .grp > b { color: var(--nav-red-dk); font-weight: 800; }
+.admin-side .admin-groups a { font-weight: 700; color: var(--nav-red); }
+.admin-side .admin-groups a:hover { background: var(--nav-lemon); color: var(--nav-red-dk); }
+.admin-side .admin-groups a.on { background: var(--nav-lemon-on); color: #2c3d06; font-weight: 800;
+  box-shadow: inset 4px 0 0 var(--nav-green), 0 1px 4px rgba(60, 90, 10, .25); }
+.admin-side .admin-groups .sup a.on, .admin-side .admin-groups .sup-grp a.on { background: var(--nav-lemon-on); color: #2c3d06; }
