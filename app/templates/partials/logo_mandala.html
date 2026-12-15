@@ -1,0 +1,34 @@
+{# PKBS home logo (D159): design option B from the logo canvas, the turning mandala. No square tile: the background is
+   left out so the gold circle sits straight on the maroon home card. A slow gold wheel carries the four words; each
+   lights up in turn while a big glowing P sits in the middle; then the P becomes PKBS with "మనసులు కలిసే వేళ"
+   (12-second loop). The words change language every day (services/logo.py): English, Telugu, Hindi, Tamil, Kannada.
+   Use once per page:  {% with width=380 %}{% include "partials/logo_mandala.html" %}{% endwith %}
+   Styles: ".md-" block in pkbs.css. #}
+{% set w = width or 380 %}{% set lw = logo_words() %}
+<svg class="md-logo" width="{{ w }}" height="{{ w }}" viewBox="70 60 460 460" role="img"
+     aria-label="PKBS: {{ lw.words | join(', ') }} · మనసులు కలిసే వేళ">
+  <defs>
+    <linearGradient id="mdGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1c1"/><stop offset=".45" stop-color="#e9c46a"/><stop offset="1" stop-color="#b8862b"/></linearGradient>
+    <filter id="mdGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <path id="mdCircle" d="M300 290 m-178 0 a178 178 0 1 1 356 0 a178 178 0 1 1 -356 0"/>
+  </defs>
+  <g class="md-petals" aria-hidden="true" fill="none" stroke="#e9c46a" stroke-width="1.6" opacity=".55">
+    {% for a in range(0, 360, 30) %}<ellipse cx="300" cy="140" rx="16" ry="34" transform="rotate({{ a }} 300 290)"/>{% endfor %}
+  </g>
+  <circle cx="300" cy="290" r="200" fill="none" stroke="url(#mdGold)" stroke-width="3"/>
+  <circle cx="300" cy="290" r="156" fill="none" stroke="url(#mdGold)" stroke-width="1.5" stroke-dasharray="2 7"/>
+  <g class="md-wheel">
+    <text font-family="Mandali, 'Noto Sans Telugu', 'Nirmala UI', sans-serif" font-size="{{ [lw.size, 27] | min }}" font-weight="700" fill="#ffe7a8" letter-spacing="1" lang="{{ lw.lang }}">
+      {% for word in lw.words %}<textPath class="md-w md-{{ loop.index }}" href="#mdCircle" startOffset="{{ loop.index0 * 25 }}%">{{ word }}</textPath>{% endfor %}
+    </text>
+    <g fill="#f4b63f">{% for x, y in [(300,90),(500,290),(300,490),(100,290)] %}<circle cx="{{ x }}" cy="{{ y }}" r="5"/>{% endfor %}</g>
+  </g>
+  <circle cx="300" cy="290" r="118" fill="#5d111b" stroke="url(#mdGold)" stroke-width="4"/>
+  <circle cx="300" cy="290" r="108" fill="none" stroke="#e9c46a" stroke-width="1" opacity=".6"/>
+  <text class="md-p" x="300" y="330" font-family="Cinzel, 'Cormorant Garamond', Georgia, serif" font-weight="900" font-size="120" fill="url(#mdGold)" text-anchor="middle">P</text>
+  <g class="md-pk">
+    <text x="300" y="312" font-family="Cinzel, 'Cormorant Garamond', Georgia, serif" font-weight="900" font-size="54" fill="url(#mdGold)" text-anchor="middle" filter="url(#mdGlow)">PKBS</text>
+    <text x="300" y="346" font-family="Mandali, 'Noto Sans Telugu', 'Nirmala UI', sans-serif" font-size="17" font-weight="500" fill="#ffe7a8" text-anchor="middle" lang="te">మనసులు కలిసే వేళ</text>
+  </g>
+  <path class="md-star" d="M300 66 l5 12 12 5 -12 5 -5 12 -5 -12 -12 -5 12 -5z" fill="#fff6d8" aria-hidden="true"/>
+</svg>

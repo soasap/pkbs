@@ -1,18 +1,18 @@
-"""PKBS temple-arch logo (D154): which language its four hanging words use today.
+"""PKBS home logo (D154, now the turning mandala of D159): which language its four words use today.
 
-The home page shows the temple arch with a marigold toran. Four tassels hang from the toran, one above each
-letter P K B S, and light up one by one (పెళ్ళిచూపులు, కుటుంబాలు, బంధుత్వాలు, సంబరాలు), then PKBS glows.
+The home page shows a slowly turning gold wheel carrying four words (పెళ్ళిచూపులు, కుటుంబాలు, బంధుత్వాలు,
+సంబరాలు) that light up one by one round a glowing P, which then becomes PKBS.
 The words change language every day, in turn: English, Telugu, Hindi, Tamil, Kannada. The letters PKBS stay.
 """
 from datetime import date
 
 # (code, font size in the logo, the four words P K B S)
 LANGS = [
-    ("en", 18, ("Meeting", "Families", "Relations", "Celebrations")),
-    ("te", 20, ("పెళ్ళిచూపులు", "కుటుంబాలు", "బంధుత్వాలు", "సంబరాలు")),
-    ("hi", 20, ("रिश्ता देखना", "परिवार", "रिश्ते", "उत्सव")),
-    ("ta", 14, ("பெண் பார்த்தல்", "குடும்பங்கள்", "உறவுகள்", "கொண்டாட்டங்கள்")),
-    ("kn", 15, ("ಹೆಣ್ಣು ನೋಡುವುದು", "ಕುಟುಂಬಗಳು", "ಬಂಧುತ್ವಗಳು", "ಸಂಭ್ರಮಗಳು")),
+    ("en", 26, ("Meeting", "Families", "Relations", "Celebrations")),
+    ("te", 30, ("పెళ్ళిచూపులు", "కుటుంబాలు", "బంధుత్వాలు", "సంబరాలు")),
+    ("hi", 30, ("रिश्ता देखना", "परिवार", "रिश्ते", "उत्सव")),
+    ("ta", 21, ("பெண் பார்த்தல்", "குடும்பங்கள்", "உறவுகள்", "கொண்டாட்டங்கள்")),
+    ("kn", 23, ("ಹೆಣ್ಣು ನೋಡುವುದು", "ಕುಟುಂಬಗಳು", "ಬಂಧುತ್ವಗಳು", "ಸಂಭ್ರಮಗಳು")),
 ]
 
 

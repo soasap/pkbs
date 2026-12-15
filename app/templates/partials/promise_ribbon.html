@@ -3,20 +3,63 @@
    rose, sky blue, cream, lavender, mint, peach - with the words in two or three short lines. The clouds drift
    slowly from the right edge of the screen to the left, a new one every 6 seconds, like the sparkles in the
    background. Always in the visitor's language (t). The timing below is worked out from the number of
-   promises, so a promise can be added or removed here and nothing else changes. Styles: .promise in pkbs.css. #}
+   promises, so a promise can be added or removed here and nothing else changes. Styles: .promise in pkbs.css.
+   D157: rich jewel colours with white words (they stand out on the cream page). Pointing at any cloud stops
+   them all; clicking (or tapping) a cloud opens a short box that explains that promise in more detail. #}
+{# each promise: icon, the cloud words, a catchy line, and the exact steps (what you do, what PKBS does) #}
 {% set promises = [
-  ('✔', 'Real people only: every profile is checked by a person at PKBS'),
-  ('🙋', 'You decide. Your family supports.'),
-  ('⏱', 'No ghosting: every interest gets an answer within 7 days'),
-  ('🎥', '30-second video intros, not just photos'),
-  ('💬', 'Talk before yes: guided talks on money, in-laws and more'),
-  ('🏏', 'Meetups in your city: cricket, hikes, coffee'),
-  ('🏠', 'Your own matchmaker, near your home'),
-  ('💍', 'From the first hello to the wedding, all in one place'),
+  ('✔', 'Real people only: every profile is checked by a person at PKBS',
+   'No bots. No fake profiles. No catfish.',
+   ['Join free and add your photos.',
+    'Take a quick live selfie on your phone, or welcome your PKBS matchmaker home for a short visit.',
+    'A real person at PKBS matches you with your photos. The selfie is deleted right after the check.',
+    'Your profile gets the green "Real person, checked by PKBS" tick. Only checked members can send interests or messages.']),
+  ('🙋', 'You decide. Your family supports.',
+   'Your life, your choice. Your family has your back.',
+   ['When you join, pick who runs the profile: "I run it, my family supports" or "My parents run it with me".',
+    'Give your parents their own login: they can browse and suggest profiles.',
+    'Their picks land on your shortlist marked "Suggested by your family".',
+    'Only you send or accept interests. If your parents run it, a yes needs the tick "our son or daughter said yes".']),
+  ('⏱', 'No ghosting: every interest gets an answer within 7 days',
+   'Left on read? Not here.',
+   ['Send an interest. The other person has 7 days to say "Yes" or "No thanks".',
+    'Day 5: they get a reminder on their bell.',
+    'Day 7 passed: their matchmaker calls them personally.',
+    'Need more time to think? One tap on "Need more time" adds 7 days. Every profile shows how many interests the member answered on time.']),
+  ('🎥', '30-second video intros, not just photos',
+   'Photos show your face. Video shows your vibe.',
+   ['Open "My video" and record on your phone, or upload a clip up to 30 seconds.',
+    'Just be yourself: say hi, what you do, what makes you laugh, what you are looking for.',
+    'Your matchmaker checks it first, so only good, safe videos go live.',
+    'It plays above your photos, and your card shows a "Video intro" badge. Members with a video get noticed first.']),
+  ('💬', 'Talk before yes: guided talks on money, in-laws and more',
+   'The big talks, made easy. No awkward silences.',
+   ['Connect with someone you like.',
+    'Open "Talk" on their profile: PKBS gives you ready topics: money, in-laws, careers, where to live, children, sharing the work at home.',
+    'Talk on chat, a video call or over coffee, at your own pace.',
+    'Both of you tick each topic once it is done, so no big surprises after the wedding.']),
+  ('🏏', 'Meetups in your city: cricket, hikes, coffee',
+   'Meet people the fun way, not across a table full of relatives.',
+   ['Open "Meetups" and see what is happening near you.',
+    'Pick your style: cricket, hikes, coffee, volunteering, festivals or family get-togethers.',
+    'Tap "We\'ll come", say how many of you are coming, and bring a friend or your family.',
+    'Meetups are set up by PKBS for PKBS members, so you meet real, checked people.']),
+  ('🏠', 'Your own matchmaker, near your home',
+   'A real person in your corner, not just an app.',
+   ['Book a home visit from your dashboard.',
+    'Your matchmaker meets your family, understands what you want and checks the profile.',
+    'They suggest matches, talk to the other family and arrange the first meeting (పెళ్ళిచూపులు).',
+    'Stuck anywhere? They call. You are never on your own.']),
+  ('💍', 'From the first hello to the wedding, all in one place',
+   'Said yes? We have the rest.',
+   ['Press "We are engaged" on your talk page.',
+    'Both matchmakers are told, and your wedding plan opens.',
+    'Find halls, priests, caterers and decorators, ask for quotes, and keep the guest list and the budget in one place.',
+    'Share your love story on PKBS and inspire the next couple.']),
 ] %}
-{% set n = promises|length %}{% set step = 6 %}{% set cycle = n * step %}
-{# a cloud crosses a wide screen in 30 s and a phone in 13 s; the rest of the round it waits off-screen #}
-{% set fd = 32 / cycle * 100 %}{% set fm = 15 / cycle * 100 %}
+{% set n = promises|length %}{% set step = 8 %}{% set cycle = n * step %}
+{# D158 slower: a cloud crosses a wide screen in 44 s and a phone in 20 s; the rest of the round it waits off-screen #}
+{% set fd = 44 / cycle * 100 %}{% set fm = 20 / cycle * 100 %}
 <style>
   .promise-cloud { animation-duration: {{ cycle }}s; animation-delay: calc(var(--i) * {{ step }}s); }
   @keyframes cloud-pass {
@@ -37,13 +80,14 @@
 </style>
 <section class="promise" aria-label="{{ t('Our promises') }}">
   <ul class="promise-track">
-    {% for icon, text in promises %}
-    <li class="promise-cloud k{{ loop.index0 % 6 }}" style="--i:{{ loop.index0 }}">
+    {% for icon, text, hook, steps in promises %}
+    <li class="promise-cloud k{{ loop.index0 % 6 }}" style="--i:{{ loop.index0 }}" data-k="{{ loop.index0 }}"
+        tabindex="0" role="button" aria-haspopup="dialog" title="{{ t('Click to read more') }}">
       {# D152 glossy: a white-to-colour sheen, a soft shine near the top and a white rim #}
       {% set g = 'pc' ~ loop.index0 %}
       <svg class="c" viewBox="0 0 208 140" preserveAspectRatio="none" aria-hidden="true">
         <defs><linearGradient id="{{ g }}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" style="stop-color:#ffffff"/><stop offset=".45" style="stop-color:var(--cf)"/><stop offset="1" style="stop-color:var(--cf2)"/></linearGradient>
+            <stop offset="0" style="stop-color:var(--ct)"/><stop offset=".45" style="stop-color:var(--cf)"/><stop offset="1" style="stop-color:var(--cf2)"/></linearGradient>
           <clipPath id="{{ g }}c"><path d="M28 132C8 132 2 110 14 96C2 80 16 60 36 64C38 42 60 30 80 40C88 14 122 8 136 32C154 18 180 28 182 52C200 52 206 76 194 92C206 106 196 132 174 132Z"/></clipPath></defs>
         <path class="body" fill="url(#{{ g }})" d="M28 132C8 132 2 110 14 96C2 80 16 60 36 64C38 42 60 30 80 40C88 14 122 8 136 32C154 18 180 28 182 52C200 52 206 76 194 92C206 106 196 132 174 132Z"/>
         <ellipse class="shine" clip-path="url(#{{ g }}c)" cx="78" cy="46" rx="62" ry="16"/>
@@ -54,3 +98,43 @@
     {% endfor %}
   </ul>
 </section>
+{# D157: the "read more" box for the cloud that was clicked #}
+<dialog class="promise-more" id="promise-more" aria-labelledby="pm-title">
+  <button type="button" class="pm-x" aria-label="{{ t('Close') }}">✕</button>
+  {% for icon, text, hook, steps in promises %}
+  <div class="pm-item k{{ loop.index0 % 6 }}" data-k="{{ loop.index0 }}" hidden>
+    <p class="pm-icon" aria-hidden="true">{{ icon }}</p>
+    <h2 {% if loop.first %}id="pm-title"{% endif %}>{{ t(text) }}</h2>
+    <p class="pm-hook">{{ t(hook) }}</p>
+    <p class="pm-how">{{ t('How it works') }}</p>
+    <ol class="pm-steps">{% for st in steps %}<li>{{ t(st) }}</li>{% endfor %}</ol>
+  </div>
+  {% endfor %}
+  <p class="pm-links"><a href="{{ url_for('main.how') }}">{{ t('How it works') }}</a>
+    <a class="btn gold" href="{{ url_for('auth.join') }}">{{ t('Create a free profile') }}</a></p>
+</dialog>
+<script>
+(function () {   /* D157: pointing at a cloud stops them all (CSS); click or Enter opens its box; open box keeps them still */
+  var strip = document.querySelector(".promise"), box = document.getElementById("promise-more");
+  if (!strip || !box || !box.showModal) return;
+  var items = box.querySelectorAll(".pm-item");
+  function open(k) {
+    for (var i = 0; i < items.length; i++) {
+      var on = items[i].getAttribute("data-k") === k;
+      items[i].hidden = !on;
+      items[i].querySelector("h2").id = on ? "pm-title" : "";
+    }
+    strip.classList.add("paused"); box.showModal();
+  }
+  strip.addEventListener("click", function (e) {
+    var c = e.target.closest(".promise-cloud"); if (c) open(c.getAttribute("data-k"));
+  });
+  strip.addEventListener("keydown", function (e) {
+    var c = e.target.closest(".promise-cloud");
+    if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(c.getAttribute("data-k")); }
+  });
+  box.querySelector(".pm-x").addEventListener("click", function () { box.close(); });
+  box.addEventListener("click", function (e) { if (e.target === box) box.close(); });   /* click outside the box */
+  box.addEventListener("close", function () { strip.classList.remove("paused"); });
+})();
+</script>

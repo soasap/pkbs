@@ -1179,7 +1179,7 @@ body.home main { padding-top: 30px; }                 /* below the mango-leaf to
 body.home .hero-card { height: calc(100vh - 246px); min-height: 600px; }
 body.home .hero-centre .pk-logo { width: 80px; height: 80px; }
 body.home .ring { width: min(262px, 100%); }
-.promise { position: relative; height: 116px; margin: 0 0 2px; overflow: hidden; pointer-events: none; }
+.promise { position: relative; height: 116px; margin: 0 0 2px; overflow: hidden; }
 .promise-track { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
 .promise-cloud { position: absolute; top: 4px; left: 100%; width: 262px; height: 110px; display: flex;
                  align-items: center; justify-content: center; text-align: center; padding: 24px 34px 8px;
@@ -1224,6 +1224,49 @@ body.home .ring { width: min(262px, 100%); }
   .promise { height: 108px; }
   .promise-cloud { width: 236px; height: 102px; font-size: 12.5px; padding: 22px 30px 6px; animation-name: cloud-pass-m; }
 }
+
+/* ---------- D157: clouds that stand out, stop on hover, open on click ----------
+   Rich jewel colours (maroon-rose, peacock blue, emerald, royal purple, saffron, rani pink) with white words, so
+   they never melt into the cream page. Pointing at any cloud stops every cloud; the open "read more" box too. */
+.promise-cloud { cursor: pointer; pointer-events: auto; color: #fff !important; }
+.promise-cloud .ct { text-shadow: 0 1px 2px rgba(0, 0, 0, .35); font-weight: 600; }
+.promise-cloud svg.c .shine { opacity: .28; }
+.promise-cloud svg.c .sweep { opacity: .30; }
+.promise-cloud svg.c { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 8px var(--cs)) drop-shadow(0 6px 10px rgba(60, 10, 20, .22)); }
+.promise-cloud:focus-visible { outline: none; }
+.promise-cloud:focus-visible svg.c path.body { stroke: #f4b63f; stroke-width: 4; }
+.promise-track:has(.promise-cloud:hover) .promise-cloud, .promise-track:has(.promise-cloud:focus-visible) .promise-cloud,
+.promise.paused .promise-cloud { animation-play-state: paused; }
+.promise-cloud:hover { z-index: 3; }
+.promise-cloud:hover svg.c { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 16px var(--cs)) drop-shadow(0 8px 14px rgba(60, 10, 20, .3)); }
+.promise-cloud.k0, .pm-item.k0 { --ct: #ec7f98; --cf: #b8284a; --cf2: #85122f; --cs: #d94a6b; }  /* maroon-rose */
+.promise-cloud.k1, .pm-item.k1 { --ct: #6cbbe6; --cf: #1769a8; --cf2: #0b467a; --cs: #2f8fd0; }  /* peacock blue */
+.promise-cloud.k2, .pm-item.k2 { --ct: #6fd3a4; --cf: #148a58; --cf2: #0a5c3b; --cs: #23a86d; }  /* emerald */
+.promise-cloud.k3, .pm-item.k3 { --ct: #b59af0; --cf: #6a3fb8; --cf2: #43218a; --cs: #8a5fd8; }  /* royal purple */
+.promise-cloud.k4, .pm-item.k4 { --ct: #f8b56a; --cf: #d9661a; --cf2: #a1440c; --cs: #ee8433; }  /* saffron */
+.promise-cloud.k5, .pm-item.k5 { --ct: #f387c2; --cf: #c2257f; --cf2: #8a145a; --cs: #e04a9d; }  /* rani pink */
+.promise-cloud .spark { color: #fff7d6; }
+/* the read-more box */
+.promise-more { width: min(460px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 18px; overflow: hidden;
+                background: #fffaf0; color: #3d1d14; box-shadow: 0 24px 60px rgba(40, 8, 14, .45); }
+.promise-more::backdrop { background: rgba(40, 8, 14, .45); }
+.promise-more .pm-item { padding: 22px 24px 4px; border-top: 8px solid var(--cf); }
+.promise-more .pm-icon { margin: 0; font-size: 2rem; }
+.promise-more h2 { margin: 6px 0 8px; font-size: 1.2rem; color: var(--cf2); line-height: 1.3; }
+.promise-more .pm-hook { margin: 0 0 12px; font-size: 1.05rem; font-weight: 700; font-style: italic; color: var(--cf); }
+.promise-more .pm-how { margin: 0 0 6px; font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8a7a6a; }
+.promise-more .pm-steps { margin: 0; padding: 0; list-style: none; counter-reset: st; }
+.promise-more .pm-steps li { position: relative; padding: 0 0 10px 38px; line-height: 1.5; counter-increment: st; }
+.promise-more .pm-steps li::before { content: counter(st); position: absolute; left: 0; top: 0; width: 26px; height: 26px;
+  border-radius: 50%; background: linear-gradient(180deg, var(--ct), var(--cf)); color: #fff; font-weight: 800;
+  font-size: .85rem; line-height: 26px; text-align: center; }
+.promise-more { max-height: calc(100vh - 40px); overflow-y: auto; }
+.promise-more .pm-links { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0;
+                          padding: 14px 24px 20px; }
+.promise-more .pm-links a:not(.btn) { color: #8a1c24; font-weight: 700; }
+.promise-more .pm-x { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border: 0; border-radius: 50%;
+                      background: rgba(0, 0, 0, .06); color: #3d1d14; font-size: 1rem; cursor: pointer; }
+.promise-more .pm-x:hover { background: rgba(0, 0, 0, .12); }
 
 /* D135-D137 badges */
 .pcard .real { display: inline-block; margin-right: 6px; color: #1d6b34; font-size: .76rem; font-weight: 800; }
@@ -1270,37 +1313,28 @@ body.home .ring { width: min(262px, 100%); }
   .staff-menu details::details-content { transition: none; }
 }
 
-/* ---------- D154: temple-arch logo on the home page (partials/logo_toran.html) ----------
-   The toran sways, the four words hang down and light up one by one with their letters, then PKBS glows (12 s). */
-.tl-logo { display: block; flex: none; max-width: 100%; height: auto; filter: drop-shadow(0 6px 14px rgba(138, 28, 36, .18)); }
-body.home .hero-centre .tl-logo { margin: 0 auto 2px; }
-.tl-logo .tl-star { animation: tl-star 2.4s ease-in-out infinite; }
-@keyframes tl-star { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
-.tl-logo .tl-sway { transform-origin: 300px 120px; animation: tl-sway 4s ease-in-out infinite; }
-@keyframes tl-sway { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
-/* each word and its letter light in turn (P at 0 s, K 2.2 s, B 4.3 s, S 6.5 s), then all four glow together */
-.tl-logo .tl-hang.tl-1 { animation: tl-hang-1 12s ease-in-out infinite; } .tl-logo .tl-lt.tl-1 { animation: tl-lt-1 12s ease-in-out infinite; }
-.tl-logo .tl-hang.tl-2 { animation: tl-hang-2 12s ease-in-out infinite; } .tl-logo .tl-lt.tl-2 { animation: tl-lt-2 12s ease-in-out infinite; }
-.tl-logo .tl-hang.tl-3 { animation: tl-hang-3 12s ease-in-out infinite; } .tl-logo .tl-lt.tl-3 { animation: tl-lt-3 12s ease-in-out infinite; }
-.tl-logo .tl-hang.tl-4 { animation: tl-hang-4 12s ease-in-out infinite; } .tl-logo .tl-lt.tl-4 { animation: tl-lt-4 12s ease-in-out infinite; }
-@keyframes tl-hang-1 { 0%, 0% { opacity: .35; transform: translateY(-12px); } 4%, 13% { opacity: 1; transform: none; }
-  18%, 76% { opacity: .35; transform: none; } 82%, 96% { opacity: 1; transform: none; } 100% { opacity: .35; transform: translateY(-12px); } }
-@keyframes tl-lt-1 { 0%, 0% { opacity: .4; filter: none; } 4%, 13% { opacity: 1; filter: url(#tlGlow); }
-  18%, 76% { opacity: .4; filter: none; } 82%, 96% { opacity: 1; filter: url(#tlGlow); } 100% { opacity: .4; filter: none; } }
-@keyframes tl-hang-2 { 0%, 18% { opacity: .35; transform: translateY(-12px); } 22%, 31% { opacity: 1; transform: none; }
-  36%, 76% { opacity: .35; transform: none; } 82%, 96% { opacity: 1; transform: none; } 100% { opacity: .35; transform: translateY(-12px); } }
-@keyframes tl-lt-2 { 0%, 18% { opacity: .4; filter: none; } 22%, 31% { opacity: 1; filter: url(#tlGlow); }
-  36%, 76% { opacity: .4; filter: none; } 82%, 96% { opacity: 1; filter: url(#tlGlow); } 100% { opacity: .4; filter: none; } }
-@keyframes tl-hang-3 { 0%, 36% { opacity: .35; transform: translateY(-12px); } 40%, 49% { opacity: 1; transform: none; }
-  54%, 76% { opacity: .35; transform: none; } 82%, 96% { opacity: 1; transform: none; } 100% { opacity: .35; transform: translateY(-12px); } }
-@keyframes tl-lt-3 { 0%, 36% { opacity: .4; filter: none; } 40%, 49% { opacity: 1; filter: url(#tlGlow); }
-  54%, 76% { opacity: .4; filter: none; } 82%, 96% { opacity: 1; filter: url(#tlGlow); } 100% { opacity: .4; filter: none; } }
-@keyframes tl-hang-4 { 0%, 54% { opacity: .35; transform: translateY(-12px); } 58%, 67% { opacity: 1; transform: none; }
-  72%, 76% { opacity: .35; transform: none; } 82%, 96% { opacity: 1; transform: none; } 100% { opacity: .35; transform: translateY(-12px); } }
-@keyframes tl-lt-4 { 0%, 54% { opacity: .4; filter: none; } 58%, 67% { opacity: 1; filter: url(#tlGlow); }
-  72%, 76% { opacity: .4; filter: none; } 82%, 96% { opacity: 1; filter: url(#tlGlow); } 100% { opacity: .4; filter: none; } }
-@media (max-width: 899px) { body.home .hero-centre .tl-logo { width: min(300px, 86vw); } }
-@media (prefers-reduced-motion: reduce) { .tl-logo .tl-sway, .tl-logo .tl-hang, .tl-logo .tl-lt, .tl-logo .tl-star { animation: none; opacity: 1; } }
+/* ---------- D159: turning mandala logo on the home page (partials/logo_mandala.html, design option B) ----------
+   No tile around it: the gold circle sits on the maroon card. The petals turn one way, the word wheel the other. */
+.md-logo { display: block; flex: none; max-width: 100%; height: auto; margin: 0 auto; }
+body.home .hero-centre .md-logo { margin: -6px auto -4px; }
+.md-logo .md-wheel { transform-origin: 300px 290px; animation: md-spin 40s linear infinite; }
+.md-logo .md-petals { transform-origin: 300px 290px; animation: md-spin 24s linear infinite reverse; }
+@keyframes md-spin { to { transform: rotate(360deg); } }
+.md-logo .md-w { opacity: .28; animation: md-w 12s ease-in-out infinite; }
+.md-logo .md-2 { animation-delay: 2.2s; } .md-logo .md-3 { animation-delay: 4.4s; } .md-logo .md-4 { animation-delay: 6.6s; }
+@keyframes md-w { 0% { opacity: .28; } 4%, 14% { opacity: 1; } 20%, 100% { opacity: .28; } }
+.md-logo .md-pk { opacity: 0; transform-origin: 300px 290px; animation: md-pk 12s ease-in-out infinite; }
+@keyframes md-pk { 0%, 72% { opacity: 0; transform: scale(.92); } 80%, 96% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.md-logo .md-p { animation: md-p 12s ease-in-out infinite; }
+@keyframes md-p { 0%, 66% { opacity: 1; filter: url(#mdGlow); } 72%, 100% { opacity: 0; } }
+.md-logo .md-star { animation: md-star 2.4s ease-in-out infinite; }
+@keyframes md-star { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+@media (max-width: 899px) { body.home .hero-centre .md-logo { width: min(330px, 86vw); } }
+@media (prefers-reduced-motion: reduce) {
+  .md-logo .md-wheel, .md-logo .md-petals, .md-logo .md-star { animation: none; }
+  .md-logo .md-w { animation: none; opacity: 1; } .md-logo .md-p { animation: none; opacity: 0; }
+  .md-logo .md-pk { animation: none; opacity: 1; }
+}
 
 /* ---------- D155: Continue with Google ---------- */
 .g-btn { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 10px auto 4px; max-width: 340px;
@@ -1311,3 +1345,9 @@ body.home .hero-centre .tl-logo { margin: 0 auto 2px; }
 .g-or { display: flex; align-items: center; gap: 10px; color: #8a7a6a; font-size: .85rem; margin: 12px 0 2px; }
 .g-or::before, .g-or::after { content: ""; flex: 1; border-top: 1px solid #e6d8c4; }
 .g-ok { color: #2f6a2a; margin: 4px 0 8px; }
+/* D159: the mandala already says "మనసులు కలిసే వేళ" in its centre, so the home card drops the repeated line and divider */
+body.home .hero-centre .tagline-te, body.home .hero-centre .divider { display: none; }
+body.home .hero-centre .tagline-en { margin-top: 4px; }
+/* D159: the card grows with its content (bigger logo, Google button) instead of cutting the sign-in box off */
+body.home .hero-card { height: auto; min-height: max(600px, calc(100vh - 246px)); max-height: none; }
+@media (max-width: 899px) { body.home .hero-card { min-height: 0; } }

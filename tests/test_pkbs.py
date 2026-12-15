@@ -1965,7 +1965,7 @@ def test_home_arch_logo_changes_language_daily(client):
     from datetime import date, timedelta
     from app.services import logo
     html = client.get("/").get_data(as_text=True)
-    assert 'class="tl-logo"' in html and html.count('class="tl-hang') == 4
+    assert 'class="md-logo"' in html and html.count('class="md-w md-') == 4
     seen = {logo.words_for(date(2026, 12, 1) + timedelta(days=n))["lang"] for n in range(5)}
     assert seen == {"en", "te", "hi", "ta", "kn"}                     # five days, five languages
     assert all(len(words) == 4 for _, _, words in logo.LANGS)
@@ -2016,3 +2016,10 @@ def test_google_refuses_staff(client, monkeypatch):
 def test_home_young_couple_falls_back(client):
     html = client.get("/").get_data(as_text=True)
     assert "young couple" in html and ("young_couple" in html or "hero_couple" in html)
+
+
+# ---------- D157 clouds open a box with steps ----------
+def test_clouds_open_steps_box(client):
+    html = client.get("/").get_data(as_text=True)
+    assert 'id="promise-more"' in html and html.count('class="pm-item') == 8
+    assert html.count('data-k=') >= 16 and 'Photos show your face. Video shows your vibe.' in html

@@ -1,5 +1,5 @@
 {# Public home page: one screen, no scrolling. Four pictures in arch windows with marigold swags,
-   the temple-arch logo in the middle (D154), the tagline and the way in. "How it works" has its own page. #}
+   the turning mandala logo in the middle (D159), the tagline and the way in. "How it works" has its own page. #}
 {% extends "base.html" %}{% block body_class %}home{% endblock %}{% block title %}మనసులు కలిసే వేళ · Find your life partner{% endblock %}
 {% block full %}
 {% include "partials/promise_ribbon.html" %}
@@ -17,8 +17,8 @@
 
     {# centre: logo, the four clouds, tagline, and the way in #}
     <div class="hero-centre">
-      {# D154: the temple-arch logo (option E), bigger; its four words change language every day #}
-      {% with width=340 %}{% include "partials/logo_toran.html" %}{% endwith %}
+      {# D159: the turning mandala logo (option B), big, straight on the card; its four words change language daily #}
+      {% with width=350 %}{% include "partials/logo_mandala.html" %}{% endwith %}
       <p class="tagline-te" lang="te">మనసులు కలిసే వేళ…</p>
       <div class="divider"><span></span><b>&#10084;</b><span></span></div>
       <p class="tagline-en">{{ t('Where families, relationships & celebrations come together') }}</p>
