@@ -70,12 +70,13 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(plan_bp, url_prefix="/plan")         # D112: Plan my wedding
     app.register_blueprint(extras_bp)                       # video, selfie, kundli, app + bell, today's 5
 
-    from app.services import choices, forms
+    from app.services import choices, forms, google_login, logo
 
     from flask import url_for
 
     # Pictures of one person: the woman is in basics.jpg, the man in about.jpg.
     PERSON_ART = {"basics", "about"}
+    ART_STANDIN = {"young_couple": "hero_couple"}   # D156: new picture -> the picture shown until it is made
 
     def art(name: str, gender: str | None = None) -> str:
         """A page picture: the photo (img/photos/<name>.jpg, made by scripts/make_photos.py) when it exists,
@@ -83,6 +84,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         For a one-person picture, pass the profile's gender so a man sees a man and a woman sees a woman."""
         if name in PERSON_ART and gender in ("Man", "Woman"):
             name = "about" if gender == "Man" else "basics"
+        if name in ART_STANDIN and not (Path(app.static_folder) / "img" / "photos" / f"{name}.jpg").exists():
+            name = ART_STANDIN[name]                    # D156: until the new photo is made, show the old one
         if (Path(app.static_folder) / "img" / "photos" / f"{name}.jpg").exists():
             return url_for("static", filename=f"img/photos/{name}.jpg")
         return url_for("static", filename=f"img/art/{name}.svg")
@@ -101,7 +104,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                 "PEDDA": i18n.t("Matchmaker"), "PEDDALU": i18n.t("Matchmakers"), "ringing": _ringing(), "bell": _bell(),
                 "t": i18n.t, "LANG": i18n.lang(), "LANGS": i18n.LANGS,
                 "STEP_ICONS": forms.STEP_ICONS, "founding": _founding(), "admin_side": _admin_side(),
-                "member_side": _member_side(), "css_v": css_v, "approvals_n": _approvals(), "staff_title": org.title, "nav_on": _nav_on, "how_label": org.how_label, "post_counts": org.post_counts, "portal_ok": _portal_ok, "PORTALS": portals.PORTALS}
+                "member_side": _member_side(), "css_v": css_v, "approvals_n": _approvals(), "staff_title": org.title, "nav_on": _nav_on, "how_label": org.how_label, "post_counts": org.post_counts, "portal_ok": _portal_ok, "PORTALS": portals.PORTALS, "logo_words": logo.words_for, "google_on": google_login.enabled()}
 
     def _side(u):
         """Which left menu this page gets (D83/D84): "admin" for staff, "member" for members, on every

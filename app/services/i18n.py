@@ -538,6 +538,9 @@ TE = {
     # D150 invite a family
     '🎁 Invite a family': '🎁 ఒక కుటుంబాన్ని ఆహ్వానించండి',
     'Invite a family': 'ఒక కుటుంబాన్ని ఆహ్వానించండి',
+    'Continue with Google': 'Google తో కొనసాగండి',
+    'Confirmed by Google. No password needed.': 'Google ధృవీకరించింది. పాస్‌వర్డ్ అవసరం లేదు.',
+    'or': 'లేదా',
     'Invited by a PKBS family. Welcome!': 'ఒక PKBS కుటుంబం మిమ్మల్ని ఆహ్వానించింది. స్వాగతం!',
     'Know a family looking for a match for their son or daughter? Send them your link. When they join and finish their home visit and checks, you get one month of Premium free - for every family you bring.': 'అబ్బాయికి లేదా అమ్మాయికి సంబంధం వెతుకుతున్న కుటుంబం మీకు తెలుసా? మీ link పంపండి. వాళ్ళు చేరి, home visit, checks పూర్తి చేసుకున్నాక, మీకు ఒక నెల Premium ఉచితం - మీరు తెచ్చిన ప్రతి కుటుంబానికీ.',
     'Your invite link': 'మీ ఆహ్వాన link',
@@ -552,6 +555,14 @@ TE = {
     'Checked': 'Check అయింది',
     'Waiting for home visit': 'Home visit కోసం ఎదురుచూపు',
     'No families yet. Share your link on WhatsApp with friends and relatives.': 'ఇంకా ఎవరూ లేరు. మీ link ని WhatsApp లో స్నేహితులు, బంధువులతో పంచుకోండి.',
+    # D153 refunds
+    'full refund before the visit': 'visit ముందు పూర్తి డబ్బు వెనక్కి',
+    "The visit fee pays for your matchmaker's time and travel. Changed your mind? You get it all back within 3 business days of paying, or any time before the visit.": 'Visit ఫీజు మీ పెళ్ళి పెద్ద సమయం, ప్రయాణం కోసం. మనసు మారిందా? కట్టిన 3 పని దినాల్లో, లేదా visit కి ముందు ఎప్పుడైనా, మొత్తం డబ్బు వెనక్కి వస్తుంది.',
+    'Ask for a refund': 'డబ్బు వెనక్కి అడగండి',
+    'Within 3 business days of paying, or before your home visit, you get the full amount back within 10 days.': 'కట్టిన 3 పని దినాల్లో, లేదా home visit కి ముందు అడిగితే, 10 రోజుల్లో మొత్తం డబ్బు వెనక్కి వస్తుంది.',
+    'Payment': 'చెల్లింపు',
+    'Reason (optional)': 'కారణం (ఐచ్ఛికం)',
+    'Home-visit fee': 'Home visit ఫీజు',
 }
 
 

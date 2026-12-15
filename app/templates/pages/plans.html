@@ -1,4 +1,4 @@
-{# Plans (D87): 1) home-visit fee (non-refundable, set by the Super Admin, can be 0)  2) visit + checks  3) Premium 3/6/12 months #}
+{# Plans (D87): 1) home-visit fee (refundable before the visit, D153; set by the Super Admin, can be 0)  2) visit + checks  3) Premium 3/6/12 months #}
 {% extends "base.html" %}{% block title %}Plans{% endblock %}
 {% block content %}
 <h1>{{ t('Plans') }}</h1>
@@ -10,8 +10,8 @@
     {% if not visit.visited %}<a class="btn gold" href="{{ url_for('family.book_visit') }}">{{ t('Book my home visit') }}</a>{% endif %}
   {% elif visit.paid %}<p><span class="pill ok">✔ {{ t('Visit fee paid') }}</span></p>
     {% if not visit.visited %}<a class="btn gold" href="{{ url_for('family.book_visit') }}">{{ t('Book my home visit') }}</a>{% endif %}
-  {% else %}<p><b class="offer-price">${{ visit.fee }}</b> · <b>{{ t('non-refundable') }}</b></p>
-    <p class="small muted">{{ t('The visit fee pays for your matchmaker\'s time and travel. It is not refunded, even if the checks are not passed.') }}</p>
+  {% else %}<p><b class="offer-price">${{ visit.fee }}</b> · <b>{{ t('full refund before the visit') }}</b></p>
+    <p class="small muted">{{ t('The visit fee pays for your matchmaker\'s time and travel. Changed your mind? You get it all back within 3 business days of paying, or any time before the visit.') }}</p>
     {% if card_ok %}<form method="post" action="{{ url_for('billing.pay_visit') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn gold">{{ t('Pay the visit fee') }} · ${{ visit.fee }}</button></form>
     {% else %}<p class="pill">{{ t('Coming soon') }}</p>{% endif %}{% endif %}

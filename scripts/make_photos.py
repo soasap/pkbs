@@ -8,6 +8,8 @@
                                                     PKBS theme picture (scripts/reference/pkbs_theme.jpg)
     python scripts/make_photos.py --from-picture --only hero_family --only sambaralu
                                                     remake just those (keeps the ones you like)
+    python scripts/make_photos.py --from-picture --only young_couple
+                                                    D156: the modern young couple for the home page, top left
 
 Settings in .env (never in Git):
     IMAGE_PROVIDER=google          google or openai
@@ -126,6 +128,20 @@ FROM_PICTURE = {     # each scene is deliberately different: who, how many, wher
                   "dancing with arms in the air, pure joy and energy. Wide shot, very colourful"),
 }
 
+# D156: modern young couple for the home page top left (young members said the site looked too traditional).
+# Same warm light and colours as the theme picture, but today's clothes and a casual first meeting.
+FROM_PICTURE["young_couple"] = (
+    "Home top left: modern Pellichupulu (a young couple's first meeting)", "3:4",
+    "A modern first meeting. ONLY TWO people: a Telugu-American young woman and young man in their late twenties "
+    "sitting across a small table at a bright, stylish cafe, laughing naturally together, two cups of filter coffee "
+    "between them. She wears a modern mustard-yellow kurta top with jeans, small gold jhumka earrings and a few "
+    "jasmine flowers in her open hair; he wears a smart navy shirt with rolled sleeves and a watch. A marigold "
+    "garland on the wall behind. Warm morning light through a big window. Medium close-up")
+MODERN = {"young_couple"}       # these skip the silk-saree style lines
+MODERN_STYLE = ("Photorealistic, warm soft golden light, cream and gold tones with touches of marigold and maroon, "
+                "joyful natural expressions, high detail, shallow depth of field. Made-up people only. "
+                "No text, no letters, no logos, no watermark.")
+
 COST_EACH = {"google": 0.04, "openai": 0.20}           # rough US$ per picture, December 2026
 
 
@@ -213,7 +229,7 @@ def main_from_picture():
     for n in names:
         where, shape, what = FROM_PICTURE[n]
         print(f"Making {n} ...", flush=True)
-        prompt = f"{what}. {FROM_PICTURE_STYLE} {DIFFERENT_PEOPLE} {STYLE}"
+        prompt = f"{what}. {MODERN_STYLE}" if n in MODERN else f"{what}. {FROM_PICTURE_STYLE} {DIFFERENT_PEOPLE} {STYLE}"
         save(ask_google_with_picture(model, prompt, shape), OUT / f"{n}.jpg")
     print(f"Done. Saved in {OUT}. Older versions are in {LIBRARY}. Restart the site to see them.")
 

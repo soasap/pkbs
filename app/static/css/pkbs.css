@@ -1269,3 +1269,45 @@ body.home .ring { width: min(262px, 100%); }
 @media (prefers-reduced-motion: reduce) {
   .staff-menu details::details-content { transition: none; }
 }
+
+/* ---------- D154: temple-arch logo on the home page (partials/logo_toran.html) ----------
+   The toran sways, the four words hang down and light up one by one with their letters, then PKBS glows (12 s). */
+.tl-logo { display: block; flex: none; max-width: 100%; height: auto; filter: drop-shadow(0 6px 14px rgba(138, 28, 36, .18)); }
+body.home .hero-centre .tl-logo { margin: 0 auto 2px; }
+.tl-logo .tl-star { animation: tl-star 2.4s ease-in-out infinite; }
+@keyframes tl-star { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+.tl-logo .tl-sway { transform-origin: 300px 120px; animation: tl-sway 4s ease-in-out infinite; }
+@keyframes tl-sway { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+/* each word and its letter light in turn (P at 0 s, K 2.2 s, B 4.3 s, S 6.5 s), then all four glow together */
+.tl-logo .tl-hang.tl-1 { animation: tl-hang-1 12s ease-in-out infinite; } .tl-logo .tl-lt.tl-1 { animation: tl-lt-1 12s ease-in-out infinite; }
+.tl-logo .tl-hang.tl-2 { animation: tl-hang-2 12s ease-in-out infinite; } .tl-logo .tl-lt.tl-2 { animation: tl-lt-2 12s ease-in-out infinite; }
+.tl-logo .tl-hang.tl-3 { animation: tl-hang-3 12s ease-in-out infinite; } .tl-logo .tl-lt.tl-3 { animation: tl-lt-3 12s ease-in-out infinite; }
+.tl-logo .tl-hang.tl-4 { animation: tl-hang-4 12s ease-in-out infinite; } .tl-logo .tl-lt.tl-4 { animation: tl-lt-4 12s ease-in-out infinite; }
+@keyframes tl-hang-1 { 0%, 0% { opacity: .35; transform: translateY(-12px); } 4%, 13% { opacity: 1; transform: none; }
+  18%, 76% { opacity: .35; transform: none; } 82%, 96% { opacity: 1; transform: none; } 100% { opacity: .35; transform: translateY(-12px); } }
+@keyframes tl-lt-1 { 0%, 0% { opacity: .4; filter: none; } 4%, 13% { opacity: 1; filter: url(#tlGlow); }
+  18%, 76% { opacity: .4; filter: none; } 82%, 96% { opacity: 1; filter: url(#tlGlow); } 100% { opacity: .4; filter: none; } }
+@keyframes tl-hang-2 { 0%, 18% { opacity: .35; transform: translateY(-12px); } 22%, 31% { opacity: 1; transform: none; }
+  36%, 76% { opacity: .35; transform: none; } 82%, 96% { opacity: 1; transform: none; } 100% { opacity: .35; transform: translateY(-12px); } }
+@keyframes tl-lt-2 { 0%, 18% { opacity: .4; filter: none; } 22%, 31% { opacity: 1; filter: url(#tlGlow); }
+  36%, 76% { opacity: .4; filter: none; } 82%, 96% { opacity: 1; filter: url(#tlGlow); } 100% { opacity: .4; filter: none; } }
+@keyframes tl-hang-3 { 0%, 36% { opacity: .35; transform: translateY(-12px); } 40%, 49% { opacity: 1; transform: none; }
+  54%, 76% { opacity: .35; transform: none; } 82%, 96% { opacity: 1; transform: none; } 100% { opacity: .35; transform: translateY(-12px); } }
+@keyframes tl-lt-3 { 0%, 36% { opacity: .4; filter: none; } 40%, 49% { opacity: 1; filter: url(#tlGlow); }
+  54%, 76% { opacity: .4; filter: none; } 82%, 96% { opacity: 1; filter: url(#tlGlow); } 100% { opacity: .4; filter: none; } }
+@keyframes tl-hang-4 { 0%, 54% { opacity: .35; transform: translateY(-12px); } 58%, 67% { opacity: 1; transform: none; }
+  72%, 76% { opacity: .35; transform: none; } 82%, 96% { opacity: 1; transform: none; } 100% { opacity: .35; transform: translateY(-12px); } }
+@keyframes tl-lt-4 { 0%, 54% { opacity: .4; filter: none; } 58%, 67% { opacity: 1; filter: url(#tlGlow); }
+  72%, 76% { opacity: .4; filter: none; } 82%, 96% { opacity: 1; filter: url(#tlGlow); } 100% { opacity: .4; filter: none; } }
+@media (max-width: 899px) { body.home .hero-centre .tl-logo { width: min(300px, 86vw); } }
+@media (prefers-reduced-motion: reduce) { .tl-logo .tl-sway, .tl-logo .tl-hang, .tl-logo .tl-lt, .tl-logo .tl-star { animation: none; opacity: 1; } }
+
+/* ---------- D155: Continue with Google ---------- */
+.g-btn { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 10px auto 4px; max-width: 340px;
+  padding: 9px 14px; background: #fff; color: #3c4043; border: 1px solid #dadce0; border-radius: 8px;
+  font: 600 .95rem/1.2 system-ui, sans-serif; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.g-btn:hover { background: #f8f9fa; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+.hero .hero-login a.g-btn { margin: 6px 0 0; max-width: none; padding: 5px 12px; font-size: .88rem; color: #3c4043; }
+.g-or { display: flex; align-items: center; gap: 10px; color: #8a7a6a; font-size: .85rem; margin: 12px 0 2px; }
+.g-or::before, .g-or::after { content: ""; flex: 1; border-top: 1px solid #e6d8c4; }
+.g-ok { color: #2f6a2a; margin: 4px 0 8px; }

@@ -1,5 +1,5 @@
 {# Public home page: one screen, no scrolling. Four pictures in arch windows with marigold swags,
-   the logo and four cloud badges in the middle, the tagline and the way in. "How it works" has its own page. #}
+   the temple-arch logo in the middle (D154), the tagline and the way in. "How it works" has its own page. #}
 {% extends "base.html" %}{% block body_class %}home{% endblock %}{% block title %}మనసులు కలిసే వేళ · Find your life partner{% endblock %}
 {% block full %}
 {% include "partials/promise_ribbon.html" %}
@@ -9,7 +9,7 @@
   <div class="hero-grid">
     {# left side: పెళ్ళిచూపులు on top, బంధుత్వాలు below (the four corners follow the theme picture) #}
     <div class="hero-side">
-      <figure class="corner"><img class="hero-pic" src="{{ art('hero_couple') }}" alt="A bride and groom smiling at each other">
+      <figure class="corner"><img class="hero-pic" src="{{ art('young_couple') }}" alt="A young couple laughing together over coffee">
         <figcaption lang="te" style="--c:var(--brand)">పెళ్ళిచూపులు</figcaption></figure>
       <figure class="corner low"><img class="hero-pic" src="{{ art('bandhutvalu') }}" alt="Family members laughing together">
         <figcaption lang="te" style="--c:var(--teal)">బంధుత్వాలు</figcaption></figure>
@@ -17,8 +17,8 @@
 
     {# centre: logo, the four clouds, tagline, and the way in #}
     <div class="hero-centre">
-      {% with size=150 %}{% include "partials/logo.html" %}{% endwith %}
-      {% include "partials/clouds.html" %}
+      {# D154: the temple-arch logo (option E), bigger; its four words change language every day #}
+      {% with width=340 %}{% include "partials/logo_toran.html" %}{% endwith %}
       <p class="tagline-te" lang="te">మనసులు కలిసే వేళ…</p>
       <div class="divider"><span></span><b>&#10084;</b><span></span></div>
       <p class="tagline-en">{{ t('Where families, relationships & celebrations come together') }}</p>
@@ -57,6 +57,7 @@
           });
         })();
         </script>
+        {% include "partials/google_button.html" %}
         <div class="hl-links">
           <a href="{{ url_for('auth.forgot') }}">{{ t('Forgot password?') }}</a>
           <a href="{{ url_for('main.how') }}">{{ t('How it works') }}</a>

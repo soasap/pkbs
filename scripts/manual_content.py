@@ -13,6 +13,7 @@ PAGE_NOTES = {
     "main.dashboard": "My page (members): profile status, the steps to open the profile, counts, Today's 5.",
     "main.how": "How it works: the PKBS process in pictures for families.",
     "main.privacy": "Privacy policy.", "main.terms": "Terms of use and refund policy.",
+    "billing.ask_refund": "Settings button: ask for a refund (within 3 business days, or the visit fee before the visit).",
     "main.safety": "Safety tips for families.", "main.healthz": "Health check for Render (returns OK).",
     "auth.join": "Create an account (email, password, who the profile is for).",
     "auth.login": "Sign in.", "auth.logout": "Sign out.", "auth.forgot": "Forgot password: sends a reset link.",
@@ -100,6 +101,8 @@ ENV_NOTES = {
     "STRIPE_SECRET_KEY": ("Render web", "Stripe payments."), "STRIPE_WEBHOOK_SECRET": ("Render web", "Checks Stripe's webhook calls."),
     "STRIPE_PRICE_3M": ("Render web", "Stripe Price ID, Premium 3 months."), "STRIPE_PRICE_6M": ("Render web", "Premium 6 months."),
     "STRIPE_PRICE_12M": ("Render web", "Premium 12 months."),
+    "GOOGLE_CLIENT_ID": ("Render web", "Sign in with Google (D155): OAuth client ID from Google Cloud. Button hidden until set."),
+    "GOOGLE_CLIENT_SECRET": ("Render web", "Sign in with Google: the client secret that goes with GOOGLE_CLIENT_ID."),
     "MAXMIND_ACCOUNT_ID": ("Render web", "MaxMind account for the GeoLite city file (Login map)."),
     "MAXMIND_LICENSE_KEY": ("Render web", "MaxMind licence key."),
     "GEOIP_DB_PATH": ("optional", "Where the GeoLite file is; default data/GeoLite2-City.mmdb."),
@@ -133,7 +136,7 @@ SERVICES = [
 
 # ---------------------------------------------------------------- flow diagrams (boxes joined by arrows)
 FLOWS = {
-    "family": ["Join and fill the profile", "Pay home-visit fee (non-refundable)", "Book a visit time",
+    "family": ["Join and fill the profile", "Pay home-visit fee (refundable before the visit)", "Book a visit time",
                "Matchmaker visits, sees documents", "All ticks done: profile opens", "Search, interests, chat",
                "Premium (optional)", "Pellichupulu", "Wedding!"],
     "visit": ["Family pays the fee (or fee $0)", "Family books a slot; both get a reminder the day before",
@@ -188,7 +191,7 @@ ROLE_GUIDES = {
             ("Home-visit fee", [
                 "The usual fee is set by the Super Admin. A family can pay on Stripe, or you press 'Mark paid in person' for cash / Zelle.",
                 "For a different amount (for example $0 for a referral) type the amount and the reason and press 'Ask for approval' - it goes to your State Coordinator first.",
-                "The fee is not refunded, even if the checks fail. Tell the family before they pay."]),
+                "Refunds (D153): the family gets the full fee back within 3 business days of paying, or any time before the visit. After the visit it is not refunded. Tell the family before they pay."]),
             ("Young members and no ghosting (D135-D146)", [
                 "No ghosting: when one of your families leaves an interest unanswered for 7 days, your bell says so. Call them kindly and help them answer Yes or No thanks.",
                 "Engaged: when a couple presses 'We are engaged', your bell tells you. Call both families to congratulate them and offer the Wedding Plan and vendors.",
@@ -273,7 +276,7 @@ ROLE_GUIDES = {
                 "Add clear recent photos. Parents' photos are optional and show only after both families accept an interest.",
                 "Press 'Send my profile for checking'."]),
             ("Home visit", [
-                "Pay the home-visit fee on the Plans page (some families have no fee). The fee is not refunded.",
+                "Pay the home-visit fee on the Plans page (some families have no fee). Changed your mind? Settings > Ask for a refund: full refund within 3 business days of paying, or any time before the visit.",
                 "Choose a visit time. Your Matchmaker visits your family and looks at original documents: photo ID, date of birth, visa, job, education.",
                 "Nothing is photographed, copied or kept. After the visit your profile opens to other families."]),
             ("Finding a match", [

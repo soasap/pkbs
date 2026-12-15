@@ -1942,3 +1942,77 @@ def test_bad_invite_code_is_ignored(client):
                                    "gender": "Man", "first_name": "Chandu", "birth_date": "1994-02-01",
                                    "created_for": "Myself", "ref": "PK99999", "agree": "1"})
     assert db.scalar("SELECT referred_by FROM pk_profiles p JOIN pk_users u ON u.id = p.user_id WHERE u.email = 'c@example.com'") is None
+
+
+# ---------- D153 refunds ----------
+def test_refund_before_visit_and_terms(client):
+    assert "first 3 business days" in client.get("/terms").get_data(as_text=True).lower()
+    join(client, "f@example.com")
+    uid = db.scalar("SELECT id FROM pk_users WHERE email = 'f@example.com'")
+    db.execute("INSERT INTO pk_users (email, password_hash, role, created_at) VALUES ('boss@example.com', 'x', 3, ?)", (db.now(),))
+    assert "Ask for a refund" not in client.get("/account/settings").get_data(as_text=True)     # nothing paid yet
+    db.execute("UPDATE pk_users SET visit_paid_at = ? WHERE id = ?", (db.now() - timedelta(days=20), uid))
+    assert "Ask for a refund" in client.get("/account/settings").get_data(as_text=True)         # paid, no visit yet
+    post(client, "/plans/refund", {"kind": "visit", "why": "Changed plans"})
+    boss = db.scalar("SELECT id FROM pk_users WHERE email = 'boss@example.com'")
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_notifications WHERE user_id = ? AND text LIKE ?", (boss, "Refund asked%")) == 1
+    post(client, "/plans/refund", {"kind": "premium"})                                          # never paid Premium
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_notifications WHERE user_id = ? AND text LIKE ?", (boss, "Refund asked%")) == 1
+
+
+# ---------- D154 logos ----------
+def test_home_arch_logo_changes_language_daily(client):
+    from datetime import date, timedelta
+    from app.services import logo
+    html = client.get("/").get_data(as_text=True)
+    assert 'class="tl-logo"' in html and html.count('class="tl-hang') == 4
+    seen = {logo.words_for(date(2026, 12, 1) + timedelta(days=n))["lang"] for n in range(5)}
+    assert seen == {"en", "te", "hi", "ta", "kn"}                     # five days, five languages
+    assert all(len(words) == 4 for _, _, words in logo.LANGS)
+
+
+# ---------- D155 Google sign-in, D156 young couple ----------
+def test_google_button_only_when_switched_on(client, monkeypatch):
+    assert "Continue with Google" not in client.get("/account/login").get_data(as_text=True)
+    assert client.get("/account/google").status_code == 302                       # not on: back to log in
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-id.apps.googleusercontent.com")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "test-secret")
+    assert "Continue with Google" in client.get("/account/login").get_data(as_text=True)
+    r = client.get("/account/google")
+    assert r.status_code == 302 and r.headers["Location"].startswith("https://accounts.google.com/")
+    assert client.get("/account/google/back?state=wrong&code=x").status_code == 302   # wrong state: refused
+
+
+def test_google_new_member_joins_without_password(client, monkeypatch):
+    from app.services import google_login
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-id")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "test-secret")
+    monkeypatch.setattr(google_login, "email_from_code", lambda code, back: "gnew@example.com")
+    client.get("/account/google")
+    with client.session_transaction() as s:
+        state = s["g_state"]
+    r = client.get(f"/account/google/back?state={state}&code=abc")
+    assert r.headers["Location"].endswith("/account/join")
+    assert "No password needed" in client.get("/account/join").get_data(as_text=True)
+    post(client, "/account/join", {"email": "gnew@example.com", "gender": "Woman", "first_name": "Gita",
+                                   "birth_date": "1996-03-01", "created_for": "Myself", "agree": "1"})
+    assert db.scalar("SELECT email_verified FROM pk_users WHERE email = 'gnew@example.com'") == 1
+
+
+def test_google_refuses_staff(client, monkeypatch):
+    from app.services import google_login
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-id")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "test-secret")
+    db.execute("INSERT INTO pk_users (email, password_hash, role, created_at) VALUES ('boss2@example.com', 'x', 3, ?)", (db.now(),))
+    monkeypatch.setattr(google_login, "email_from_code", lambda code, back: "boss2@example.com")
+    client.get("/account/google")
+    with client.session_transaction() as s:
+        state = s["g_state"]
+    client.get(f"/account/google/back?state={state}&code=abc")
+    with client.session_transaction() as s:
+        assert "uid" not in s
+
+
+def test_home_young_couple_falls_back(client):
+    html = client.get("/").get_data(as_text=True)
+    assert "young couple" in html and ("young_couple" in html or "hero_couple" in html)

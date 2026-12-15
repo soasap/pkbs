@@ -1,0 +1,31 @@
+{# PKBS temple-arch logo (D154, design option E). A gold temple arch with a swaying marigold toran. Four tassels hang
+   from it, one above each letter P K B S; each word lights up with its letter, one by one, then all four and PKBS glow.
+   The words change language every day (services/logo.py): English, Telugu, Hindi, Tamil, Kannada.
+   Use once per page:  {% with width=330 %}{% include "partials/logo_toran.html" %}{% endwith %}
+   Styles: ".tl-" block in pkbs.css. #}
+{% set w = width or 330 %}{% set lw = logo_words() %}
+<svg class="tl-logo" width="{{ w }}" height="{{ (w * 410 / 480) | round | int }}" viewBox="60 28 480 410" role="img"
+     aria-label="PKBS: {{ lw.words | join(', ') }}">
+  <defs>
+    <linearGradient id="tlGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1c1"/><stop offset=".5" stop-color="#e9b949"/><stop offset="1" stop-color="#a3711c"/></linearGradient>
+    <linearGradient id="tlText" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c2413a"/><stop offset=".5" stop-color="#8a1c24"/><stop offset="1" stop-color="#4f0d14"/></linearGradient>
+    <linearGradient id="tlBack" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6e6"/><stop offset=".6" stop-color="#fde9da"/><stop offset="1" stop-color="#f8dcd0"/></linearGradient>
+    <filter id="tlGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5" result="b"/><feFlood flood-color="#f4b63f"/><feComposite in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <path d="M90 440 V250 Q90 70 300 50 Q510 70 510 250 V440" fill="url(#tlBack)" stroke="url(#tlGold)" stroke-width="14" stroke-linecap="round"/>
+  <path d="M112 440 V254 Q112 92 300 74 Q488 92 488 254 V440" fill="none" stroke="#a3271f" stroke-width="3" opacity=".6"/>
+  <path class="tl-star" d="M300 34 l7 16 16 7 -16 7 -7 16 -7 -16 -16 -7 16 -7z" fill="#f4b63f"/>
+  <g class="tl-sway" aria-hidden="true">
+    <path d="M120 128 Q300 200 480 128" fill="none" stroke="#2f7a3a" stroke-width="4"/>
+    <g fill="#f39c12" stroke="#c0392b" stroke-width="1.2">{% for x, y in [(150,142),(185,154),(220,163),(255,168),(300,170),(345,168),(380,163),(415,154),(450,142)] %}<circle cx="{{ x }}" cy="{{ y }}" r="9"/>{% endfor %}</g>
+    <g fill="#2f7a3a"><path d="M167 150 l-5 22 10 -2z"/><path d="M237 168 l-5 22 10 -2z"/><path d="M322 172 l-5 22 10 -2z"/><path d="M397 160 l-5 22 10 -2z"/></g>
+  </g>
+  <g font-family="Mandali, 'Noto Sans Telugu', 'Nirmala UI', sans-serif" font-size="{{ lw.size }}" font-weight="700" fill="#8a1c24" text-anchor="middle" lang="{{ lw.lang }}">
+    {% for word in lw.words %}{% set x = 171 + loop.index0 * 86 %}{% set low = loop.index0 % 2 %}
+    <g class="tl-hang tl-{{ loop.index }}"><line x1="{{ x }}" y1="178" x2="{{ x }}" y2="{{ 244 if low else 206 }}" stroke="#e9b949" stroke-width="2"/><text x="{{ x }}" y="{{ 270 if low else 232 }}">{{ word }}</text></g>
+    {% endfor %}
+  </g>
+  <g font-family="Cinzel, 'Cormorant Garamond', Georgia, serif" font-weight="900" font-size="104" text-anchor="middle" fill="url(#tlText)">
+    {% for ch in "PKBS" %}<text class="tl-lt tl-{{ loop.index }}" x="{{ 171 + loop.index0 * 86 }}" y="410">{{ ch }}</text>{% endfor %}
+  </g>
+</svg>

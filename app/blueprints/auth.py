@@ -1,6 +1,7 @@
 """Join, confirm email, log in and out, forgot password, change password, hide or delete account."""
 import hashlib
 import re
+import secrets
 from datetime import date
 
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
@@ -53,6 +54,9 @@ def join():
             return render_template("auth/join.html", form=form), 429
         email = form.get("email", "").strip().lower()
         password = form.get("password", "")
+        by_google = bool(session.get("google_email")) and session.get("google_email") == email    # D155
+        if by_google:
+            password = secrets.token_urlsafe(24) + "aA1"           # nobody knows it; Forgot password sets a real one
         try:
             birth = date.fromisoformat(form.get("birth_date", ""))
         except ValueError:
@@ -62,7 +66,7 @@ def join():
             problem = "Please enter a valid email address."
         elif security.password_problem(password):
             problem = security.password_problem(password)
-        elif password != form.get("confirm", ""):
+        elif not by_google and password != form.get("confirm", ""):
             problem = "The two passwords do not match."
         elif form.get("gender") not in ("Woman", "Man"):
             problem = "Please choose whether the profile is for a bride or a groom."
@@ -98,13 +102,63 @@ def join():
         before = db.scalar("SELECT id FROM pk_departed WHERE email_hash = ? ORDER BY id DESC LIMIT 1", (email_hash(email),))
         if before:
             db.execute("UPDATE pk_users SET returned_from = ? WHERE id = ?", (before, uid))
+        if by_google:                                               # Google already checked the email
+            db.execute("UPDATE pk_users SET email_verified = 1 WHERE id = ?", (uid,))
         user = db.query("SELECT * FROM pk_users WHERE id = ?", (uid,), one=True)
-        send_verify_email(user)
+        if not by_google:
+            send_verify_email(user)
         security.login_user(user)
         geo.record(uid, "signup")
         flash("Welcome! We sent you an email to confirm your address. Next, let's build your profile.")
         return redirect(url_for("profile.edit", step="basics"))
-    return render_template("auth/join.html", form=form)
+    if not form and session.get("google_email"):
+        form = {"email": session["google_email"]}
+    return render_template("auth/join.html", form=form, google_email=session.get("google_email"))
+
+
+# ---------- D155: sign in with Google (members only) ----------
+@bp.route("/google")
+def google_start():
+    """Continue with Google: sends a member to Google's own sign-in page (D155)."""
+    from app.services import google_login
+    if not google_login.enabled():
+        flash("Sign in with Google is not switched on yet. Please use your email and password.")
+        return redirect(url_for("auth.login"))
+    state = secrets.token_urlsafe(24)
+    session["g_state"] = state
+    return redirect(google_login.auth_url(state, url_for("auth.google_back", _external=True)))
+
+
+@bp.route("/google/back")
+def google_back():
+    """Google sends the member back here: log in, or finish joining with the email Google confirmed (D155)."""
+    from app.services import google_login
+    state = session.pop("g_state", None)
+    if not google_login.enabled() or not state or request.args.get("state") != state or not request.args.get("code"):
+        flash("Google sign-in did not finish. Please try again.")
+        return redirect(url_for("auth.login"))
+    if security.too_many(f"google:{security.client_ip()}", 20, 900):
+        flash("Too many tries. Please wait 15 minutes and try again.")
+        return redirect(url_for("auth.login"))
+    email = google_login.email_from_code(request.args["code"], url_for("auth.google_back", _external=True))
+    if not email:
+        flash("Google could not confirm your email. Please try again, or use your email and password.")
+        return redirect(url_for("auth.login"))
+    user = db.query("SELECT * FROM pk_users WHERE email = ?", (email,), one=True)
+    if user:
+        if user["role"] >= 2:
+            flash("Staff accounts sign in with their password and code, not Google.")
+            return redirect(url_for("auth.login"))
+        if not user["is_active"]:
+            flash("This account is suspended. Please contact us if you think this is a mistake.")
+            return redirect(url_for("auth.login"))
+        security.login_user(user)
+        db.execute("UPDATE pk_users SET email_verified = 1 WHERE id = ?", (user["id"],))
+        geo.record(user["id"], "login")
+        return redirect(url_for("main.dashboard"))
+    session["google_email"] = email                       # new here: finish joining, no password needed
+    flash("Google confirmed your email. A few details and your profile is ready.")
+    return redirect(url_for("auth.join"))
 
 
 @bp.route("/verify/<token>")
@@ -252,7 +306,9 @@ def settings():
                 return redirect(url_for("main.home"))
         return redirect(url_for("auth.settings"))
     prof = db.query("SELECT hidden, hide_same_work FROM pk_profiles WHERE user_id = ?", (u["id"],), one=True) or {"hidden": 0}
-    return render_template("auth/settings.html", hidden=prof["hidden"], leave_reasons=LEAVE_REASONS, me_profile=prof)
+    from app.blueprints.billing import refund_options
+    return render_template("auth/settings.html", hidden=prof["hidden"], leave_reasons=LEAVE_REASONS, me_profile=prof,
+                           refunds=refund_options(u) if u["role"] == db.ROLE_MEMBER else [])
 
 
 LEAVE_REASONS = ["Found my match on PKBS", "Found my match elsewhere", "Taking a break", "Not enough matches",

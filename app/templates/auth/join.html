@@ -9,6 +9,7 @@
   <h1>{{ t('Create a free profile') }}</h1>
   {% set invite = request.args.get('ref') or form.get('ref', '') %}
   {% if invite %}<p class="invited">🎁 {{ t('Invited by a PKBS family. Welcome!') }}</p>{% endif %}
+  {% if not google_email %}{% include "partials/google_button.html" %}{% endif %}
   <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="ref" value="{{ invite[:12] }}">
     <label for="created_for">{{ t('This profile is for') }}</label>
@@ -28,11 +29,16 @@
     <label for="birth_date">{{ t('Their date of birth') }}</label>
     <input id="birth_date" type="date" name="birth_date" value="{{ form.get('birth_date', '') }}" required>
     <label for="email">{{ t('Email') }}</label>
+    {% if google_email %}{# D155: Google already confirmed this email; no password needed #}
+    <input id="email" type="email" name="email" value="{{ google_email }}" readonly>
+    <p class="small g-ok">✔ {{ t('Confirmed by Google. No password needed.') }}</p>
+    {% else %}
     <input id="email" type="email" name="email" value="{{ form.get('email', '') }}" autocomplete="email" required>
     <label for="password">{{ t('Password (at least 8 characters)') }}</label>
     <input id="password" type="password" name="password" minlength="8" autocomplete="new-password" required>
     <label for="confirm">{{ t('Password again') }}</label>
     <input id="confirm" type="password" name="confirm" minlength="8" autocomplete="new-password" required>
+    {% endif %}
     <label class="check"><input type="checkbox" name="agree" value="1" required> {{ t('I am 18 or over and accept the') }} <a href="{{ url_for('main.terms') }}">{{ t('Terms') }}</a> {{ t('and') }} <a href="{{ url_for('main.privacy') }}">{{ t('Privacy Policy') }}</a>.</label>
     <div class="form-actions"><button class="btn">{{ t('Create profile') }}</button></div>
   </form>

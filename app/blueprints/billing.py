@@ -5,7 +5,8 @@ STRIPE_WEBHOOK_SECRET. Each price is a one-time Stripe Price. Card details are t
 never touch PKBS. Until the keys are set, the Plans page shows the plans with a "coming soon" note.
 
 Rules (D87):
-- Step 1: the family pays the home-visit fee (non-refundable; set by the Super Admin, can be 0, can differ per family).
+- Step 1: the family pays the home-visit fee (set by the Super Admin, can be 0, can differ per family). D153: refunded
+  in full within 3 business days of paying, or any time before the visit happens.
 - Step 2: the matchmaker visits and ticks the checks. Only then does the family get into the site (cleared).
 - Step 3: Premium can be bought only after the family is cleared, so nobody pays for Premium and then fails.
 - Paying again while Premium is still on adds the months on top (same as the Super Admin's manual Premium).
@@ -91,7 +92,7 @@ def visit_paid(uid: int, how: str) -> None:
     """D87: the home-visit fee is paid; the family can now choose a visit time."""
     db.execute("UPDATE pk_users SET visit_paid_at = ? WHERE id = ?", (db.now(), uid))
     db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, NULL, 'note', ?, ?)",
-               (uid, f"Home-visit fee ${members.visit_fee(uid)} paid online ({how}). Non-refundable.", db.now()))
+               (uid, f"Home-visit fee ${members.visit_fee(uid)} paid online ({how}).", db.now()))
     notify.add(uid, "Thank you! Your home-visit fee is paid. Please choose a visit time.", url_for("family.book_visit"))
 
 
@@ -207,7 +208,7 @@ def pay_visit():
     s = stripe.checkout.Session.create(
         mode="payment",
         line_items=[{"quantity": 1, "price_data": {"currency": "usd", "unit_amount": fee * 100, "product_data": {
-            "name": "PKBS home visit (non-refundable)",
+            "name": "PKBS home visit",
             "description": "Your matchmaker visits your family and checks your details in person."}}}],
         customer_email=me["email"], client_reference_id=str(me["id"]),
         metadata={"user_id": str(me["id"]), "kind": "visit", "site": current_app.config["SITE_URL"]},
@@ -271,3 +272,52 @@ def webhook():
     if event["type"] in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
         _apply_session(event["data"]["object"])
     return {"ok": True}
+
+
+# ---------- D153: refunds ----------
+# Home-visit fee: full refund within 3 business days of paying, or any time before the visit happens.
+# Premium: full refund within 3 business days of paying, and within 7 days if no contact was opened and no chat started.
+# The member asks here; every Super Admin is told on the bell and the request is written in the customer log.
+# The Super Admin refunds in Stripe (or by the way the family paid) and records it in Finance as "Refund".
+def business_days_since(when) -> int:
+    if not when:
+        return 999
+    if isinstance(when, str):
+        when = datetime.fromisoformat(when)
+    d, n, today = when.date(), 0, date.today()
+    while d < today:
+        d = date.fromordinal(d.toordinal() + 1)
+        if d.weekday() < 5:
+            n += 1
+    return n
+
+
+def refund_options(me) -> list:
+    """What this member may ask to have refunded right now: [(kind, label)]."""
+    out = []
+    if me.get("visit_paid_at") and (business_days_since(me["visit_paid_at"]) <= 3 or not visited(me["id"])):
+        out.append(("visit", "Home-visit fee"))
+    last = db.query("SELECT entry_date, created_at FROM pk_ledger WHERE user_id = ? AND direction = 'in' AND category = 'Premium' "
+                    "ORDER BY id DESC LIMIT 1", (me["id"],), one=True) if me.get("plan") == "premium" else None
+    if last and business_days_since(last["created_at"]) <= 5:          # 3 business days, or 7 days without contacts
+        out.append(("premium", "Premium"))
+    return out
+
+
+@bp.route("/refund", methods=["POST"])
+@login_required
+def ask_refund():
+    me = current_user()
+    kind = request.form.get("kind")
+    opts = dict(refund_options(me)) if me["role"] == db.ROLE_MEMBER else {}
+    if kind not in opts:
+        flash("This payment can no longer be refunded online. Please write to contact@pkbs.com and we will help.")
+        return redirect(url_for("auth.settings"))
+    why = (request.form.get("why") or "").strip()[:300]
+    db.execute("INSERT INTO pk_member_log (member_id, author_id, kind, body, created_at) VALUES (?, ?, 'note', ?, ?)",
+               (me["id"], me["id"], f"Refund asked by the family: {opts[kind]}." + (f" Reason: {why}" if why else ""), db.now()))
+    for r in db.query("SELECT id FROM pk_users WHERE role = ? AND is_active = 1", (db.ROLE_SUPER,)):
+        notify.add(r["id"], f"Refund asked: {opts[kind]} for {members.ref(me['id'])}. Please refund within 10 days.",
+                   f"/profile/{me['id']}#log")
+    flash("Your refund request is in. We pay it back to the same card or account within 10 days.")
+    return redirect(url_for("auth.settings"))

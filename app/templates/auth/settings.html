@@ -18,6 +18,14 @@
     <p class="small" style="margin-top:14px"><a href="{{ url_for('match.blocked') }}">{{ t('People I blocked') }}</a> · <a href="{{ url_for('match.shortlist') }}">{{ t('My shortlist') }}</a> · <a href="{{ url_for('billing.plans') }}">{{ t('My plan') }}</a></p>
   </form>
   {% if me.role == 1 %}
+  {# D153 refunds: shown only while a payment can still be refunded #}
+  {% if refunds %}<form class="card" method="post" action="{{ url_for('billing.ask_refund') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h3>{{ t('Ask for a refund') }}</h3>
+    <p class="small muted">{{ t('Within 3 business days of paying, or before your home visit, you get the full amount back within 10 days.') }}</p>
+    <label>{{ t('Payment') }}<select name="kind">{% for k, l in refunds %}<option value="{{ k }}">{{ t(l) }}</option>{% endfor %}</select></label>
+    <label>{{ t('Reason (optional)') }}<input type="text" name="why" maxlength="300"></label>
+    <div class="form-actions"><button class="btn small line">{{ t('Ask for a refund') }}</button></div>
+  </form>{% endif %}
   {# D143 privacy #}
   {% set mp = me_profile or {} %}
   <form class="card" method="post" action="{{ url_for('profile.privacy') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
