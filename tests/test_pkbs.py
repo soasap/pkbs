@@ -1720,20 +1720,24 @@ def test_wedding_portal_look_and_logout(client):
 
 
 def test_training_languages(client, tmp_path):
-    """D126: a training video gets a language button for every training_<key>_<lang>.mp4 that exists."""
-    import os, shutil
+    """D126: a training video gets a language button for every training_<key>_<lang>.mp4 that exists.
+    Works in a throwaway folder so the real videos are never touched."""
+    import os
     from flask import current_app
     join(client, "mm@example.com"); logout(client); make_role("mm@example.com", db.ROLE_ADMIN)
     login(client, "mm@example.com")
-    assert "tr-langs" not in client.get("/admin/team/training").get_data(as_text=True).split("<script>")[0]
-    folder = os.path.join(current_app.static_folder, "video")
-    te = os.path.join(folder, "training_matchmaker_te.mp4")
-    shutil.copy(os.path.join(folder, "training_matchmaker.mp4"), te)
+    (tmp_path / "video").mkdir()
+    real = current_app.static_folder
+    current_app.static_folder = str(tmp_path)
     try:
+        (tmp_path / "video" / "training_matchmaker.mp4").write_bytes(b"x")
+        assert "tr-langs" not in client.get("/admin/team/training").get_data(as_text=True).split("<script>")[0]
+        (tmp_path / "video" / "training_matchmaker_te.mp4").write_bytes(b"x")
         page = client.get("/admin/team/training").get_data(as_text=True)
         assert "training_matchmaker_te.mp4" in page and "తెలుగు" in page
     finally:
-        os.remove(te)
+        current_app.static_folder = real
+    assert os.path.isdir(os.path.join(real, "video"))
 
 
 def test_three_step_picker(client):
@@ -1751,3 +1755,160 @@ def test_three_step_picker(client):
     m1 = db.scalar("SELECT id FROM pk_users WHERE email = 'm1@example.com'")
     page = client.get(f"/admin/organization/list/pedda?region=all&state=all&who={m1}").get_data(as_text=True)
     assert "m1@example.com" in page and "m2@example.com" not in page and "1 matchmakers" in page
+
+
+# ---------- D135-D139: what makes PKBS different for young members ----------
+def test_real_people_only_can_send_interests(client):
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    m = make_live_member(client, "m@example.com", "Man", "Kiran")
+    db.execute("UPDATE pk_profiles SET cleared_at = NULL, visited_at = NULL, photo_verified_at = NULL WHERE user_id = ?", (m,))
+    login(client, "m@example.com")
+    r = post(client, f"/interest/{w}")                                   # not checked yet: no interests
+    assert r.status_code == 302 and db.scalar("SELECT COUNT(*) AS n FROM pk_interests") == 0
+    from app.services import youth
+    assert not youth.is_real(members.profile(m)) and youth.is_real(members.profile(w))
+    db.execute("UPDATE pk_profiles SET cleared_at = ? WHERE user_id = ?", (db.now(), m))       # visit + checks done
+    post(client, f"/interest/{w}")
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_interests") == 1
+    assert "Real person".encode() in client.get(f"/profile/{w}").data
+
+
+def test_family_suggests_member_decides(client):
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    m = make_live_member(client, "m@example.com", "Man", "Kiran")
+    login(client, "m@example.com")
+    post(client, "/family/parents", {"family_password": "parents12345"})
+    logout(client)
+    post(client, "/account/login", {"email": "m@example.com", "password": "parents12345"})
+    assert "Suggest to my son or daughter" in client.get(f"/profile/{w}").get_data(as_text=True)
+    post(client, f"/shortlist/{w}")
+    assert db.scalar("SELECT by_family FROM pk_shortlist WHERE user_id = ? AND target_id = ?", (m, w)) == 1
+    post(client, f"/interest/{w}")                                       # parents cannot send interests
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_interests") == 0
+    logout(client)
+    login(client, "m@example.com")
+    assert "Suggested by your family" in client.get("/shortlist").get_data(as_text=True)
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_notifications WHERE user_id = ? AND text LIKE ?", (m, "Your family suggested%")) == 1
+
+
+def test_no_ghosting_reminder_matchmaker_and_more_time(client):
+    from app.services import youth
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    m = make_live_member(client, "m@example.com", "Man", "Kiran")
+    join(client, "mm@example.com")
+    mm = db.scalar("SELECT id FROM pk_users WHERE email = 'mm@example.com'")
+    make_role("mm@example.com", db.ROLE_ADMIN)
+    db.execute("UPDATE pk_users SET admin_id = ? WHERE id = ?", (mm, w))
+    logout(client)
+    login(client, "m@example.com")
+    post(client, f"/interest/{w}")
+    iid = db.scalar("SELECT id FROM pk_interests")
+    db.execute("UPDATE pk_interests SET created_at = ? WHERE id = ?", (db.now() - timedelta(days=5, hours=1), iid))
+    assert youth.nudge_overdue() == {"reminders": 1, "matchmaker": 0}
+    assert youth.nudge_overdue() == {"reminders": 0, "matchmaker": 0}       # once only
+    logout(client)
+    login(client, "w@example.com")
+    page = client.get("/interests").get_data(as_text=True)
+    assert "No ghosting" in page and "days left" in page and "Need more time" in page
+    post(client, f"/interests/{iid}/more-time")
+    assert db.scalar("SELECT more_time FROM pk_interests WHERE id = ?", (iid,)) == 1
+    post(client, f"/interests/{iid}/more-time")                             # only once
+    assert youth.days_left(db.query("SELECT * FROM pk_interests WHERE id = ?", (iid,), one=True)) >= 8
+    db.execute("UPDATE pk_interests SET created_at = ? WHERE id = ?", (db.now() - timedelta(days=15), iid))
+    assert youth.nudge_overdue()["matchmaker"] == 1
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_notifications WHERE user_id = ? AND text LIKE ?", (mm, "No answer in%")) == 1
+    assert youth.reply_record(w) == (0, 1) and youth.overdue_count() == 1
+
+
+def test_home_promise_ribbon_in_both_languages(client):
+    page = client.get("/").get_data(as_text=True)
+    assert page.count('class="promise-cloud"') == 8 and "No ghosting" in page
+    client.get("/lang/te") if client.get("/lang/te").status_code != 404 else None
+    client.set_cookie("lang", "te")
+    page = client.get("/").get_data(as_text=True)
+    assert "నిర్ణయం మీదే" in page
+
+
+def test_lifestyle_answers_count_in_the_match(client):
+    from app.services import scoring
+    a = {"gender": "Man", "want_children": "Yes", "after_marriage": "Own home", "pets": "I love pets"}
+    b = {"gender": "Woman", "want_children": "Yes", "after_marriage": "Own home", "pets": "I have pets"}
+    c = {"gender": "Woman", "want_children": "No", "after_marriage": "Live with parents", "pets": "No pets, please"}
+    sb, why = scoring.score(a, b, {})
+    sc, _ = scoring.score(a, c, {})
+    assert sb > sc and "Same plans for children" in why
+
+
+# ---------- D140-D146 youth build ----------
+def test_family_run_profile_needs_yes_tick(client):
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    m = make_live_member(client, "m@example.com", "Man", "Kiran")
+    db.execute("UPDATE pk_profiles SET run_by = 'family' WHERE user_id = ?", (w,))
+    login(client, "m@example.com"); post(client, f"/interest/{w}"); logout(client)
+    login(client, "w@example.com")
+    iid = db.scalar("SELECT id FROM pk_interests")
+    assert "said yes" in client.get("/interests").get_data(as_text=True)
+    post(client, f"/interests/{iid}/accept")
+    assert db.scalar("SELECT status FROM pk_interests") == "sent"            # no tick, no accept
+    post(client, f"/interests/{iid}/accept", {"said_yes": "1"})
+    assert db.scalar("SELECT status FROM pk_interests") == "accepted"
+
+
+def test_join_asks_who_runs_the_profile(client):
+    page = client.get("/account/join").get_data(as_text=True)
+    assert "Who runs this profile?" in page
+    post(client, "/account/join", {"email": "p@example.com", "password": "goodpass123", "confirm": "goodpass123",
+                                   "gender": "Woman", "first_name": "Asha", "birth_date": "1995-04-01",
+                                   "created_for": "My daughter", "run_by": "family", "agree": "1"})
+    assert db.scalar("SELECT run_by FROM pk_profiles p JOIN pk_users u ON u.id = p.user_id WHERE u.email = 'p@example.com'") == "family"
+
+
+def test_prompts_saved_shown_and_no_contacts(client):
+    from app.services import youth
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    make_live_member(client, "m@example.com", "Man", "Kiran")
+    login(client, "w@example.com")
+    q = youth.PROMPTS[0]
+    post(client, "/profile/prompts", {"q0": q, "a0": "Call me on 704 555 0123"})
+    assert not youth.prompts_of(members.profile(w))                          # phone number refused
+    post(client, "/profile/prompts", {"q0": q, "a0": "Temple, biryani and a long walk"})
+    assert youth.prompts_of(members.profile(w)) == [(q, "Temple, biryani and a long walk")]
+    logout(client); login(client, "m@example.com")
+    assert "biryani" in client.get(f"/profile/{w}").get_data(as_text=True)
+
+
+def test_privacy_same_company_and_quiet_browsing(client):
+    w = make_live_member(client, "w@example.com", "Woman", "Wren", employer="Acme")
+    m = make_live_member(client, "m@example.com", "Man", "Kiran", employer="acme ")
+    login(client, "w@example.com")
+    post(client, "/profile/privacy", {"hide_same_work": "1"})
+    logout(client); login(client, "m@example.com")
+    assert client.get(f"/profile/{w}").status_code == 404                  # same company: hidden
+    db.execute("UPDATE pk_profiles SET employer = 'Other Co' WHERE user_id = ?", (m,))
+    post(client, "/profile/privacy", {"incognito": "1"})
+    assert client.get(f"/profile/{w}").status_code == 200
+    assert db.scalar("SELECT COUNT(*) AS n FROM pk_views WHERE viewer_id = ?", (m,)) == 0   # no trace
+
+
+def test_talk_before_yes_and_engaged(client):
+    w = make_live_member(client, "w@example.com", "Woman", "Wren")
+    m = make_live_member(client, "m@example.com", "Man", "Kiran")
+    login(client, "m@example.com")
+    assert client.get(f"/talk/{w}").status_code == 404                      # not connected yet
+    db.execute("INSERT INTO pk_interests (from_id, to_id, status, created_at) VALUES (?, ?, 'accepted', ?)", (m, w, db.now()))
+    assert "Parents and in-laws" in client.get(f"/talk/{w}").get_data(as_text=True)
+    post(client, f"/talk/{w}", {"topic": "money"})
+    logout(client); login(client, "w@example.com")
+    post(client, f"/talk/{w if False else m}", {"topic": "money"})
+    assert "1 / 8" in client.get(f"/talk/{m}").get_data(as_text=True)
+    post(client, f"/talk/{m}", {"engaged": "1"})
+    assert db.scalar("SELECT engaged_at FROM pk_interests")
+
+
+def test_meetup_style(client):
+    join(client, "mm@example.com")
+    make_role("mm@example.com", db.ROLE_ADMIN)
+    post(client, "/family/meetups", {"title": "Sunday cricket", "starts_at": "2030-05-01T09:00", "state": "Texas", "style": "cricket"})
+    assert db.scalar("SELECT style FROM pk_events") == "cricket"
+    assert "Sunday cricket" in client.get("/family/meetups?style=cricket").get_data(as_text=True)
+    assert "Sunday cricket" not in client.get("/family/meetups?style=hike").get_data(as_text=True)

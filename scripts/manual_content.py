@@ -189,6 +189,11 @@ ROLE_GUIDES = {
                 "The usual fee is set by the Super Admin. A family can pay on Stripe, or you press 'Mark paid in person' for cash / Zelle.",
                 "For a different amount (for example $0 for a referral) type the amount and the reason and press 'Ask for approval' - it goes to your State Coordinator first.",
                 "The fee is not refunded, even if the checks fail. Tell the family before they pay."]),
+            ("Young members and no ghosting (D135-D146)", [
+                "No ghosting: when one of your families leaves an interest unanswered for 7 days, your bell says so. Call them kindly and help them answer Yes or No thanks.",
+                "Engaged: when a couple presses 'We are engaged', your bell tells you. Call both families to congratulate them and offer the Wedding Plan and vendors.",
+                "Meetups: plan meetups with a kind (cricket, hike, coffee, volunteering, festival, games, family). Only checked members can join, which keeps them safe.",
+                "Families who run the profile for their son or daughter must tick 'said yes' before accepting. Remind parents that the final yes is the young person's."]),
             ("Who to contact", [
                 "Questions about a family or a fee: your State Coordinator.",
                 "Something serious (false details, money requests, safety): write 'Ask Super Admin to validate' in the customer log."]),
@@ -274,6 +279,18 @@ ROLE_GUIDES = {
             ("Finding a match", [
                 "Today's 5, Matches and Search. Send interests; when both accept you can chat.",
                 "Premium (3, 6 or 12 months) gives unlimited interests, contact details and who viewed you."]),
+            ("Made for young members (D135-D146)", [
+                "Who runs the profile: at sign-up choose 'I run it, my family supports' or 'My parents run it with me'. Either way the final yes belongs to the bride or groom; when parents run it, Accept asks them to tick 'Our son / daughter said yes'.",
+                "Parents' login (Settings): parents look at profiles and press 'Suggest to my son or daughter'. The suggestion shows first on the Shortlist, marked 'Suggested by your family'.",
+                "Real people only: every member is checked by a person at PKBS (home visit, or a live selfie matched with the photos). Look for the green 'Real person' tick.",
+                "No ghosting: answer every interest with Accept or No thanks within 7 days. Need longer? Press 'Need more time' once for 7 more days. Your profile shows how many you answered on time.",
+                "My prompts: answer up to 3 fun questions ('My perfect Sunday...'). They show on your profile and help start a conversation. No phone numbers, emails or links.",
+                "Video first: add a 30-second video (Video profile). Cards show 'Video intro' and your profile shows the video above the photos.",
+                "Lifestyle: tell us if you would move city, want children, where you want to live after marriage, and about pets. Matches use these answers.",
+                "Privacy (Settings): hide your profile from people at your own company; browse quietly so you do not show in 'Who viewed me'.",
+                "Talk before yes: once connected, open 'Talk before yes' for 8 topics (money, in-laws, roles, careers, children, faith, health, dreams). Tick each one you have talked about; both ticks turn it green.",
+                "Engaged? Press 'We are engaged' at the end of Talk before yes. Both Matchmakers are told, and your free Wedding Plan and story page are ready.",
+                "Meetups: cricket, hikes, coffee meets, volunteering, festivals and games nights in your state. Choose a kind at the top of the Meetups page."]),
             ("Safety", [
                 "Never send money to anyone. Report anything strange with the Report button.",
                 "Your Matchmaker can call you on PKBS - you will see a 'Join call' bar."]),

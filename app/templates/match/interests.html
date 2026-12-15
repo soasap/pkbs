@@ -1,22 +1,26 @@
-{# Interests received, sent and accepted #}
+{# Interests received, sent and accepted. D137 no ghosting: every interest is answered within 7 days. #}
 {% extends "base.html" %}{% block title %}Interests{% endblock %}
 {% block content %}
 <h1>{{ t('Interests') }}</h1>
+<p class="nog-note">⏱ {{ t('No ghosting on PKBS: every interest gets a Yes or a No thanks within 7 days. Need longer? Ask once for 7 more days.') }}</p>
 <nav class="tabs">{% for k, l in [('received','Received'),('sent','Sent'),('accepted','Connected')] %}<a class="{{ 'on' if box == k }}" href="{{ url_for('match.interests', box=k) }}">{{ l }}</a>{% endfor %}</nav>
 {% if not items %}<div class="card muted">{{ t('Nothing here yet.') }}</div>{% endif %}
 <div class="stack">
 {% for it in items %}
   <div class="card row" style="justify-content:space-between">
-    <div><a href="{{ url_for('profile.view', uid=it.uid) }}"><b>{{ it.card.name }}</b></a><div class="small">{{ it.card.line1 }}</div><div class="small muted">{{ it.card.line2 }}</div>
+    <div><a href="{{ url_for('profile.view', uid=it.uid) }}"><b>{{ it.card.name }}</b></a>{% if it.real %} <span class="pill ok tiny-pill">{{ t('✔ Real person') }}</span>{% endif %}<div class="small">{{ it.card.line1 }}</div><div class="small muted">{{ it.card.line2 }}</div>
       {% if it.note %}<p class="small" style="margin:6px 0 0">“{{ it.note }}”</p>{% endif %}</div>
     <div class="row">
       {% if box == 'received' and it.status == 'sent' %}
-        <form method="post" action="{{ url_for('match.answer_interest', iid=it.interest_id, answer='accept') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small">{{ t('Accept') }}</button></form>
-        <form method="post" action="{{ url_for('match.answer_interest', iid=it.interest_id, answer='decline') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">{{ t('Decline') }}</button></form>
+        {% if it.left is not none %}<span class="pill {{ 'bad' if it.left <= 1 else 'warn' }}">{{ t('Answer today') if it.left <= 0 else (it.left ~ ' ' ~ t('days left')) }}</span>{% endif %}
+        <form method="post" action="{{ url_for('match.answer_interest', iid=it.interest_id, answer='accept') }}" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% if family_run %}<label class="small check"><input type="checkbox" name="said_yes" value="1" required> {{ t('Our son / daughter said yes') }}</label>{% endif %}<button class="btn small">{{ t('Accept') }}</button></form>
+        <form method="post" action="{{ url_for('match.answer_interest', iid=it.interest_id, answer='decline') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">{{ t('No thanks') }}</button></form>
+        {% if it.more %}<form method="post" action="{{ url_for('match.more_time', iid=it.interest_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">{{ t('Need more time') }}</button></form>{% endif %}
       {% elif box == 'sent' and it.status == 'sent' %}
-        <span class="pill warn">{{ t('Waiting') }}</span>
+        <span class="pill warn">{{ t('Waiting') }}{% if it.left is not none %} · {{ t('answer due in') }} {{ [it.left, 0]|max }} {{ t('days') }}{% endif %}</span>
         <form method="post" action="{{ url_for('match.withdraw_interest', iid=it.interest_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small line">{{ t('Withdraw') }}</button></form>
-      {% elif it.status == 'accepted' %}<span class="pill ok">{{ t('Connected') }}</span><a class="btn small" href="{{ url_for('match.thread', uid=it.uid) }}">{{ t('Chat') }}</a>
+      {% elif it.status == 'accepted' %}<span class="pill ok">{{ t('Connected') }}</span><a class="btn small" href="{{ url_for('match.thread', uid=it.uid) }}">{{ t('Chat') }}</a><a class="btn small line" href="{{ url_for('match.talk', uid=it.uid) }}">{{ t('💬 Talk before yes') }}</a>
       {% else %}<span class="pill">{{ it.status|capitalize }}</span>{% endif %}
     </div>
   </div>

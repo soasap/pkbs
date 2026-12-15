@@ -781,6 +781,15 @@ CREATE TABLE IF NOT EXISTS pk_visit_checkins (
   FOREIGN KEY (member_id) REFERENCES pk_users(id) ON DELETE CASCADE,
   FOREIGN KEY (staff_id) REFERENCES pk_users(id) ON DELETE SET NULL
 );
+CREATE TABLE IF NOT EXISTS pk_talks (
+  user_id {REF} NOT NULL,
+  other_id {REF} NOT NULL,
+  topic VARCHAR(20) NOT NULL,
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (user_id, other_id, topic),
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (other_id) REFERENCES pk_users(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS pk_site_switch (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
   live BOOLEAN NOT NULL DEFAULT FALSE CHECK (live IN (0, 1))
@@ -806,7 +815,17 @@ ADDED_COLUMNS = [("pk_users", "staff_since", "DATETIME NULL"),
                  ("pk_vendors", "featured_until", "DATE NULL"),
                  ("pk_profiles", "photo_verified_at", "DATETIME NULL"), ("pk_profiles", "photo_verified_by", "BIGINT NULL"),
                  ("pk_users", "daily_email", "SMALLINT NOT NULL DEFAULT 1"),
-                 ("pk_users", "boost_until", "DATETIME NULL")] + [("pk_profiles", c, t + " NULL") for c, t in [
+                 ("pk_users", "boost_until", "DATETIME NULL"),
+                 # D135 family suggestions, D137 no ghosting (reminder, matchmaker note, one "need more time")
+                 ("pk_shortlist", "by_family", "SMALLINT NULL"), ("pk_interests", "reminded_at", "DATETIME NULL"),
+                 ("pk_interests", "escalated_at", "DATETIME NULL"), ("pk_interests", "more_time", "SMALLINT NULL"),
+                 # D139 lifestyle match
+                 ("pk_profiles", "open_to_move", "VARCHAR(40) NULL"), ("pk_profiles", "want_children", "VARCHAR(20) NULL"),
+                 ("pk_profiles", "after_marriage", "VARCHAR(30) NULL"), ("pk_profiles", "pets", "VARCHAR(20) NULL"),
+                 # D140-D146 youth build: who runs the profile, prompts, privacy, meetup style, engaged
+                 ("pk_profiles", "run_by", "VARCHAR(10) NULL"), ("pk_profiles", "prompts", "VARCHAR(1500) NULL"),
+                 ("pk_profiles", "hide_same_work", "SMALLINT NULL"), ("pk_users", "incognito", "SMALLINT NULL"),
+                 ("pk_events", "style", "VARCHAR(20) NULL"), ("pk_interests", "engaged_at", "DATETIME NULL")] + [("pk_profiles", c, t + " NULL") for c, t in [
     ("sub_caste", "VARCHAR(80)"),
     ("gothram", "VARCHAR(60)"),
     ("physical_status", "VARCHAR(30)"),

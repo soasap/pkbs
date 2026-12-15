@@ -1,0 +1,38 @@
+{# D138 promise ribbon on the home page, above the picture card (before anyone logs in).
+   Our promises float past one after another, each inside a light cream cloud with a wedding border:
+   it drifts in from the right, rests, and drifts out to the left; then the next one comes. Always in the
+   visitor's language (t). 6 seconds each; the timing below is worked out from the number of promises, so a
+   promise can be added or removed here and nothing else changes. Styles: .promise in pkbs.css. #}
+{% set promises = [
+  ('✔', 'Real people only: every profile is checked by a person at PKBS'),
+  ('🙋', 'You decide. Your family supports.'),
+  ('⏱', 'No ghosting: every interest gets an answer within 7 days'),
+  ('🎥', '30-second video intros, not just photos'),
+  ('💬', 'Talk before yes: guided talks on money, in-laws and more'),
+  ('🏏', 'Meetups in your city: cricket, hikes, coffee'),
+  ('🏠', 'Your own matchmaker, near your home'),
+  ('💍', 'From the first hello to the wedding, all in one place'),
+] %}
+{% set n = promises|length %}{% set share = 100 / n %}
+<style>
+  .promise-cloud { animation-duration: {{ n * 6 }}s; }
+  @keyframes promise-pass {
+    0% { opacity: 0; transform: translate(10%, -50%); }
+    {{ '%.2f'|format(share * 0.15) }}% { opacity: 1; transform: translate(-46%, -50%); }
+    {{ '%.2f'|format(share * 0.80) }}% { opacity: 1; transform: translate(-54%, -50%); }
+    {{ '%.2f'|format(share * 0.97) }}% { opacity: 0; transform: translate(-110%, -50%); }
+    100% { opacity: 0; transform: translate(-110%, -50%); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    @keyframes promise-fade { 0% { opacity: 1; } {{ '%.2f'|format(share) }}% { opacity: 0; } 100% { opacity: 0; } }
+  }
+</style>
+<section class="promise" aria-label="{{ t('Our promises') }}">
+  <span class="promise-flower l" aria-hidden="true"></span>
+  <ul class="promise-track">
+    {% for icon, text in promises %}
+    <li class="promise-cloud" style="--i:{{ loop.index0 }}"><span class="pi" aria-hidden="true">{{ icon }}</span>{{ t(text) }}</li>
+    {% endfor %}
+  </ul>
+  <span class="promise-flower r" aria-hidden="true"></span>
+</section>

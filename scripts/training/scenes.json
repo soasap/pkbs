@@ -1,39 +1,175 @@
 {
- "family": {"title": "Family training", "sub": "Using PKBS as a family", "login": "member0011@example.com", "mode": "match", "scenes": [
-  ["/dashboard", "Your home page: today's steps, new matches, messages and your Matchmaker's name."],
-  ["/search", "Search: filter by age, state, job and heritage. Only families PKBS has checked appear."],
-  ["/profile/2696", "Open a profile: photos, family details and the green 'Checked by PKBS' ticks."],
-  ["/interests", "Send an interest. When both families say yes, you can message each other."],
-  ["/messages", "Messages: talk safely inside PKBS. Never send money, passwords or ID copies."],
-  ["/shortlist", "Shortlist the families you like, to look at again later."],
-  ["/plans/", "Premium: see who viewed you and get more contacts. Payment is safe with Stripe."],
-  ["/plan/", "Engaged? 'My wedding plan' keeps your checklist, budget and wedding-business quotes."],
-  ["/account/settings", "Settings: privacy, password and two-step login. Keep your account to yourself."],
-  ["/safety", "Something feels wrong? Report the profile. A Matchmaker looks at every report."]]},
- "matchmaker": {"title": "Matchmaker training", "sub": "Your daily work as a Matchmaker", "login": "admin224@example.com", "scenes": [
-  ["/admin/my-work", "Start every day at 'My work': your families, visits due and calls to make."],
-  ["/admin/members?mine=1", "My members: every family you look after, with their step and last contact."],
-  ["/profile/2818#checks", "On a family's profile: book the home visit, then tick each check you saw with your own eyes."],
-  ["/profile/2818#log", "Write every call and visit in the private log. Never type ID or visa numbers."],
-  ["/admin/profiles", "New profiles waiting for a check: approve, or ask the family to fix something."],
-  ["/admin/photos", "Member photos: approve only real, decent photos of the person."],
-  ["/admin/reports", "Reported profiles: look, talk to the family, and act quickly."],
-  ["/admin/calls", "Calls: phone families from PKBS; the call goes into the log."],
-  ["/admin/team/home", "Team Portal: after your checks, the family waits for your State Coordinator's yes."]]},
- "state": {"title": "State Coordinator training", "sub": "Leading the Matchmakers of your state", "login": "admin044@example.com", "scenes": [
-  ["/admin/team/home", "My team: your Matchmakers, how many families each has, and who has gone quiet."],
-  ["/admin/approvals", "Your approval: new families after checks, fee requests and new Matchmakers. Decide within 48 hours."],
-  ["/admin/members?area=1", "My area: every family in your state, and who looks after them."],
-  ["/admin/organization", "Org chart: your state, its Matchmakers and their families."],
-  ["/admin/team/appointments", "Staff appointments: a new Matchmaker needs your yes, then the Regional Manager's."],
-  ["/admin/weddings", "Wedding Portal: engaged couples and weddings in your state, and the services they booked."],
-  ["/admin/my-work", "You can do any Matchmaker's work too - step in when someone is away."]]},
- "region": {"title": "Regional Manager training", "sub": "Running your region", "login": "admin001@example.com", "scenes": [
-  ["/admin/team/home", "My team: every State Coordinator and Matchmaker in your region, active or quiet."],
-  ["/admin/approvals", "Requests come to you when a State Coordinator is missing or slow (48 hours)."],
-  ["/admin/organization", "Org chart of your region: empty states stand out - find a State Coordinator for them."],
-  ["/admin/organization/list/state", "State Coordinators: call them, check their activity and families."],
-  ["/admin/team/appointments", "New Matchmakers need the SC and your yes. New SCs and RMs go to the Super Admin."],
-  ["/admin/members?area=1", "Every family in your region, by state."],
-  ["/admin/weddings", "Weddings and wedding services in your region."]]}
+ "family": {
+  "title": "Family training",
+  "sub": "Using PKBS as a family",
+  "login": "member0011@example.com",
+  "mode": "match",
+  "scenes": [
+   [
+    "/dashboard",
+    "Your home page: today's steps, new matches, messages and your Matchmaker's name."
+   ],
+   [
+    "/search",
+    "Search: filter by age, state, job and heritage. Only real people, checked by PKBS, appear."
+   ],
+   [
+    "/profile/2696",
+    "Open a profile: the 30-second video, fun prompts, the green 'Real person' tick and family details."
+   ],
+   [
+    "/interests",
+    "No ghosting: answer every interest with Accept or No thanks within 7 days. Need longer? Ask once for 7 more days."
+   ],
+   [
+    "/profile/prompts",
+    "My prompts: answer up to three fun questions, like 'My perfect Sunday', so people can start talking."
+   ],
+   [
+    "/messages",
+    "Messages: talk safely inside PKBS. Never send money, passwords or ID copies."
+   ],
+   [
+    "/talk/3460",
+    "Talk before yes: eight topics to go through together, like money and in-laws. When you both tick one, it turns green."
+   ],
+   [
+    "/family/meetups",
+    "Meetups in your city: cricket, hikes, coffee meets and festivals. Only checked members can join."
+   ],
+   [
+    "/shortlist",
+    "Shortlist: the families you like, and the ones your parents suggest, marked 'Suggested by your family'."
+   ],
+   [
+    "/plans/",
+    "Premium: see who viewed you and get more contacts. Payment is safe with Stripe."
+   ],
+   [
+    "/plan/",
+    "Said yes? Press 'We are engaged'. 'My wedding plan' keeps your checklist, budget and wedding-business quotes."
+   ],
+   [
+    "/account/settings",
+    "Settings: your parents' login, privacy (hide from your company, browse quietly) and your password."
+   ],
+   [
+    "/safety",
+    "Something feels wrong? Report the profile. A Matchmaker looks at every report."
+   ]
+  ]
+ },
+ "matchmaker": {
+  "title": "Matchmaker training",
+  "sub": "Your daily work as a Matchmaker",
+  "login": "admin224@example.com",
+  "scenes": [
+   [
+    "/admin/my-work",
+    "Start every day at 'My work': your families, visits due and calls to make."
+   ],
+   [
+    "/admin/members?mine=1",
+    "My members: every family you look after, with their step and last contact."
+   ],
+   [
+    "/profile/2818#checks",
+    "On a family's profile: book the home visit, then tick each check you saw with your own eyes."
+   ],
+   [
+    "/profile/2818#log",
+    "Write every call and visit in the private log. Never type ID or visa numbers."
+   ],
+   [
+    "/admin/profiles",
+    "New profiles waiting for a check: approve, or ask the family to fix something."
+   ],
+   [
+    "/admin/photos",
+    "Member photos: approve only real, decent photos of the person."
+   ],
+   [
+    "/admin/reports",
+    "Reported profiles: look, talk to the family, and act quickly."
+   ],
+   [
+    "/admin/calls",
+    "Calls: phone families from PKBS; the call goes into the log."
+   ],
+   [
+    "/admin/team/home",
+    "Team Portal: after your checks, the family waits for your State Coordinator's yes."
+   ]
+  ]
+ },
+ "state": {
+  "title": "State Coordinator training",
+  "sub": "Leading the Matchmakers of your state",
+  "login": "admin044@example.com",
+  "scenes": [
+   [
+    "/admin/team/home",
+    "My team: your Matchmakers, how many families each has, and who has gone quiet."
+   ],
+   [
+    "/admin/approvals",
+    "Your approval: new families after checks, fee requests and new Matchmakers. Decide within 48 hours."
+   ],
+   [
+    "/admin/members?area=1",
+    "My area: every family in your state, and who looks after them."
+   ],
+   [
+    "/admin/organization",
+    "Org chart: your state, its Matchmakers and their families."
+   ],
+   [
+    "/admin/team/appointments",
+    "Staff appointments: a new Matchmaker needs your yes, then the Regional Manager's."
+   ],
+   [
+    "/admin/weddings",
+    "Wedding Portal: engaged couples and weddings in your state, and the services they booked."
+   ],
+   [
+    "/admin/my-work",
+    "You can do any Matchmaker's work too - step in when someone is away."
+   ]
+  ]
+ },
+ "region": {
+  "title": "Regional Manager training",
+  "sub": "Running your region",
+  "login": "admin001@example.com",
+  "scenes": [
+   [
+    "/admin/team/home",
+    "My team: every State Coordinator and Matchmaker in your region, active or quiet."
+   ],
+   [
+    "/admin/approvals",
+    "Requests come to you when a State Coordinator is missing or slow (48 hours)."
+   ],
+   [
+    "/admin/organization",
+    "Org chart of your region: empty states stand out - find a State Coordinator for them."
+   ],
+   [
+    "/admin/organization/list/state",
+    "State Coordinators: call them, check their activity and families."
+   ],
+   [
+    "/admin/team/appointments",
+    "New Matchmakers need the SC and your yes. New SCs and RMs go to the Super Admin."
+   ],
+   [
+    "/admin/members?area=1",
+    "Every family in your region, by state."
+   ],
+   [
+    "/admin/weddings",
+    "Weddings and wedding services in your region."
+   ]
+  ]
+ }
 }

@@ -1,5 +1,6 @@
 """Morning job: Today's 5 (D63) for every approved member, new profiles for Premium members' saved searches (D73),
-and the day-before reminders for booked home visits (D95).
+the day-before reminders for booked home visits (D95), and the no-ghosting reminders (D137: day 5 to the member,
+after day 7 to their matchmaker).
 
     python scripts/send_daily_matches.py            every approved member
     python scripts/send_daily_matches.py --dry      count only, nothing saved or sent
@@ -42,5 +43,7 @@ with app.app_context(), app.test_request_context(base_url=app.config["SITE_URL"]
     saved = sum(send_saved_search_news(u) for u in people if is_premium(u))
     from app.blueprints.family import send_visit_reminders
     print(f"Home-visit reminders sent: {send_visit_reminders()}")
+    from app.services.youth import nudge_overdue
+    print(f"No-ghosting nudges (D137): {nudge_overdue()}")
     print(f"Saved searches with new profiles: {saved}")
     print(f"Done. {sent} members got today's matches{'' if os.getenv('RESEND_API_KEY') else ' (emails printed, no RESEND_API_KEY)'}.")

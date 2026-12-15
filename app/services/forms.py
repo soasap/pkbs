@@ -74,6 +74,10 @@ STEPS = {
         ("diet", "Diet", "select", C.DIET, False),
         ("smoke", "Smokes", "select", C.YES_NO_SOMETIMES, False),
         ("drink", "Drinks", "select", C.YES_NO_SOMETIMES, False),
+        ("open_to_move", "Open to moving to another city", "select", C.OPEN_TO_MOVE, False),        # D139
+        ("want_children", "Want children", "select", C.WANT_CHILDREN, False),
+        ("after_marriage", "Where to live after marriage", "select", C.AFTER_MARRIAGE, False),
+        ("pets", "Pets", "select", C.PETS, False),
         ("hobbies", "Hobbies and interests", "multi", C.HOBBIES, False),
         ("languages_known", "Languages spoken", "multi", C.TONGUES, False),
     ]),

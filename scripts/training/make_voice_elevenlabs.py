@@ -3,6 +3,7 @@
 # Run on the laptop, from the pkbs folder:
 #     python scripts/training/make_voice_elevenlabs.py            (English and Telugu)
 #     python scripts/training/make_voice_elevenlabs.py --lang te  (one language)
+#     python scripts/training/make_voice_elevenlabs.py --dir scripts/business_video   (the business video, D148)
 #
 # Needs two lines in .env (never in git, never in chat):  ELEVENLABS_API_KEY=...   ELEVENLABS_VOICE_ID=...
 # Words: narration.json (English) and narration_<lang>.json (te = Telugu; add hi, ta, es ... the same way).
@@ -58,7 +59,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lang", help="one language code, e.g. en or te (default: all)")
     ap.add_argument("--force", action="store_true", help="speak every screen again")
+    ap.add_argument("--dir", help="folder with narration*.json (default: this training folder)")
     a = ap.parse_args()
+    global HERE
+    if a.dir:
+        HERE = os.path.abspath(a.dir)
     load_env()
     key, voice = os.getenv("ELEVENLABS_API_KEY"), os.getenv("ELEVENLABS_VOICE_ID")
     if not key or not voice:

@@ -84,6 +84,8 @@ def alerts() -> dict:
     stuck = db.scalar("SELECT COUNT(*) AS n FROM pk_requests WHERE status = 'pending' AND asked_at < ?", (t - timedelta(hours=48),)) or 0
     soon = db.scalar("SELECT COUNT(*) AS n FROM pk_wedding_plans WHERE wedding_date >= ? AND wedding_date < ?",
                      (t.date().isoformat(), (t.date() + timedelta(days=60)).isoformat())) or 0
+    from app.services.youth import overdue_count                     # D137
+    ghosts = overdue_count()
     leads_new = db.scalar("SELECT COUNT(*) AS n FROM pk_vendor_leads WHERE status = 'new' AND created_at < ?",
                           (t - timedelta(days=3),)) or 0
 
@@ -95,7 +97,7 @@ def alerts() -> dict:
     return {"headline": f"{len(expiring)} Premium plans end in the next 14 days - offer a renewal. {len(ended)} ended in the last "
                         f"30 days - call them back. {quiet:,} members have not logged in for 30+ days. {stuck} approvals waited over 48 hours.",
             "cards": [(len(expiring), "Premium ending in 14 days"), (len(ended), "Premium ended (30 days)"), (f"{quiet:,}", "Quiet 30+ days"),
-                      (stuck, "Approvals over 48 h"), (leads_new, "Vendor leads untouched 3+ days"), (soon, "Wedding Plans within 60 days")],
+                      (stuck, "Approvals over 48 h"), (ghosts, "Interests unanswered 7+ days"), (leads_new, "Vendor leads untouched 3+ days"), (soon, "Wedding Plans within 60 days")],
             "cols": ["Member", "State", "Premium", "Profile"],
             "rows": [[f"{r['first_name'] or ''} {r['last_name'] or ''}", r["state"] or "-", until(r), ("profile", r["id"])]
                      for r in (expiring[:40] + ended[:40])],

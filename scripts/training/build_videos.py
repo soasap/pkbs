@@ -3,7 +3,7 @@
 # D122 voice: writes narration.json (what is said on each screen). If voice/<video>_<NN>.wav exists (made on the laptop
 # by make_training_voice.ps1 with a Windows voice), that screen plays it and lasts as long as the speech + a pause;
 # otherwise the screen is silent. Every scene file carries an audio track so they join with -c copy.
-# D134 pace: the voice is played slower (TEMPO, default 0.85 = 15% slower, same pitch) with a longer pause after each
+# D134/D147 pace: the voice is played slower (TEMPO, default 0.78 = about 22% slower, same pitch) with a longer pause after each
 # screen, so people can follow. No new ElevenLabs credits: the same voice files are just stretched here.
 import json, os, subprocess, textwrap
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -44,7 +44,7 @@ def scene(src, path, caption, n, total, title):
         d.text((640, y), line, font=sans(32), fill=(255, 255, 255), anchor="mm"); y += 44
     im.convert("RGB").save(path, quality=92)
 
-TEMPO = float(os.environ.get("TEMPO", "0.85"))    # 1.0 = as spoken; smaller = slower
+TEMPO = float(os.environ.get("TEMPO", "0.78"))    # 1.0 = as spoken; smaller = slower (D147: 0.78)
 PAUSE = float(os.environ.get("PAUSE", "2.0"))     # seconds of quiet after the speech on each screen
 
 
@@ -109,9 +109,12 @@ for k, v in S.items():                                   # the pictures, once (c
     card(f"{k}_end.jpg", "Thank you", "Read your full manual under Manuals in the left menu. Questions? Ask " + WHO[k] + ".", "pkbs.com")
 if os.environ.get("ONLY_FRAMES"):
     raise SystemExit
+ONLY = [x for x in os.environ.get("KEYS", "").split(",") if x]      # e.g. KEYS=matchmaker,state  (default: all four)
 for lang in langs():
     tag = "" if lang == "en" else f"_{lang}"
     for k, v in S.items():
+        if ONLY and k not in ONLY:
+            continue
         parts = []
         encode(f"{k}_intro.jpg", f"{k}{tag}_s00.mp4", 4, voice_file(lang, f"{k}_00")); parts.append(f"{k}{tag}_s00.mp4")
         for i in range(1, len(v["scenes"]) + 1):

@@ -18,9 +18,17 @@
     <p class="small" style="margin-top:14px"><a href="{{ url_for('match.blocked') }}">{{ t('People I blocked') }}</a> · <a href="{{ url_for('match.shortlist') }}">{{ t('My shortlist') }}</a> · <a href="{{ url_for('billing.plans') }}">{{ t('My plan') }}</a></p>
   </form>
   {% if me.role == 1 %}
+  {# D143 privacy #}
+  {% set mp = me_profile or {} %}
+  <form class="card" method="post" action="{{ url_for('profile.privacy') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h3>{{ t('Privacy') }}</h3>
+    <label class="check"><input type="checkbox" name="hide_same_work" value="1" {{ 'checked' if mp.hide_same_work }}> {{ t('Hide my profile from people who work at my company') }}</label>
+    <label class="check"><input type="checkbox" name="incognito" value="1" {{ 'checked' if me.incognito }}> {{ t('Browse quietly: I do not show up in "Who viewed me"') }}</label>
+    <div class="form-actions"><button class="btn small">{{ t('Save privacy') }}</button></div>
+  </form>
   <form class="card" method="post" action="{{ url_for('family.parents_login') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <h3>{{ t("Parents' login") }}</h3>
-    <p class="small muted">{{ t('Give your mother and father their own password. They sign in with your email and that password, and can look at profiles and shortlist. They cannot send messages or interests, or change your profile.') }}</p>
+    <h3>{{ t("You decide, your family supports") }}</h3>
+    <p class="small muted">{{ t('Give your mother and father their own password. They sign in with your email and that password, look at profiles and suggest the ones they like: each suggestion lands on your shortlist marked "Suggested by your family". Only you send and answer interests and messages, and only you change your profile.') }}</p>
     {% if me.family_hash %}<p class="small"><span class="pill ok">{{ t('On') }}</span></p>{% endif %}
     <label>{{ t("Parents' password") }}</label><input type="password" name="family_password" minlength="8">
     <div class="form-actions"><button class="btn small">{{ 'Change parents\' password' if me.family_hash else 'Turn on parents\' login' }}</button>

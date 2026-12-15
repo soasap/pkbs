@@ -1,10 +1,10 @@
 """Finding a match: search, suggested matches, interests, shortlist, who viewed me, messages, block, report."""
 from datetime import timedelta
 
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 
 from app import db
-from app.services import choices, mailer, members, notify, security
+from app.services import choices, mailer, members, notify, security, youth
 from app.services.security import current_user, is_premium, login_required
 
 bp = Blueprint("match", __name__)
@@ -16,14 +16,23 @@ def _needs_live_profile(me):
     if me["role"] < db.ROLE_ADMIN and (not p or p["status"] != "approved"):
         flash("Your profile needs to be approved before you can send interests or messages.")
         return False
+    if me["role"] < db.ROLE_ADMIN and not youth.is_real(p):          # D136: real people only
+        flash("PKBS is for real people only. Please verify your photos with a quick selfie (or finish your home "
+              "visit) and then you can send interests and messages.")
+        return False
     return True
 
 
 def _cards(rows):
+    me = current_user()
+    if me and me["role"] == db.ROLE_MEMBER:
+        rows = youth.drop_hidden(me["id"], rows)               # D143: hidden from my company
     members.main_photo_ids([r["user_id"] for r in rows])      # D107: all photos for the page in one query
+    vids = youth.with_video([r["user_id"] for r in rows])      # D142: video intro badge
     out = []
     for r in rows:
         c = members.card(r)
+        c["video"] = r["user_id"] in vids
         c["photo"] = members.main_photo_id(r["user_id"]) if r.get("photo_visibility") == "members" else None
         out.append(c)
     return out
@@ -140,7 +149,8 @@ def send_interest(uid):
     if uid == me["id"] or not members.can_view(me, target) or target["status"] != "approved":
         abort(404)
     if not _needs_live_profile(me):
-        return redirect(url_for("profile.view", uid=uid))
+        p = members.profile(me["id"])
+        return redirect(url_for("extras.selfie") if p and p["status"] == "approved" else url_for("profile.view", uid=uid))
     if members.interest_between(me["id"], uid):
         flash("You are already connected or waiting for an answer.")
         return redirect(url_for("profile.view", uid=uid))
@@ -187,8 +197,11 @@ def interests():
     for r in rows:
         oid = r[other] if other else (r["to_id"] if r["from_id"] == me["id"] else r["from_id"])
         items.append({"interest_id": r["id"], "status": r["status"], "note": r["note"], "uid": oid,
-                      "card": members.card(r)})
-    return render_template("match/interests.html", items=items, box=box)
+                      "card": members.card(r), "real": youth.is_real(r),
+                      "left": youth.days_left(r) if r["status"] == "sent" else None,       # D137
+                      "more": box == "received" and youth.can_ask_more_time(r)})
+    mine = members.profile(me["id"]) or {}
+    return render_template("match/interests.html", items=items, box=box, family_run=mine.get("run_by") == "family")
 
 
 @bp.route("/interests/<int:iid>/<answer>", methods=["POST"])
@@ -199,6 +212,10 @@ def answer_interest(iid, answer):
     if not i or answer not in ("accept", "decline") or i["status"] != "sent":
         abort(404)
     status = "accepted" if answer == "accept" else "declined"
+    mine = members.profile(me["id"])
+    if status == "accepted" and mine and mine.get("run_by") == "family" and not request.form.get("said_yes"):
+        flash("Please tick that your son or daughter said yes. On PKBS the final yes is theirs.")   # D140
+        return redirect(url_for("match.interests"))
     db.execute("UPDATE pk_interests SET status = ?, answered_at = ? WHERE id = ?", (status, db.now(), iid))
     if status == "accepted":
         sender = members.profile(i["from_id"])
@@ -209,6 +226,17 @@ def answer_interest(iid, answer):
         flash("Accepted! You are now connected. Contact details and chat open when one of you has Premium.")
     else:
         flash("Declined. They will not be told the reason.")
+    return redirect(url_for("match.interests"))
+
+
+@bp.route("/interests/<int:iid>/more-time", methods=["POST"])
+@login_required
+def more_time(iid):
+    """D137: one 'Need more time' per interest adds 7 days; the sender is told."""
+    if youth.ask_more_time(iid, current_user()["id"]):
+        flash(f"Done. You have {youth.MORE_TIME_DAYS} more days. We told them you are thinking about it.")
+    else:
+        flash("More time can be asked only once, before the answer is due.")
     return redirect(url_for("match.interests"))
 
 
@@ -230,9 +258,15 @@ def toggle_shortlist(uid):
         db.execute("DELETE FROM pk_shortlist WHERE user_id = ? AND target_id = ?", (me["id"], uid))
         flash("Removed from your shortlist.")
     elif members.can_view(me, members.profile(uid)) and uid != me["id"]:
-        db.execute("INSERT INTO pk_shortlist (user_id, target_id, created_at) VALUES (?, ?, ?)",
-                   (me["id"], uid, db.now()))
-        flash("Added to your shortlist.")
+        fam = 1 if session.get("family") else None                    # D135: the parents' login suggests
+        db.execute("INSERT INTO pk_shortlist (user_id, target_id, created_at, by_family) VALUES (?, ?, ?, ?)",
+                   (me["id"], uid, db.now(), fam))
+        if fam:
+            notify.add(me["id"], f"Your family suggested {members.display_name(members.profile(uid))}. "
+                                 "Have a look - the choice is yours.", url_for("match.shortlist"))
+            flash("Suggested. Your son or daughter will see it on their shortlist; the choice is theirs.")
+        else:
+            flash("Added to your shortlist.")
     return redirect(request.referrer or url_for("match.shortlist"))
 
 
@@ -240,11 +274,15 @@ def toggle_shortlist(uid):
 @login_required
 def shortlist():
     me = current_user()
-    rows = db.query(f"SELECT p.*, u.plan, u.plan_until FROM pk_shortlist s JOIN pk_profiles p ON p.user_id = s.target_id "
+    rows = db.query(f"SELECT p.*, u.plan, u.plan_until, s.by_family FROM pk_shortlist s JOIN pk_profiles p ON p.user_id = s.target_id "
                     f"JOIN pk_users u ON u.id = p.user_id WHERE s.user_id = ? AND {members.VISIBLE} "
-                    f"ORDER BY s.created_at DESC", (me["id"], me["id"], me["id"]))
-    return render_template("match/list.html", title="My shortlist", cards=_cards(rows),
-                           empty="Tap 'Shortlist' on any profile to keep it here.")
+                    f"ORDER BY s.by_family DESC, s.created_at DESC", (me["id"], me["id"], me["id"]))
+    cards = _cards(rows)
+    fam = {r["user_id"] for r in rows if r.get("by_family")}
+    for c in cards:
+        c["family"] = c["id"] in fam                                    # D135
+    return render_template("match/list.html", title="My shortlist", cards=cards,
+                           empty="Tap 'Shortlist' on any profile to keep it here. Profiles your family suggests show here too.")
 
 
 @bp.route("/visitors")
@@ -296,6 +334,8 @@ def thread(uid):
         return redirect(url_for("billing.plans"))
     if request.method == "POST":
         body = (request.form.get("body") or "").strip()[:2000]
+        if not _needs_live_profile(me):                                 # D136: real people only
+            return redirect(url_for("extras.selfie"))
         if security.too_many(f"msg:{me['id']}", 60, 3600):
             flash("You are sending messages very fast. Please wait a little.")
         elif body:
@@ -364,3 +404,25 @@ def report(uid):
             flash("Thank you. Our team will look at this report. We never tell the member who reported them.")
             return redirect(url_for("match.search"))
     return render_template("match/report.html", target=target, name=members.display_name(target))
+
+
+# ---------- D145 talk before yes, D146 engaged ----------
+@bp.route("/talk/<int:uid>", methods=["GET", "POST"])
+@login_required
+def talk(uid):
+    """Guided topics for two connected members; each ticks what they have talked about. 'We are engaged' at the end."""
+    me = current_user()
+    other = members.profile(uid)
+    if not other or not members.connected(me["id"], uid) or members.blocked_either(me["id"], uid):
+        abort(404)
+    if request.method == "POST":
+        if request.form.get("engaged"):
+            youth.mark_engaged(me["id"], uid)
+            flash("💍 Congratulations! Your matchmakers have been told. Start your free Wedding Plan and share your story.")
+        else:
+            youth.toggle_talk(me["id"], uid, request.form.get("topic", ""))
+        return redirect(url_for("match.talk", uid=uid))
+    engaged = db.scalar("SELECT engaged_at FROM pk_interests WHERE status = 'accepted' AND ((from_id = ? AND to_id = ?) "
+                        "OR (from_id = ? AND to_id = ?))", (me["id"], uid, uid, me["id"]))
+    return render_template("match/talk.html", other=other, name=members.display_name(other), topics=youth.TALK_TOPICS,
+                           state=youth.talk_state(me["id"], uid), engaged=engaged)

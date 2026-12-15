@@ -75,6 +75,25 @@ def score(me: dict, other: dict, taste: dict | None = None) -> tuple[int, list]:
     if me.get("family_values") and me["family_values"] == other.get("family_values"):
         pts += WEIGHTS["values"]; why.append(f"{other['family_values']} family values")
 
+    # D139 lifestyle: the same plans for children and for life after marriage, no clash over pets or moving
+    life = 0.0
+    if me.get("want_children") and other.get("want_children"):
+        if me["want_children"] == other["want_children"] or "Maybe later" in (me["want_children"], other["want_children"]):
+            life += .4; why.append("Same plans for children")
+        else:
+            life -= .6
+    if me.get("after_marriage") and me["after_marriage"] == other.get("after_marriage") and me["after_marriage"] != "Open to talk":
+        life += .3; why.append("Same plan for after marriage")
+    pets = {me.get("pets"), other.get("pets")}
+    if "I have pets" in pets and "No pets, please" in pets:
+        life -= .3
+    elif pets <= {"I have pets", "I love pets"} and None not in pets:
+        life += .2; why.append("Both love pets")
+    stay = (me.get("open_to_move", "") or "").startswith("No") and (other.get("open_to_move", "") or "").startswith("No")
+    if stay and me.get("city") and (me.get("city") or "").strip().lower() != (other.get("city") or "").strip().lower():
+        life -= .3
+    pts += WEIGHTS["values"] * life
+
     habits = 0.0
     for pref, col in (("pref_smoke", "smoke"), ("pref_drink", "drink")):
         want = me.get(pref)
@@ -109,7 +128,7 @@ def score(me: dict, other: dict, taste: dict | None = None) -> tuple[int, list]:
     for col, label in (("mother_tongue", "language"), ("state", "state"), ("community", "community"), ("diet", "diet")):
         if taste and taste.get(col) and taste[col] == other.get(col):
             pts += 3                                        # learned from the member's own likes
-    return min(100, round(pts)), why[:3]
+    return max(0, min(100, round(pts))), why[:3]
 
 
 def rank(me: dict, rows: list, viewer_id: int) -> list:

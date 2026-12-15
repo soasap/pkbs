@@ -2,6 +2,7 @@
    the logo and four cloud badges in the middle, the tagline and the way in. "How it works" has its own page. #}
 {% extends "base.html" %}{% block body_class %}home{% endblock %}{% block title %}మనసులు కలిసే వేళ · Find your life partner{% endblock %}
 {% block full %}
+{% include "partials/promise_ribbon.html" %}
 <section class="hero">
   <div class="hero-card">
   <div class="sparkles" aria-hidden="true">{% for i in range(18) %}<span style="--x:{{ (i * 37) % 100 }}%;--d:{{ 6 + (i % 5) * 2 }}s;--w:{{ i % 7 }}s"></span>{% endfor %}</div>

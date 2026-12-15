@@ -9,38 +9,50 @@
  },
  {
   "file": "family_02",
-  "text": "Search లో వయసు, state, job, heritage తో వెతకండి. PKBS check చేసిన కుటుంబాలు మాత్రమే కనిపిస్తాయి."
+  "text": "Search లో వయసు, state, job, heritage తో వెతకండి. PKBS check చేసిన నిజమైన మనుషులు మాత్రమే కనిపిస్తారు."
  },
  {
   "file": "family_03",
-  "text": "Profile తెరిస్తే photos, కుటుంబ వివరాలు, ఆకుపచ్చ 'Checked by PKBS' ticks కనిపిస్తాయి."
+  "text": "Profile తెరిస్తే 30 సెకన్ల video, సరదా prompts, ఆకుపచ్చ 'Real person' tick, కుటుంబ వివరాలు కనిపిస్తాయి."
  },
  {
   "file": "family_04",
-  "text": "నచ్చితే interest పంపండి. రెండు కుటుంబాలూ ఒప్పుకుంటేనే messages మొదలవుతాయి."
+  "text": "PKBS లో మౌనం ఉండదు. ప్రతి interest కి 7 రోజుల్లో Accept లేదా No thanks చెప్పండి. ఇంకా టైమ్ కావాలంటే ఒక్కసారి 7 రోజులు అడగవచ్చు."
  },
  {
   "file": "family_05",
-  "text": "Messages PKBS లోపలే మాట్లాడండి. డబ్బులు, passwords, ID copies ఎప్పుడూ పంపకండి."
+  "text": "My prompts లో 'నా perfect ఆదివారం' లాంటి మూడు సరదా ప్రశ్నలకు జవాబులు రాయండి. మాటలు మొదలుపెట్టడం సులువవుతుంది."
  },
  {
   "file": "family_06",
-  "text": "నచ్చిన కుటుంబాలను Shortlist లో పెట్టుకుని, తర్వాత మళ్ళీ చూడొచ్చు."
+  "text": "Messages PKBS లోపలే మాట్లాడండి. డబ్బులు, passwords, ID copies ఎప్పుడూ పంపకండి."
  },
  {
   "file": "family_07",
-  "text": "Premium తో మిమ్మల్ని ఎవరు చూశారో, ఇంకా ఎక్కువ contacts కనిపిస్తాయి. Payment Stripe ద్వారా సురక్షితంగా జరుగుతుంది."
+  "text": "Talk before yes లో డబ్బు, అత్తమామలు లాంటి ఎనిమిది విషయాలు కలిసి మాట్లాడుకోండి. ఇద్దరూ tick చేస్తే అది ఆకుపచ్చ అవుతుంది."
  },
  {
   "file": "family_08",
-  "text": "పెళ్ళి కుదిరిందా? My wedding plan లో checklist, budget, wedding businesses నుంచి quotes ఉంటాయి."
+  "text": "మీ ఊరిలోనే meetups: cricket, hikes, coffee, పండుగలు. Check అయిన సభ్యులు మాత్రమే రాగలరు."
  },
  {
   "file": "family_09",
-  "text": "Settings లో privacy, password, two-step login ఉంటాయి. మీ account ఎవరికీ ఇవ్వకండి."
+  "text": "Shortlist లో మీకు నచ్చినవి, మీ అమ్మా నాన్న సూచించినవి 'మీ కుటుంబం సూచించింది' అని కనిపిస్తాయి."
  },
  {
   "file": "family_10",
+  "text": "Premium తో మిమ్మల్ని ఎవరు చూశారో, ఇంకా ఎక్కువ contacts కనిపిస్తాయి. Payment Stripe ద్వారా సురక్షితంగా జరుగుతుంది."
+ },
+ {
+  "file": "family_11",
+  "text": "పెళ్ళి కుదిరిందా? 'We are engaged' నొక్కండి. My wedding plan లో checklist, budget, wedding businesses quotes ఉంటాయి."
+ },
+ {
+  "file": "family_12",
+  "text": "Settings లో అమ్మా నాన్నల login, privacy, అంటే మీ company వాళ్ళకి కనిపించకుండా, నిశ్శబ్దంగా చూడటం, password ఉంటాయి."
+ },
+ {
+  "file": "family_13",
   "text": "ఏదైనా తేడాగా అనిపిస్తే ఆ profile ని report చేయండి. ప్రతి report ని ఒక Matchmaker చూస్తారు."
  },
  {

@@ -1,0 +1,31 @@
+{# D145 Talk before yes: guided topics for two connected members. Each ticks what they have talked about;
+   both ticks = "talked about". D146: "We are engaged" at the end tells both matchmakers. #}
+{% extends "base.html" %}{% block title %}Talk before yes{% endblock %}
+{% block content %}
+<h1>{{ t('Talk before yes') }}: {{ name }}</h1>
+<p class="muted">{{ t('Good marriages start with honest talks. Go through these together on a call or over coffee. Tick each one you have talked about; when both of you tick it, it turns green.') }}</p>
+{% set both = state.values()|selectattr('0')|selectattr('1')|list|length %}
+<p><span class="pill ok">{{ both }} / {{ topics|length }} {{ t('talked about together') }}</span>
+  <a class="btn tiny line" href="{{ url_for('profile.view', uid=other.user_id) }}">{{ t('Back to profile') }}</a></p>
+<div class="talk-grid">
+  {% for key, title, qs in topics %}{% set st = state[key] %}
+  <div class="card talk {{ 'done' if st[0] and st[1] }}">
+    <h3>{{ t(title) }}</h3>
+    <ul>{% for q in qs %}<li>{{ t(q) }}</li>{% endfor %}</ul>
+    <form method="post" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn tiny {{ '' if st[0] else 'line' }}" name="topic" value="{{ key }}">{{ t('✓ We talked about this') if st[0] else t('Mark as talked about') }}</button>
+      <span class="small muted">{{ t('They ticked it') if st[1] else t('Not ticked by them yet') }}</span>
+    </form>
+  </div>{% endfor %}
+</div>
+<div class="card engaged-box">
+  {% if engaged %}<h2>💍 {{ t('Engaged!') }}</h2>
+    <p>{{ t('Congratulations from all of PKBS. Your matchmakers will call you.') }}</p>
+    <p class="row"><a class="btn gold" href="{{ url_for('plan.home') }}">{{ t('Start your free Wedding Plan') }}</a>
+      <a class="btn line" href="{{ url_for('family.share_story') }}">{{ t('Share our story') }}</a></p>
+  {% else %}<h2>💍 {{ t('Said yes to each other?') }}</h2>
+    <p class="small">{{ t('Tell us and your matchmakers will call both families. Your free Wedding Plan, vendors and story page are ready for you.') }}</p>
+    <form method="post" onsubmit="return confirm('{{ t('Mark the two of you as engaged?') }}');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn gold" name="engaged" value="1">{{ t('We are engaged') }}</button></form>{% endif %}
+</div>
+{% endblock %}

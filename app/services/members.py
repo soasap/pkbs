@@ -256,6 +256,7 @@ def card(p) -> dict:
             "line2": " · ".join(x for x in [p.get("profession"), where] if x),
             "premium": p.get("plan") == "premium", "visited": bool(p.get("visited_at")),
             "verified": bool(p.get("photo_verified_at")), "spotlight": is_spotlight(p),
+            "real": bool(p.get("photo_verified_at") or p.get("visited_at") or p.get("cleared_at")),   # D136
             "score": p.get("score"), "reasons": p.get("reasons") or []}
 
 

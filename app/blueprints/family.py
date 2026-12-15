@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
 from app import db
-from app.services import choices as C, mailer, members, security
+from app.services import choices as C, mailer, members, security, youth
 from app.services.security import current_user, login_required, role_required
 
 bp = Blueprint("family", __name__)
@@ -520,11 +520,12 @@ def meetups():
             if not title or not when or state not in C.US_STATES:
                 flash("Please give a title, a date and time, and the state.")
             else:
-                db.execute("INSERT INTO pk_events (title, state, city, place, starts_at, note, created_by, created_at) "
-                           "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                style = request.form.get("style") if request.form.get("style") in youth.MEETUP_STYLES else "family"   # D144
+                db.execute("INSERT INTO pk_events (title, state, city, place, starts_at, note, created_by, created_at, style) "
+                           "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                            (title, state, (request.form.get("city") or "").strip()[:80] or None,
                             (request.form.get("place") or "").strip()[:200] or None, when,
-                            (request.form.get("note") or "").strip()[:500] or None, me["id"], db.now()))
+                            (request.form.get("note") or "").strip()[:500] or None, me["id"], db.now(), style))
                 flash("Meetup added. Members in that state see it first.")
         return redirect(url_for("family.meetups"))
     mine = db.scalar("SELECT state FROM pk_profiles WHERE user_id = ?", (me["id"],)) or ""
@@ -533,7 +534,10 @@ def meetups():
                     "(SELECT 1 FROM pk_event_rsvps r WHERE r.event_id = e.id AND r.user_id = ?) AS going "
                     "FROM pk_events e WHERE e.starts_at >= ? ORDER BY CASE WHEN e.state = ? THEN 0 ELSE 1 END, e.starts_at",
                     (me["id"], db.now().replace(hour=0, minute=0), mine))
-    return render_template("family/meetups.html", rows=rows, my_state=mine)
+    want = request.args.get("style", "")
+    if want in youth.MEETUP_STYLES:
+        rows = [r for r in rows if (r.get("style") or "family") == want]
+    return render_template("family/meetups.html", rows=rows, my_state=mine, styles=youth.MEETUP_STYLES, want=want)
 
 
 @bp.route("/meetups/<int:eid>/rsvp", methods=["POST"])

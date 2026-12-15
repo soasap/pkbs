@@ -1,6 +1,6 @@
 ## Appendix A. Database design (generated from app/db.py)
 
-27 tables. Names on the left of an arrow point to the table on the right. **PK** = primary key, **FK** = link to another table, **composite** = a key made of two columns. Types are MySQL (Aiven); the laptop's SQLite uses the matching types.
+40 tables. Names on the left of an arrow point to the table on the right. **PK** = primary key, **FK** = link to another table, **composite** = a key made of two columns. Types are MySQL (Aiven); the laptop's SQLite uses the matching types.
 
 ![Database diagram](8_database_er.png)
 
@@ -11,7 +11,7 @@ Every account: members, matchmakers and the Super Admin. Login, role, plan, assi
 **Primary key:** id  
 **Unique:** email  
 **Links:** `admin_id` → `pk_users.id` (on delete: set null)  
-**Indexes:** pk_idx_users_admin (admin_id, role)
+**Indexes:** pk_idx_users_admin (admin_id, role); pk_idx_users_post (role, staff_level, staff_area); pk_idx_users_joined (created_at); pk_idx_users_seen (last_login_at)
 
 | Column | Type / size | Null | Default | Key | Rule |
 |---|---|---|---|---|---|
@@ -32,6 +32,7 @@ Every account: members, matchmakers and the Super Admin. Login, role, plan, assi
 | `returned_from` | BIGINT | NULL |  |  |  |
 | `family_hash` | VARCHAR(255) | NULL |  |  |  |
 | `daily_email` | SMALLINT | NOT NULL | 1 |  | daily_email IN (0, 1) |
+| `boost_until` | DATETIME | NULL |  |  |  |
 
 ### pk_profiles
 
@@ -113,6 +114,13 @@ The matrimonial profile (one per account) and the partner wishes.
 | `work_city` | VARCHAR(80) | NULL |  |  |  |
 | `family_status` | VARCHAR(30) | NULL |  |  |  |
 | `family_location` | VARCHAR(80) | NULL |  |  |  |
+| `family_country` | VARCHAR(40) | NULL |  |  |  |
+| `family_state` | VARCHAR(60) | NULL |  |  |  |
+| `family_city` | VARCHAR(80) | NULL |  |  |  |
+| `father_caste` | VARCHAR(80) | NULL |  |  |  |
+| `mother_caste` | VARCHAR(80) | NULL |  |  |  |
+| `brothers_detail` | VARCHAR(200) | NULL |  |  |  |
+| `sisters_detail` | VARCHAR(200) | NULL |  |  |  |
 | `brothers` | VARCHAR(3) | NULL |  |  |  |
 | `brothers_married` | VARCHAR(3) | NULL |  |  |  |
 | `sisters` | VARCHAR(3) | NULL |  |  |  |
@@ -147,7 +155,7 @@ Profile photos (up to 6), with a small thumbnail; checked by a matchmaker.
 
 **Primary key:** id  
 **Links:** `user_id` → `pk_users.id` (on delete: cascade)  
-**Indexes:** pk_idx_photos_user (user_id, status)
+**Indexes:** pk_idx_photos_user (user_id, status); pk_idx_photos_main (user_id, status, kind, is_main, id)
 
 | Column | Type / size | Null | Default | Key | Rule |
 |---|---|---|---|---|---|
@@ -416,7 +424,7 @@ Wedding services marketplace: businesses by state; pending until approved, verif
 | Column | Type / size | Null | Default | Key | Rule |
 |---|---|---|---|---|---|
 | `id` | BIGINT | NOT NULL |  | PK (auto) |  |
-| `kind` | VARCHAR(20) | NOT NULL |  |  | kind IN ('Priest', 'Caterer', 'Hall', 'Decorator', 'Photographer', 'Mehendi', 'Music', 'Other') |
+| `kind` | VARCHAR(20) | NOT NULL |  |  |  |
 | `name` | VARCHAR(120) | NOT NULL |  |  |  |
 | `city` | VARCHAR(80) | NULL |  |  |  |
 | `state` | VARCHAR(30) | NULL |  |  |  |
@@ -511,7 +519,7 @@ Success stories: written by one partner, agreed by the other, published by a mat
 **Primary key:** id  
 **Links:** `a_id` → `pk_users.id` (on delete: set null); `b_id` → `pk_users.id` (on delete: set null); `approved_by` → `pk_users.id` (on delete: set null)  
 **Table rules:** `(status IN ('waiting_partner', 'pending', 'approved', 'rejected'))`  
-**Indexes:** pk_idx_stories_status (status, approved_at)
+**Indexes:** pk_idx_stories_status (status, approved_at); pk_idx_stories_place (state, status)
 
 | Column | Type / size | Null | Default | Key | Rule |
 |---|---|---|---|---|---|
@@ -528,6 +536,170 @@ Success stories: written by one partner, agreed by the other, published by a mat
 | `status` | VARCHAR(16) | NOT NULL | 'waiting_partner' |  |  |
 | `approved_by` | BIGINT | NULL |  | FK → pk_users |  |
 | `approved_at` | DATETIME | NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_planners
+
+D112: Wedding Plan accounts - their own sign-in, separate from matchmaking members (no profile, no home visit).
+
+**Primary key:** id  
+**Unique:** email
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `email` | VARCHAR(255) | NOT NULL |  | unique |  |
+| `password_hash` | VARCHAR(255) | NOT NULL |  |  |  |
+| `name` | VARCHAR(80) | NOT NULL |  |  |  |
+| `phone` | VARCHAR(30) | NULL |  |  |  |
+| `is_active` | SMALLINT | NOT NULL | 1 |  | is_active IN (0, 1) |
+| `session_version` | INTEGER | NOT NULL | 1 |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+| `last_login_at` | DATETIME | NULL |  |  |  |
+
+### pk_wedding_plans
+
+D112: one plan per planner or member - wedding date, city, state, guests, budget, notes.
+
+**Primary key:** id  
+**Unique:** planner_id; user_id  
+**Links:** `planner_id` → `pk_planners.id` (on delete: cascade); `user_id` → `pk_users.id` (on delete: cascade)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `planner_id` | BIGINT | NULL |  | FK → pk_planners, unique |  |
+| `user_id` | BIGINT | NULL |  | FK → pk_users, unique |  |
+| `wedding_date` | DATE | NULL |  |  |  |
+| `city` | VARCHAR(80) | NULL |  |  |  |
+| `state` | VARCHAR(30) | NULL |  |  |  |
+| `guests` | INTEGER | NULL |  |  |  |
+| `budget` | INTEGER | NULL |  |  |  |
+| `notes` | VARCHAR(1000) | NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+| `updated_at` | DATETIME | NULL |  |  |  |
+
+### pk_plan_items
+
+D112: the plan checklist - Hall, Priest, Caterer ... with need / asked / booked / done, vendor or outside name, amount.
+
+**Primary key:** id  
+**Links:** `plan_id` → `pk_wedding_plans.id` (on delete: cascade); `vendor_id` → `pk_vendors.id` (on delete: set null)  
+**Indexes:** pk_idx_plan_items (plan_id, kind)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `plan_id` | BIGINT | NOT NULL |  | FK → pk_wedding_plans |  |
+| `kind` | VARCHAR(20) | NOT NULL |  |  |  |
+| `status` | VARCHAR(10) | NOT NULL | 'need' |  | status IN ('need', 'asked', 'booked', 'done') |
+| `vendor_id` | BIGINT | NULL |  | FK → pk_vendors |  |
+| `outside_name` | VARCHAR(120) | NULL |  |  |  |
+| `amount` | INTEGER | NULL |  |  |  |
+| `note` | VARCHAR(300) | NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_vendor_leads
+
+D111: quote requests sent to a wedding business through PKBS (anyone, no login) - new / contacted / booked / lost, booking amount and PKBS commission.
+
+**Primary key:** id  
+**Links:** `vendor_id` → `pk_vendors.id` (on delete: set null); `user_id` → `pk_users.id` (on delete: set null); `planner_id` → `pk_planners.id` (on delete: set null); `handled_by` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_leads_status (status, created_at); pk_idx_leads_vendor (vendor_id, created_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `vendor_id` | BIGINT | NULL |  | FK → pk_vendors |  |
+| `name` | VARCHAR(80) | NOT NULL |  |  |  |
+| `email` | VARCHAR(255) | NULL |  |  |  |
+| `phone` | VARCHAR(30) | NULL |  |  |  |
+| `wedding_date` | DATE | NULL |  |  |  |
+| `city` | VARCHAR(80) | NULL |  |  |  |
+| `state` | VARCHAR(30) | NULL |  |  |  |
+| `guests` | INTEGER | NULL |  |  |  |
+| `message` | VARCHAR(1000) | NULL |  |  |  |
+| `user_id` | BIGINT | NULL |  | FK → pk_users |  |
+| `planner_id` | BIGINT | NULL |  | FK → pk_planners |  |
+| `status` | VARCHAR(12) | NOT NULL | 'new' |  | status IN ('new', 'contacted', 'booked', 'lost') |
+| `amount` | INTEGER | NULL |  |  |  |
+| `commission` | INTEGER | NULL |  |  |  |
+| `handled_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+| `updated_at` | DATETIME | NULL |  |  |  |
+
+### pk_settings
+
+D119: small named settings (e.g. staff_approvals = which levels approve each kind of new staff post).
+
+**Primary key:** name
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `name` | VARCHAR(60) | NOT NULL |  | PK |  |
+| `value` | VARCHAR(2000) | NULL |  |  |  |
+| `updated_by` | BIGINT | NULL |  |  |  |
+| `updated_at` | DATETIME | NULL |  |  |  |
+
+### pk_portal_access
+
+D117: portals a staff member may open, chosen by the Super Admin (no rows = the defaults of their level; a '_set' row marks a saved choice).
+
+**Primary key:** user_id, portal (composite)  
+**Links:** `user_id` → `pk_users.id` (on delete: cascade); `granted_by` → `pk_users.id` (on delete: set null)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `user_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
+| `portal` | VARCHAR(20) | NOT NULL |  | PK |  |
+| `granted_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_ledger
+
+D114: finance ledger - each money in / out with date, category, amount (cents), Stripe or typed in, linked member / vendor / lead, and in_bank once it shows on the bank statement.
+
+**Primary key:** id  
+**Links:** `user_id` → `pk_users.id` (on delete: set null); `vendor_id` → `pk_vendors.id` (on delete: set null); `lead_id` → `pk_vendor_leads.id` (on delete: set null); `added_by` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_ledger_date (entry_date, direction); pk_idx_ledger_ref (ref)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `entry_date` | DATE | NOT NULL |  |  |  |
+| `direction` | VARCHAR(3) | NOT NULL |  |  | direction IN ('in', 'out') |
+| `category` | VARCHAR(30) | NOT NULL |  |  |  |
+| `amount_cents` | INTEGER | NOT NULL |  |  | amount_cents >= 0 |
+| `description` | VARCHAR(300) | NULL |  |  |  |
+| `source` | VARCHAR(10) | NOT NULL | 'manual' |  | source IN ('stripe', 'manual') |
+| `ref` | VARCHAR(120) | NULL |  |  |  |
+| `user_id` | BIGINT | NULL |  | FK → pk_users |  |
+| `vendor_id` | BIGINT | NULL |  | FK → pk_vendors |  |
+| `lead_id` | BIGINT | NULL |  | FK → pk_vendor_leads |  |
+| `in_bank` | SMALLINT | NOT NULL | 0 |  | in_bank IN (0, 1) |
+| `added_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_wedding_services
+
+D109: services used at each wedding - hall, decorator, caterer ... - through a PKBS vendor or outside, and which staff member booked it.
+
+**Primary key:** id  
+**Links:** `story_id` → `pk_stories.id` (on delete: cascade); `vendor_id` → `pk_vendors.id` (on delete: set null); `booked_by` → `pk_users.id` (on delete: set null); `added_by` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_wedsvc_story (story_id, kind); pk_idx_wedsvc_vendor (vendor_id)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `story_id` | BIGINT | NOT NULL |  | FK → pk_stories |  |
+| `kind` | VARCHAR(20) | NOT NULL |  |  |  |
+| `source` | VARCHAR(10) | NOT NULL |  |  | source IN ('pkbs', 'outside') |
+| `vendor_id` | BIGINT | NULL |  | FK → pk_vendors |  |
+| `outside_name` | VARCHAR(120) | NULL |  |  |  |
+| `booked_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `amount` | INTEGER | NULL |  |  |  |
+| `note` | VARCHAR(300) | NULL |  |  |  |
+| `added_by` | BIGINT | NULL |  | FK → pk_users |  |
 | `created_at` | DATETIME | NOT NULL |  |  |  |
 
 ### pk_videos
@@ -596,6 +768,96 @@ Today's 5: the matches picked for each member each day (no repeats within 14 day
 | `day` | DATE | NOT NULL |  | PK |  |
 | `target_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
 | `score` | SMALLINT | NULL |  |  |  |
+
+### pk_saved_searches
+
+
+
+**Primary key:** id  
+**Links:** `user_id` → `pk_users.id` (on delete: cascade)  
+**Indexes:** pk_idx_saved_user (user_id)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `user_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `name` | VARCHAR(60) | NOT NULL |  |  |  |
+| `query` | VARCHAR(500) | NOT NULL |  |  |  |
+| `email_new` | SMALLINT | NOT NULL | 1 |  | email_new IN (0, 1) |
+| `last_sent_at` | DATETIME | NULL |  |  |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_checks
+
+
+
+**Primary key:** id  
+**Unique:** member_id, item (composite)  
+**Links:** `member_id` → `pk_users.id` (on delete: cascade); `checked_by` → `pk_users.id` (on delete: set null)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `member_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `item` | VARCHAR(20) | NOT NULL |  |  |  |
+| `note` | VARCHAR(300) | NULL |  |  |  |
+| `checked_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `checked_at` | DATETIME | NOT NULL |  |  |  |
+
+### pk_requests
+
+
+
+**Primary key:** id  
+**Links:** `member_id` → `pk_users.id` (on delete: cascade); `asked_by` → `pk_users.id` (on delete: set null); `decided_by` → `pk_users.id` (on delete: set null)  
+**Indexes:** pk_idx_requests_open (status, stage, asked_at)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `member_id` | BIGINT | NULL |  | FK → pk_users |  |
+| `kind` | VARCHAR(20) | NOT NULL |  |  |  |
+| `amount` | INTEGER | NULL |  |  |  |
+| `note` | VARCHAR(1000) | NULL |  |  |  |
+| `asked_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `asked_at` | DATETIME | NOT NULL |  |  |  |
+| `status` | VARCHAR(10) | NOT NULL | 'pending' |  | status IN ('pending', 'approved', 'declined') |
+| `decided_by` | BIGINT | NULL |  | FK → pk_users |  |
+| `decided_at` | DATETIME | NULL |  |  |  |
+| `decided_amount` | INTEGER | NULL |  |  |  |
+| `reply` | VARCHAR(500) | NULL |  |  |  |
+
+### pk_visit_checkins
+
+
+
+**Primary key:** id  
+**Links:** `member_id` → `pk_users.id` (on delete: cascade); `staff_id` → `pk_users.id` (on delete: set null)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `id` | BIGINT | NOT NULL |  | PK (auto) |  |
+| `member_id` | BIGINT | NOT NULL |  | FK → pk_users |  |
+| `staff_id` | BIGINT | NULL |  | FK → pk_users |  |
+| `arrived_at` | DATETIME | NOT NULL |  |  |  |
+| `lat` | DECIMAL(9,6) | NULL |  |  |  |
+| `lng` | DECIMAL(9,6) | NULL |  |  |  |
+| `accuracy_m` | INTEGER | NULL |  |  |  |
+| `done_at` | DATETIME | NULL |  |  |  |
+
+### pk_talks
+
+
+
+**Primary key:** user_id, other_id, topic (composite)  
+**Links:** `user_id` → `pk_users.id` (on delete: cascade); `other_id` → `pk_users.id` (on delete: cascade)
+
+| Column | Type / size | Null | Default | Key | Rule |
+|---|---|---|---|---|---|
+| `user_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
+| `other_id` | BIGINT | NOT NULL |  | PK, FK → pk_users |  |
+| `topic` | VARCHAR(20) | NOT NULL |  | PK |  |
+| `created_at` | DATETIME | NOT NULL |  |  |  |
 
 ### pk_site_switch
 

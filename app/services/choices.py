@@ -23,6 +23,13 @@ INCOME = ["Prefer not to say", "Under $50k", "$50k to $100k", "$100k to $150k", 
           "$200k to $300k", "Over $300k"]
 DIET = ["Vegetarian", "Eggetarian", "Non-vegetarian", "Vegan", "Jain"]
 YES_NO_SOMETIMES = ["No", "Occasionally", "Yes"]
+# D139 lifestyle questions young members care about (asked in the Lifestyle step, used in the match score)
+OPEN_TO_MOVE = ["Yes, anywhere", "Within my state", "No, I want to stay in my city"]
+WANT_CHILDREN = ["Yes", "Maybe later", "No"]
+AFTER_MARRIAGE = ["Live with parents", "Own home, near family", "Own home", "Open to talk"]
+PETS = ["I have pets", "I love pets", "No pets, please", "Not fussed"]
+# D140 who runs the profile (sign-up)
+RUN_BY = {"self": "I run it, my family supports", "family": "My parents run it with me (the final yes is mine)"}
 FAMILY_TYPE = ["Nuclear", "Joint", "Other"]
 FAMILY_VALUES = ["Traditional", "Moderate", "Liberal"]
 STARS = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha",

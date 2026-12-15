@@ -6,6 +6,7 @@
     2 new-family sign-offs (D120)  home visit and checks done                 -> waiting for the State Coordinator
     Premium (D127)             4 test members whose Premium ends in 3-12 days, 3 whose Premium ended 2-20 days ago
                                (AI Portal > Smart alerts: renewals and win-backs)
+    Meetups (D144)             6 upcoming meetups of different kinds (cricket, hike, coffee...) in TX, NC, GA, NJ, CA
 
     python scripts/add_test_proposals.py
 
@@ -101,4 +102,17 @@ with app.app_context():
         db.execute("UPDATE pk_users SET plan = ?, plan_until = ? WHERE id = ?",
                    ("premium" if days > 0 else "free", now + timedelta(days=days), uid))
     print(f"Premium: {sum(1 for d in [3, 6, 9, 12] if prem)} ending within 14 days, 3 ended in the last 30 days.")
+    # ---------- D144 modern meetups ----------
+    db.execute("DELETE FROM pk_events WHERE note LIKE ? OR note LIKE ?", ("[test]%", "%(test meetup)"))
+    for days, style, title, state, city, place in [
+            (5, "cricket", "Sunday tape-ball cricket", "Texas", "Irving", "Valley Ranch park"),
+            (9, "hike", "Morning hike and chai", "North Carolina", "Charlotte", "Crowders Mountain trailhead"),
+            (12, "coffee", "Young professionals coffee meet", "Georgia", "Alpharetta", "Avalon, coffee shop"),
+            (18, "volunteer", "Temple food drive volunteers", "New Jersey", "Edison", "Temple hall"),
+            (25, "festival", "Sankranti muggulu and kites", "Texas", "Frisco", "Community park"),
+            (33, "games", "Board games night", "California", "San Jose", "Community centre")]:
+        db.execute("INSERT INTO pk_events (title, state, city, place, starts_at, note, created_at, style) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                   (title, state, city, place, (now + timedelta(days=days)).replace(hour=10, minute=0, second=0),
+                    "Only checked members. Bring a friend from PKBS. (test meetup)", now, style))
+    print("Meetups: 6 test meetups added (cricket, hike, coffee, volunteering, festival, games).")
     print(f"Added {made} test approvals (3 staff proposals, 2 new-family sign-offs). See Team Portal > My team.")

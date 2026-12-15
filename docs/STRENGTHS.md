@@ -108,3 +108,21 @@ The five features the top matrimonial sites in the world are known for, now in P
   or 12 months from the profile; it is written in the customer log.
 - **🚀 Spotlight:** a paid profile boost; the profile shows first in matches and search for 7, 15 or 30 days.
 
+
+## 14. Made for young people, with the family beside them (built 15 Dec 2026)
+Young people want marriage, not dating, but they are tired of fake profiles, parent-run accounts and ghosting.
+PKBS answers each one, and the home page says it before anyone logs in: our promises float past one by one in a
+light cream cloud, in the visitor's own language.
+- **Real people only:** every member is checked by a person (home visit, or a live selfie matched with the photos);
+  only checked members can send interests or messages. A green "Real person, checked by PKBS" tick shows it.
+- **You decide, your family supports:** at sign-up the young person chooses who runs the profile. Parents get their
+  own login and can suggest profiles ("Suggested by your family" on the shortlist); the final yes is always the
+  bride's or groom's.
+- **No ghosting:** every interest gets "Accept" or "No thanks" within 7 days (one "Need more time" for 7 more).
+  Day 5 a reminder, day 7 the matchmaker calls. Profiles show "Answers on time".
+- **Lifestyle match:** moving city, children, where to live after marriage, pets - used in the match score.
+- **Prompts and video first:** three fun answers ("My perfect Sunday...") and a 30-second video shown before photos.
+- **Privacy:** hide from people at your own company; browse quietly.
+- **Talk before yes:** eight guided topics (money, in-laws, roles, careers, children, faith, health, dreams) that
+  both tick; then "We are engaged" tells both matchmakers and opens the free Wedding Plan and story page.
+- **Modern meetups:** cricket, hikes, coffee meets, volunteering, festivals and games nights, checked members only.

@@ -24,10 +24,23 @@ flowchart LR
     pk_event_rsvps["<b>pk_event_rsvps</b><br/>PK (composite): event_id, user_id<br/>FK: event_id<br/>FK: user_id"]
     pk_visit_slots["<b>pk_visit_slots</b><br/>PK: id<br/>UNIQUE: admin_id, starts_at<br/>FK: admin_id<br/>FK: member_id"]
     pk_stories["<b>pk_stories</b><br/>PK: id<br/>FK: a_id<br/>FK: b_id<br/>FK: approved_by"]
+    pk_planners["<b>pk_planners</b><br/>PK: id"]
+    pk_wedding_plans["<b>pk_wedding_plans</b><br/>PK: id<br/>FK: planner_id<br/>FK: user_id"]
+    pk_plan_items["<b>pk_plan_items</b><br/>PK: id<br/>FK: plan_id<br/>FK: vendor_id"]
+    pk_vendor_leads["<b>pk_vendor_leads</b><br/>PK: id<br/>FK: vendor_id<br/>FK: user_id<br/>FK: planner_id<br/>FK: handled_by"]
+    pk_settings["<b>pk_settings</b><br/>PK: name"]
+    pk_portal_access["<b>pk_portal_access</b><br/>PK (composite): user_id, portal<br/>FK: user_id<br/>FK: granted_by"]
+    pk_ledger["<b>pk_ledger</b><br/>PK: id<br/>FK: user_id<br/>FK: vendor_id<br/>FK: lead_id<br/>FK: added_by"]
+    pk_wedding_services["<b>pk_wedding_services</b><br/>PK: id<br/>FK: story_id<br/>FK: vendor_id<br/>FK: booked_by<br/>FK: added_by"]
     pk_videos["<b>pk_videos</b><br/>PK: id<br/>FK: user_id<br/>FK: checked_by"]
     pk_selfies["<b>pk_selfies</b><br/>PK: id<br/>FK: user_id"]
     pk_notifications["<b>pk_notifications</b><br/>PK: id<br/>FK: user_id"]
     pk_daily_picks["<b>pk_daily_picks</b><br/>PK (composite): user_id, day, target_id<br/>FK: user_id<br/>FK: target_id"]
+    pk_saved_searches["<b>pk_saved_searches</b><br/>PK: id<br/>FK: user_id"]
+    pk_checks["<b>pk_checks</b><br/>PK: id<br/>UNIQUE: member_id, item<br/>FK: member_id<br/>FK: checked_by"]
+    pk_requests["<b>pk_requests</b><br/>PK: id<br/>FK: member_id<br/>FK: asked_by<br/>FK: decided_by"]
+    pk_visit_checkins["<b>pk_visit_checkins</b><br/>PK: id<br/>FK: member_id<br/>FK: staff_id"]
+    pk_talks["<b>pk_talks</b><br/>PK (composite): user_id, other_id, topic<br/>FK: user_id<br/>FK: other_id"]
     pk_site_switch["<b>pk_site_switch</b><br/>PK: id"]
     pk_profiles ---|"user_id · cascade"| pk_users
     pk_photos ---|"user_id · cascade"| pk_users
@@ -53,16 +66,16 @@ flowchart LR
     pk_member_log ---|"member_id · cascade"| pk_users
     pk_member_log ---|"author_id · set null"| pk_users
     pk_member_log ---|"resolved_by · set null"| pk_users
-    pk_users ---|"member_id · cascade"| pk_references
-    pk_users ---|"checked_by · set null"| pk_references
-    pk_users ---|"a_id · cascade"| pk_meetings
-    pk_users ---|"b_id · cascade"| pk_meetings
-    pk_users ---|"arranged_by · set null"| pk_meetings
-    pk_users ---|"added_by · set null"| pk_vendors
-    pk_users ---|"verified_by · set null"| pk_vendors
-    pk_vendors ---|"vendor_id · cascade"| pk_vendor_reviews
-    pk_users ---|"user_id · cascade"| pk_vendor_reviews
-    pk_users ---|"created_by · set null"| pk_events
+    pk_references ---|"member_id · cascade"| pk_users
+    pk_references ---|"checked_by · set null"| pk_users
+    pk_meetings ---|"a_id · cascade"| pk_users
+    pk_meetings ---|"b_id · cascade"| pk_users
+    pk_meetings ---|"arranged_by · set null"| pk_users
+    pk_vendors ---|"added_by · set null"| pk_users
+    pk_vendors ---|"verified_by · set null"| pk_users
+    pk_vendor_reviews ---|"vendor_id · cascade"| pk_vendors
+    pk_vendor_reviews ---|"user_id · cascade"| pk_users
+    pk_events ---|"created_by · set null"| pk_users
     pk_events ---|"event_id · cascade"| pk_event_rsvps
     pk_users ---|"user_id · cascade"| pk_event_rsvps
     pk_users ---|"admin_id · cascade"| pk_visit_slots
@@ -70,12 +83,40 @@ flowchart LR
     pk_users ---|"a_id · set null"| pk_stories
     pk_users ---|"b_id · set null"| pk_stories
     pk_users ---|"approved_by · set null"| pk_stories
+    pk_planners ---|"planner_id · cascade"| pk_wedding_plans
+    pk_users ---|"user_id · cascade"| pk_wedding_plans
+    pk_wedding_plans ---|"plan_id · cascade"| pk_plan_items
+    pk_vendors ---|"vendor_id · set null"| pk_plan_items
+    pk_vendors ---|"vendor_id · set null"| pk_vendor_leads
+    pk_users ---|"user_id · set null"| pk_vendor_leads
+    pk_planners ---|"planner_id · set null"| pk_vendor_leads
+    pk_users ---|"handled_by · set null"| pk_vendor_leads
+    pk_users ---|"user_id · cascade"| pk_portal_access
+    pk_users ---|"granted_by · set null"| pk_portal_access
+    pk_users ---|"user_id · set null"| pk_ledger
+    pk_vendors ---|"vendor_id · set null"| pk_ledger
+    pk_vendor_leads ---|"lead_id · set null"| pk_ledger
+    pk_users ---|"added_by · set null"| pk_ledger
+    pk_stories ---|"story_id · cascade"| pk_wedding_services
+    pk_vendors ---|"vendor_id · set null"| pk_wedding_services
+    pk_users ---|"booked_by · set null"| pk_wedding_services
+    pk_users ---|"added_by · set null"| pk_wedding_services
     pk_users ---|"user_id · cascade"| pk_videos
     pk_users ---|"checked_by · set null"| pk_videos
     pk_users ---|"user_id · cascade"| pk_selfies
     pk_users ---|"user_id · cascade"| pk_notifications
     pk_users ---|"user_id · cascade"| pk_daily_picks
     pk_users ---|"target_id · cascade"| pk_daily_picks
+    pk_users ---|"user_id · cascade"| pk_saved_searches
+    pk_users ---|"member_id · cascade"| pk_checks
+    pk_users ---|"checked_by · set null"| pk_checks
+    pk_users ---|"member_id · cascade"| pk_requests
+    pk_users ---|"asked_by · set null"| pk_requests
+    pk_users ---|"decided_by · set null"| pk_requests
+    pk_users ---|"member_id · cascade"| pk_visit_checkins
+    pk_users ---|"staff_id · set null"| pk_visit_checkins
+    pk_users ---|"user_id · cascade"| pk_talks
+    pk_users ---|"other_id · cascade"| pk_talks
     pk_users ---|"admin_id · set null (self)"| pk_users
     class pk_users parent
     class pk_profiles child
@@ -99,8 +140,21 @@ flowchart LR
     class pk_event_rsvps child
     class pk_visit_slots child
     class pk_stories child
+    class pk_wedding_plans child
+    class pk_plan_items child
+    class pk_vendor_leads child
+    class pk_portal_access child
+    class pk_ledger child
+    class pk_wedding_services child
     class pk_videos child
     class pk_selfies child
     class pk_notifications child
     class pk_daily_picks child
+    class pk_saved_searches child
+    class pk_checks child
+    class pk_requests child
+    class pk_visit_checkins child
+    class pk_talks child
+    class pk_planners alone
+    class pk_settings alone
     class pk_site_switch alone

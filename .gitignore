@@ -28,3 +28,10 @@ manuals/.cache/
 
 # Training-video voice files (made on the laptop, already inside the videos) - D122
 scripts/training/voice/
+
+# Business video (D148): voice files and build pieces stay on the laptop; the finished mp4 goes to docs/
+scripts/business_video/voice/
+scripts/business_video/out/
+scripts/business_video/part*.mp4
+scripts/business_video/slide_*.jpg
+scripts/business_video/list*.txt

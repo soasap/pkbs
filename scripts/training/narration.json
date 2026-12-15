@@ -1,7 +1,7 @@
 [
  {
   "file": "family_00",
-  "text": "Welcome to P K B S. Family training. Using PKBS as a family."
+  "text": "Welcome to P K B S. Family training. Using P K B S as a family."
  },
  {
   "file": "family_01",
@@ -9,38 +9,50 @@
  },
  {
   "file": "family_02",
-  "text": "Search: filter by age, state, job and heritage. Only families P K B S has checked appear."
+  "text": "Search: filter by age, state, job and heritage. Only real people, checked by P K B S, appear."
  },
  {
   "file": "family_03",
-  "text": "Open a profile: photos, family details and the green 'Checked by P K B S' ticks."
+  "text": "Open a profile: the 30-second video, fun prompts, the green 'Real person' tick and family details."
  },
  {
   "file": "family_04",
-  "text": "Send an interest. When both families say yes, you can message each other."
+  "text": "No ghosting: answer every interest with Accept or No thanks within 7 days. Need longer? Ask once for 7 more days."
  },
  {
   "file": "family_05",
-  "text": "Messages: talk safely inside P K B S. Never send money, passwords or ID copies."
+  "text": "My prompts: answer up to three fun questions, like 'My perfect Sunday', so people can start talking."
  },
  {
   "file": "family_06",
-  "text": "Shortlist the families you like, to look at again later."
+  "text": "Messages: talk safely inside P K B S. Never send money, passwords or ID copies."
  },
  {
   "file": "family_07",
-  "text": "Premium: see who viewed you and get more contacts. Payment is safe with Stripe."
+  "text": "Talk before yes: eight topics to go through together, like money and in-laws. When you both tick one, it turns green."
  },
  {
   "file": "family_08",
-  "text": "Engaged? 'My wedding plan' keeps your checklist, budget and wedding-business quotes."
+  "text": "Meetups in your city: cricket, hikes, coffee meets and festivals. Only checked members can join."
  },
  {
   "file": "family_09",
-  "text": "Settings: privacy, password and two-step login. Keep your account to yourself."
+  "text": "Shortlist: the families you like, and the ones your parents suggest, marked 'Suggested by your family'."
  },
  {
   "file": "family_10",
+  "text": "Premium: see who viewed you and get more contacts. Payment is safe with Stripe."
+ },
+ {
+  "file": "family_11",
+  "text": "Said yes? Press 'We are engaged'. 'My wedding plan' keeps your checklist, budget and wedding-business quotes."
+ },
+ {
+  "file": "family_12",
+  "text": "Settings: your parents' login, privacy (hide from your company, browse quietly) and your password."
+ },
+ {
+  "file": "family_13",
   "text": "Something feels wrong? Report the profile. A Matchmaker looks at every report."
  },
  {

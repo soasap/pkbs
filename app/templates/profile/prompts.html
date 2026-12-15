@@ -1,0 +1,16 @@
+{# D141 profile prompts: up to 3 fun questions with short answers, shown on the profile to start a conversation. #}
+{% extends "base.html" %}{% block title %}My prompts{% endblock %}
+{% block content %}
+<h1>{{ t('My prompts') }}</h1>
+<p class="muted">{{ t('Pick up to 3 questions and answer in a line or two. They show on your profile and make it easy to start talking. Please leave out phone numbers, emails and links.') }}</p>
+<form method="post" class="card stack" style="max-width:680px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for q, a in rows %}{% set i = loop.index0 %}
+  <label>{{ t('Question') }} {{ loop.index }}
+    <select name="q{{ i }}"><option value="">{{ t('Choose a question') }}</option>
+      {% for x in questions %}<option value="{{ x }}" {{ 'selected' if x == q }}>{{ t(x) }}</option>{% endfor %}</select></label>
+  <label>{{ t('Your answer') }}<textarea name="a{{ i }}" maxlength="200" rows="2">{{ a }}</textarea></label>
+  {% endfor %}
+  <div class="form-actions"><button class="btn">{{ t('Save') }}</button>
+    <a class="btn line" href="{{ url_for('profile.view', uid=me.id) }}">{{ t('See my profile') }}</a></div>
+</form>
+{% endblock %}

@@ -10,6 +10,10 @@
   <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label for="created_for">{{ t('This profile is for') }}</label>
     <select id="created_for" name="created_for">{% for o in C.CREATED_FOR %}<option {{ 'selected' if form.get('created_for') == o }}>{{ o }}</option>{% endfor %}</select>
+    {# D140 who runs the profile; the final yes is always the bride's or groom's #}
+    <fieldset class="run-by"><legend>{{ t('Who runs this profile?') }}</legend>
+      {% for k, label in C.RUN_BY.items() %}<label class="check"><input type="radio" name="run_by" value="{{ k }}" {{ 'checked' if form.get('run_by', 'self') == k }}> {{ t(label) }}</label>{% endfor %}
+    </fieldset>
     <label for="gender">{{ t('The person is a') }}</label>
     <select id="gender" name="gender" required>
       <option value="">{{ t('Choose') }}</option>

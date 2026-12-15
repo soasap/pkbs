@@ -7,7 +7,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from app import db
-from app.services import geo, mailer, security
+from app.services import choices as C, geo, mailer, security
 from app.services.security import current_user, login_required
 
 bp = Blueprint("auth", __name__)
@@ -84,10 +84,12 @@ def join():
         uid = db.execute("INSERT INTO pk_users (email, password_hash, created_at) VALUES (?, ?, ?)",
                          (email, security.hash_password(password), now))
         gender = form["gender"]
+        run_by = form.get("run_by") if form.get("run_by") in C.RUN_BY else \
+            ("self" if (form.get("created_for") or "Myself") == "Myself" else "family")      # D140
         db.execute("INSERT INTO pk_profiles (user_id, status, created_for, first_name, gender, looking_for, "
-                   "birth_date, updated_at) VALUES (?, 'draft', ?, ?, ?, ?, ?, ?)",
+                   "birth_date, updated_at, run_by) VALUES (?, 'draft', ?, ?, ?, ?, ?, ?, ?)",
                    (uid, form.get("created_for") or "Myself", form.get("first_name", "").strip()[:50], gender,
-                    "Man" if gender == "Woman" else "Woman", birth.isoformat(), now))
+                    "Man" if gender == "Woman" else "Woman", birth.isoformat(), now, run_by))
         # came back? link the new account to their old history line so matchmakers can check them
         before = db.scalar("SELECT id FROM pk_departed WHERE email_hash = ? ORDER BY id DESC LIMIT 1", (email_hash(email),))
         if before:
@@ -245,8 +247,8 @@ def settings():
                 flash("Your account and profile are deleted. We wish you all the best.")
                 return redirect(url_for("main.home"))
         return redirect(url_for("auth.settings"))
-    prof = db.query("SELECT hidden FROM pk_profiles WHERE user_id = ?", (u["id"],), one=True) or {"hidden": 0}
-    return render_template("auth/settings.html", hidden=prof["hidden"], leave_reasons=LEAVE_REASONS)
+    prof = db.query("SELECT hidden, hide_same_work FROM pk_profiles WHERE user_id = ?", (u["id"],), one=True) or {"hidden": 0}
+    return render_template("auth/settings.html", hidden=prof["hidden"], leave_reasons=LEAVE_REASONS, me_profile=prof)
 
 
 LEAVE_REASONS = ["Found my match on PKBS", "Found my match elsewhere", "Taking a break", "Not enough matches",

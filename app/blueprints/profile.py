@@ -2,7 +2,7 @@
 from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
 
 from app import db
-from app.services import choices as C, forms, members, org, photos, security
+from app.services import choices as C, forms, members, org, photos, security, youth
 from app.services.security import current_user, login_required
 
 bp = Blueprint("profile", __name__)
@@ -159,9 +159,9 @@ def photo_blur(photo_id):
 def view(uid):
     me = current_user()
     p = members.profile(uid)
-    if not members.can_view(me, p):
-        abort(404)
-    if me["id"] != uid:
+    if not members.can_view(me, p) or (me["role"] == db.ROLE_MEMBER and youth.hidden_by_work(me["id"], p)):
+        abort(404)                                                    # D143: hidden from my own company
+    if me["id"] != uid and not me.get("incognito"):                   # D143: browse quietly leaves no trace
         db.execute("DELETE FROM pk_views WHERE viewer_id = ? AND viewed_id = ?", (me["id"], uid))
         db.execute("INSERT INTO pk_views (viewer_id, viewed_id, viewed_at) VALUES (?, ?, ?)", (me["id"], uid, db.now()))
     show_photos = members.can_see_photos(me, p)
@@ -228,4 +228,39 @@ def view(uid):
                            kundli=kundli, video=video, now_str=str(db.now()), call_ok=call_ok,
                            checks=checks, check_list=members.CHECKS, seen=seen, verify=verify,
                            org_regions=org.REGIONS, us_states=C.US_STATES,
-                           parent_pics=parent_pics, heritage=members.heritage_label(p), checkin=checkin)
+                           parent_pics=parent_pics, heritage=members.heritage_label(p), checkin=checkin,
+                           real=youth.is_real(p), replies=youth.reply_record(uid),           # D136, D137
+                           prompts=youth.prompts_of(p))                                      # D141
+
+
+# ---------- D141: profile prompts ----------
+@bp.route("/prompts", methods=["GET", "POST"])
+@login_required
+def prompts():
+    """Up to 3 short answers to fun questions, shown on the profile. No phone numbers, emails or links."""
+    me = current_user()
+    p = members.profile(me["id"])
+    if not p or me["role"] != db.ROLE_MEMBER:
+        abort(404)
+    if request.method == "POST":
+        pairs = [(request.form.get(f"q{i}", ""), request.form.get(f"a{i}", "")) for i in range(youth.PROMPT_MAX)]
+        problem = youth.save_prompts(me["id"], pairs)
+        flash(problem or "Saved. Your answers now show on your profile.")
+        return redirect(url_for("profile.prompts"))
+    have = youth.prompts_of(p)
+    rows = have + [("", "")] * (youth.PROMPT_MAX - len(have))
+    return render_template("profile/prompts.html", rows=rows, questions=youth.PROMPTS)
+
+
+# ---------- D143: privacy ----------
+@bp.route("/privacy", methods=["POST"])
+@login_required
+def privacy():
+    """Settings: hide from people at my own company; browse quietly (no trace in 'who viewed me')."""
+    me = current_user()
+    if me["role"] != db.ROLE_MEMBER:
+        abort(404)
+    db.execute("UPDATE pk_profiles SET hide_same_work = ? WHERE user_id = ?", (1 if request.form.get("hide_same_work") else None, me["id"]))
+    db.execute("UPDATE pk_users SET incognito = ? WHERE id = ?", (1 if request.form.get("incognito") else None, me["id"]))
+    flash("Privacy saved.")
+    return redirect(url_for("auth.settings"))
