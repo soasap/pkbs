@@ -1187,17 +1187,36 @@ body.home .ring { width: min(262px, 100%); }
                  animation: cloud-pass 48s linear infinite; animation-delay: calc(var(--i) * 6s); }
 .promise-cloud:nth-child(even) { top: 0; }
 .promise-cloud svg.c { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; overflow: visible; }
-.promise-cloud svg.c path { fill: var(--cf); stroke: var(--cs); stroke-width: 2.5; vector-effect: non-scaling-stroke;
-                             paint-order: stroke; }
-.promise-cloud svg.c { filter: drop-shadow(0 3px 5px rgba(122, 23, 18, .14)); }
-.promise-cloud .ct { position: relative; z-index: 1; display: block; }
-.promise-cloud .pi { display: block; font-size: 1.15em; line-height: 1.1; margin-bottom: 2px; }
-.promise-cloud.k0 { --cf: #ffe1ea; --cs: #f2a7bd; }      /* rose */
-.promise-cloud.k1 { --cf: #ddf0fc; --cs: #93c8ea; }      /* sky blue */
-.promise-cloud.k2 { --cf: #fff4dc; --cs: #e8c77e; }      /* cream */
-.promise-cloud.k3 { --cf: #ece4fb; --cs: #b7a3e6; }      /* lavender */
-.promise-cloud.k4 { --cf: #e2f6e8; --cs: #95cfa6; }      /* mint */
-.promise-cloud.k5 { --cf: #ffe7d8; --cs: #f0b48e; }      /* peach */
+.promise-cloud svg.c path.body { stroke: #ffffff; stroke-width: 3; vector-effect: non-scaling-stroke; paint-order: stroke; }
+.promise-cloud svg.c .shine { fill: #ffffff; opacity: .55; }
+/* D152 shine: a soft white halo that breathes, a light sweep across the cloud, three twinkling sparkles */
+.promise-cloud svg.c { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 9px var(--cs)) drop-shadow(0 5px 9px rgba(122, 23, 18, .10));
+                       animation: cloud-glow 3.2s ease-in-out infinite; }
+@keyframes cloud-glow { 50% { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 16px var(--cs)) drop-shadow(0 5px 9px rgba(122, 23, 18, .10)); } }
+.promise-cloud svg.c .sweep { fill: #ffffff; opacity: .55; transform: skewX(-20deg); animation: cloud-sweep 4s ease-in-out infinite; }
+@keyframes cloud-sweep { 0% { transform: translateX(0) skewX(-20deg); } 55%, 100% { transform: translateX(320px) skewX(-20deg); } }
+.promise-cloud .spark { position: absolute; z-index: 2; color: #fff; font-size: 13px; line-height: 1;
+                        text-shadow: 0 0 6px #fff, 0 0 10px var(--cs); animation: twinkle 2.4s ease-in-out infinite; }
+.promise-cloud .spark.s1 { top: 14px; left: 30%; }
+.promise-cloud .spark.s2 { top: 30px; right: 14%; font-size: 10px; animation-delay: .8s; }
+.promise-cloud .spark.s3 { bottom: 12px; left: 16%; font-size: 11px; animation-delay: 1.6s; }
+@keyframes twinkle { 0%, 100% { opacity: .15; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.15); } }
+/* softer, finer words that suit a cloud (not bold) */
+.promise-cloud { font-family: "Segoe UI", "Trebuchet MS", "Noto Sans Telugu", sans-serif; font-weight: 500 !important;
+                 color: #7a2833 !important; letter-spacing: .01em; }
+.promise-cloud .ct { position: relative; z-index: 1; display: block;
+                     text-shadow: 0 1px 0 rgba(255, 255, 255, .9), 0 0 8px rgba(255, 255, 255, .8); }
+.promise-cloud .pi { display: block; font-size: 1.1em; line-height: 1.1; margin-bottom: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .promise-cloud svg.c, .promise-cloud svg.c .sweep, .promise-cloud .spark { animation: none; }
+}
+/* D152 glossy pastel colours: --cf the bright middle, --cf2 a touch deeper at the bottom, --cs the thin outline */
+.promise-cloud.k0 { --cf: #fff1f6; --cf2: #ffd3e2; --cs: #f29bb6; }      /* rose */
+.promise-cloud.k1 { --cf: #f0faff; --cf2: #c9e9fd; --cs: #7fbde6; }      /* sky blue */
+.promise-cloud.k2 { --cf: #fffdf5; --cf2: #ffedc2; --cs: #e6c06a; }      /* cream */
+.promise-cloud.k3 { --cf: #f8f4ff; --cf2: #e2d8fd; --cs: #a891e3; }      /* lavender */
+.promise-cloud.k4 { --cf: #f2fdf5; --cf2: #cff3da; --cs: #84c99a; }      /* mint */
+.promise-cloud.k5 { --cf: #fff5ee; --cf2: #ffdcc6; --cs: #eea57a; }      /* peach */
 @media (prefers-reduced-motion: reduce) {
   .promise-cloud { animation-name: cloud-still; left: 50%; transform: translateX(-50%); }
 }
