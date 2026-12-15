@@ -1822,7 +1822,7 @@ def test_no_ghosting_reminder_matchmaker_and_more_time(client):
 
 def test_home_promise_ribbon_in_both_languages(client):
     page = client.get("/").get_data(as_text=True)
-    assert page.count('class="promise-cloud"') == 8 and "No ghosting" in page
+    assert page.count('class="promise-cloud ') == 8 and "No ghosting" in page and 'viewBox="0 0 208 140"' in page
     client.get("/lang/te") if client.get("/lang/te").status_code != 404 else None
     client.set_cookie("lang", "te")
     page = client.get("/").get_data(as_text=True)

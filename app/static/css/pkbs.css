@@ -1170,42 +1170,40 @@ html[lang="te"] .admin-groups { font-family: "Mandali", "Noto Sans Telugu", "Tre
 .admin-side .admin-groups .sup a.on, .admin-side .admin-groups .sup-grp a.on { background: var(--nav-lemon-on); color: #2c3d06; }
 
 /* ---------------------------------------------------------------------------
-   D138 - Promise ribbon on the home page: our five promises float past one by one, each in a light cream
-   cloud with a gold wedding border. 6 s each (in, rest, out); the whole round is 30 s and repeats.
+   D138/D149 - Promise clouds on the home page: real cloud shapes (puffy arcs) in soft rose, sky blue, cream,
+   lavender, mint and peach drift slowly from the right edge of the screen to the left, one after another,
+   like the sparkles in the background. Each promise sits inside its cloud in two or three short lines.
+   Timing (how long a cloud takes to cross) is written in partials/promise_ribbon.html from the number of clouds.
    --------------------------------------------------------------------------- */
-body.home main { padding-top: 34px; }                 /* below the mango-leaf toran */
-body.home .hero-card { height: calc(100vh - 182px); }
-body.home .hero-centre .pk-logo { width: 92px; height: 92px; }
-body.home .ring { width: min(300px, 100%); }
-.promise { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px;
-           max-width: 900px; height: 54px; margin: 0 auto 2px; padding: 8px 16px 0; }
-.promise-track { position: relative; flex: 1; height: 100%; margin: 0; padding: 0; list-style: none; overflow: hidden;
-                 -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-                 mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
-.promise-cloud { position: absolute; left: 50%; top: 58%; display: flex; align-items: center; gap: 8px; white-space: nowrap;
-                 padding: 7px 26px; border-radius: 999px; background: linear-gradient(180deg, #fffdf6, #fdf3dc);
-                 border: 1.5px solid #e2bf72; box-shadow: 0 0 0 3px rgba(255, 248, 230, .8), 0 4px 14px rgba(122, 23, 18, .18);
-                 color: #7a1712; font-weight: 700; font-size: clamp(.82rem, 1.25vw, 1rem); opacity: 0;
-                 transform: translate(60%, -50%); animation: promise-pass 48s linear infinite;   /* length set in the partial */
-                 animation-delay: calc(var(--i) * 6s); }
-/* the cloud's puffs above the pill */
-.promise-cloud::before, .promise-cloud::after { content: ""; position: absolute; border-radius: 50%; background: #fffdf6;
-                 border: 1.5px solid #e2bf72; clip-path: inset(0 0 50% 0); }
-.promise-cloud::before { width: 40px; height: 22px; left: 20%; top: -11px; }
-.promise-cloud::after { width: 30px; height: 18px; right: 22%; top: -9px; }
-.promise-cloud .pi { font-size: 1.05em; }
-/* marigold ends, like a toran */
-.promise-flower { flex: none; width: 22px; height: 22px; border-radius: 50%;
-                  background: radial-gradient(circle at 50% 50%, #c0392b 0 18%, #f39c12 19% 55%, #f7c948 56% 100%);
-                  box-shadow: 0 0 0 2px #fff6dc, 0 2px 6px rgba(0, 0, 0, .2); }
+body.home main { padding-top: 30px; }                 /* below the mango-leaf toran */
+body.home .hero-card { height: calc(100vh - 246px); min-height: 600px; }
+body.home .hero-centre .pk-logo { width: 80px; height: 80px; }
+body.home .ring { width: min(262px, 100%); }
+.promise { position: relative; height: 116px; margin: 0 0 2px; overflow: hidden; pointer-events: none; }
+.promise-track { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.promise-cloud { position: absolute; top: 4px; left: 100%; width: 262px; height: 110px; display: flex;
+                 align-items: center; justify-content: center; text-align: center; padding: 24px 34px 8px;
+                 color: #6e1420; font-weight: 800; font-size: 13.5px; line-height: 1.2; opacity: 0;
+                 animation: cloud-pass 48s linear infinite; animation-delay: calc(var(--i) * 6s); }
+.promise-cloud:nth-child(even) { top: 0; }
+.promise-cloud svg.c { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; overflow: visible; }
+.promise-cloud svg.c path { fill: var(--cf); stroke: var(--cs); stroke-width: 2.5; vector-effect: non-scaling-stroke;
+                             paint-order: stroke; }
+.promise-cloud svg.c { filter: drop-shadow(0 3px 5px rgba(122, 23, 18, .14)); }
+.promise-cloud .ct { position: relative; z-index: 1; display: block; }
+.promise-cloud .pi { display: block; font-size: 1.15em; line-height: 1.1; margin-bottom: 2px; }
+.promise-cloud.k0 { --cf: #ffe1ea; --cs: #f2a7bd; }      /* rose */
+.promise-cloud.k1 { --cf: #ddf0fc; --cs: #93c8ea; }      /* sky blue */
+.promise-cloud.k2 { --cf: #fff4dc; --cs: #e8c77e; }      /* cream */
+.promise-cloud.k3 { --cf: #ece4fb; --cs: #b7a3e6; }      /* lavender */
+.promise-cloud.k4 { --cf: #e2f6e8; --cs: #95cfa6; }      /* mint */
+.promise-cloud.k5 { --cf: #ffe7d8; --cs: #f0b48e; }      /* peach */
 @media (prefers-reduced-motion: reduce) {
-  .promise-cloud { animation-name: promise-fade; animation-timing-function: steps(1); transform: translate(-50%, -50%); }
+  .promise-cloud { animation-name: cloud-still; left: 50%; transform: translateX(-50%); }
 }
 @media (max-width: 640px) {
-  .promise { height: 60px; padding: 0 8px; gap: 6px; }
-  .promise-flower { width: 14px; height: 14px; }
-  .promise-cloud { white-space: normal; width: 86%; justify-content: center; text-align: center; padding: 6px 14px;
-                   border-radius: 22px; font-size: .8rem; line-height: 1.25; }
+  .promise { height: 108px; }
+  .promise-cloud { width: 236px; height: 102px; font-size: 12.5px; padding: 22px 30px 6px; animation-name: cloud-pass-m; }
 }
 
 /* D135-D137 badges */

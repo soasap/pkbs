@@ -594,6 +594,15 @@ CREATE TABLE IF NOT EXISTS pk_visit_checkins (
   FOREIGN KEY (member_id) REFERENCES pk_users(id) ON DELETE CASCADE,
   FOREIGN KEY (staff_id) REFERENCES pk_users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS pk_talks (
+  user_id BIGINT NOT NULL,
+  other_id BIGINT NOT NULL,
+  topic VARCHAR(20) NOT NULL,
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (user_id, other_id, topic),
+  FOREIGN KEY (user_id) REFERENCES pk_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (other_id) REFERENCES pk_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS pk_site_switch (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
   live BOOLEAN NOT NULL DEFAULT FALSE CHECK (live IN (0, 1))
@@ -676,6 +685,20 @@ CALL pk_add_column('pk_profiles', 'photo_verified_at', 'DATETIME NULL');
 CALL pk_add_column('pk_profiles', 'photo_verified_by', 'BIGINT NULL');
 CALL pk_add_column('pk_users', 'daily_email', 'SMALLINT NOT NULL DEFAULT 1');
 CALL pk_add_column('pk_users', 'boost_until', 'DATETIME NULL');
+CALL pk_add_column('pk_shortlist', 'by_family', 'SMALLINT NULL');
+CALL pk_add_column('pk_interests', 'reminded_at', 'DATETIME NULL');
+CALL pk_add_column('pk_interests', 'escalated_at', 'DATETIME NULL');
+CALL pk_add_column('pk_interests', 'more_time', 'SMALLINT NULL');
+CALL pk_add_column('pk_profiles', 'open_to_move', 'VARCHAR(40) NULL');
+CALL pk_add_column('pk_profiles', 'want_children', 'VARCHAR(20) NULL');
+CALL pk_add_column('pk_profiles', 'after_marriage', 'VARCHAR(30) NULL');
+CALL pk_add_column('pk_profiles', 'pets', 'VARCHAR(20) NULL');
+CALL pk_add_column('pk_profiles', 'run_by', 'VARCHAR(10) NULL');
+CALL pk_add_column('pk_profiles', 'prompts', 'VARCHAR(1500) NULL');
+CALL pk_add_column('pk_profiles', 'hide_same_work', 'SMALLINT NULL');
+CALL pk_add_column('pk_users', 'incognito', 'SMALLINT NULL');
+CALL pk_add_column('pk_events', 'style', 'VARCHAR(20) NULL');
+CALL pk_add_column('pk_interests', 'engaged_at', 'DATETIME NULL');
 CALL pk_add_column('pk_profiles', 'sub_caste', 'VARCHAR(80) NULL');
 CALL pk_add_column('pk_profiles', 'gothram', 'VARCHAR(60) NULL');
 CALL pk_add_column('pk_profiles', 'physical_status', 'VARCHAR(30) NULL');

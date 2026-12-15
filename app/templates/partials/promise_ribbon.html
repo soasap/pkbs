@@ -1,8 +1,9 @@
-{# D138 promise ribbon on the home page, above the picture card (before anyone logs in).
-   Our promises float past one after another, each inside a light cream cloud with a wedding border:
-   it drifts in from the right, rests, and drifts out to the left; then the next one comes. Always in the
-   visitor's language (t). 6 seconds each; the timing below is worked out from the number of promises, so a
-   promise can be added or removed here and nothing else changes. Styles: .promise in pkbs.css. #}
+{# D138/D149 promise clouds on the home page, above the picture card (before anyone logs in).
+   Each promise is a real cloud shape (the PKBS cloud from partials/clouds.html: puffy arcs) in a soft colour -
+   rose, sky blue, cream, lavender, mint, peach - with the words in two or three short lines. The clouds drift
+   slowly from the right edge of the screen to the left, a new one every 6 seconds, like the sparkles in the
+   background. Always in the visitor's language (t). The timing below is worked out from the number of
+   promises, so a promise can be added or removed here and nothing else changes. Styles: .promise in pkbs.css. #}
 {% set promises = [
   ('✔', 'Real people only: every profile is checked by a person at PKBS'),
   ('🙋', 'You decide. Your family supports.'),
@@ -13,26 +14,33 @@
   ('🏠', 'Your own matchmaker, near your home'),
   ('💍', 'From the first hello to the wedding, all in one place'),
 ] %}
-{% set n = promises|length %}{% set share = 100 / n %}
+{% set n = promises|length %}{% set step = 6 %}{% set cycle = n * step %}
+{# a cloud crosses a wide screen in 30 s and a phone in 13 s; the rest of the round it waits off-screen #}
+{% set fd = 32 / cycle * 100 %}{% set fm = 15 / cycle * 100 %}
 <style>
-  .promise-cloud { animation-duration: {{ n * 6 }}s; }
-  @keyframes promise-pass {
-    0% { opacity: 0; transform: translate(10%, -50%); }
-    {{ '%.2f'|format(share * 0.15) }}% { opacity: 1; transform: translate(-46%, -50%); }
-    {{ '%.2f'|format(share * 0.80) }}% { opacity: 1; transform: translate(-54%, -50%); }
-    {{ '%.2f'|format(share * 0.97) }}% { opacity: 0; transform: translate(-110%, -50%); }
-    100% { opacity: 0; transform: translate(-110%, -50%); }
+  .promise-cloud { animation-duration: {{ cycle }}s; animation-delay: calc(var(--i) * {{ step }}s); }
+  @keyframes cloud-pass {
+    0% { left: 100%; opacity: 0; }
+    {{ '%.2f'|format(fd * 0.06) }}% { opacity: 1; }
+    {{ '%.2f'|format(fd * 0.94) }}% { opacity: 1; }
+    {{ '%.2f'|format(fd) }}% { left: -290px; opacity: 0; }
+    100% { left: -290px; opacity: 0; }
   }
-  @media (prefers-reduced-motion: reduce) {
-    @keyframes promise-fade { 0% { opacity: 1; } {{ '%.2f'|format(share) }}% { opacity: 0; } 100% { opacity: 0; } }
+  @keyframes cloud-pass-m {
+    0% { left: 100%; opacity: 0; }
+    {{ '%.2f'|format(fm * 0.08) }}% { opacity: 1; }
+    {{ '%.2f'|format(fm * 0.92) }}% { opacity: 1; }
+    {{ '%.2f'|format(fm) }}% { left: -260px; opacity: 0; }
+    100% { left: -260px; opacity: 0; }
   }
+  @keyframes cloud-still { 0% { opacity: 1; } {{ '%.2f'|format(100 / n) }}% { opacity: 0; } 100% { opacity: 0; } }
 </style>
 <section class="promise" aria-label="{{ t('Our promises') }}">
-  <span class="promise-flower l" aria-hidden="true"></span>
   <ul class="promise-track">
     {% for icon, text in promises %}
-    <li class="promise-cloud" style="--i:{{ loop.index0 }}"><span class="pi" aria-hidden="true">{{ icon }}</span>{{ t(text) }}</li>
+    <li class="promise-cloud k{{ loop.index0 % 6 }}" style="--i:{{ loop.index0 }}">
+      <svg class="c" viewBox="0 0 208 140" preserveAspectRatio="none" aria-hidden="true"><path d="M28 132C8 132 2 110 14 96C2 80 16 60 36 64C38 42 60 30 80 40C88 14 122 8 136 32C154 18 180 28 182 52C200 52 206 76 194 92C206 106 196 132 174 132Z"/></svg>
+      <span class="ct"><span class="pi" aria-hidden="true">{{ icon }}</span>{{ t(text) }}</span></li>
     {% endfor %}
   </ul>
-  <span class="promise-flower r" aria-hidden="true"></span>
 </section>
