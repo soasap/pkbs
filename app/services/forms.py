@@ -172,7 +172,11 @@ def clean(step: str, form) -> tuple[dict, list]:
             values[col + "_married"] = str(sum(1 for r in rows if r.endswith(":Married"))) if raw else None
             values[col] = raw or None
             continue
-        if kind == "caste":                      # Kapu / Reddy / Chowdary, or Other + typed in
+        if kind == "caste":                      # D165: from the list, or Other + typed in; only for Hindu families
+            if form.get("religion") is not None and (form.get("religion") or "") not in C.CASTE_RELIGIONS \
+                    and col == "community":
+                values[col] = None               # another religion: no caste asked
+                continue
             if raw == C.CASTE_OTHER:
                 raw = (form.get(col + "_other") or "").strip()[:TEXT_LIMITS.get(col, 80)]
                 if not raw:
@@ -195,7 +199,8 @@ def clean(step: str, form) -> tuple[dict, list]:
                 raw = None
         else:
             raw = raw[:TEXT_LIMITS.get(col, 80)] or None
-        if required and not raw:
+        if required and not raw and not (kind == "caste" and col == "community"
+                                         and (form.get("religion") or "") not in C.CASTE_RELIGIONS):
             problems.append(f"Please fill in: {label.split(' (')[0]}.")
         values[col] = raw
     for col in ("about_family", "pref_about"):

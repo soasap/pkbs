@@ -77,3 +77,6 @@ Suresh garu on PKBS. Paste or attach this file at the start of a new chat. No pa
 pip install -r requirements.txt && python scripts/get_geoip.py && python scripts/make_manuals.py --build
 
 - D131 rule (Suresh garu): portal pages stay sleek - long lists need a choice first (Region -> State, Kind ...; always an "All" option) and 50 rows a page. Use admin/_pick.html (region_state, pager) and admin._page / _pick_area.
+
+- 15 Dec 2026: if Suresh garu says "pause" / "stop" on a voice call, first ask "నిజంగా ఆపమంటారా?" and stop only after he confirms (household talk can sound like it).
+- 15 Dec 2026: English site must never show Telugu (only the తెలుగు button). Check every build with scratchpad te_scan.js.

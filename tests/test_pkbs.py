@@ -981,7 +981,8 @@ def test_super_admin_menu_has_every_feature(client):
 
 
 def test_caste_is_required_with_other_box(client):
-    """D67: caste must be chosen (Kapu, Reddy, Chowdary); Other needs the caste typed in."""
+    """D67/D165: a Hindu family must choose a caste from the list; Other needs the caste typed in.
+    Another religion (Muslim, Christian ...) is not asked for a caste at all."""
     join(client, "c@example.com")
     base = {"created_for": "Myself", "first_name": "Ravi", "last_name": "K", "height_cm": "175",
             "marital_status": "Never married", "mother_tongue": "Telugu", "religion": "Hindu"}
@@ -990,12 +991,15 @@ def test_caste_is_required_with_other_box(client):
     assert r.status_code == 400 and b"Please fill in: Caste" in r.data
     r = post(client, "/profile/edit/basics", base | {"community": "Other", "community_other": ""})
     assert r.status_code == 400 and b"please type your caste" in r.data
-    post(client, "/profile/edit/basics", base | {"community": "Other", "community_other": "Velama"})
-    assert db.scalar("SELECT community FROM pk_profiles WHERE user_id = ?", (uid,)) == "Velama"
+    post(client, "/profile/edit/basics", base | {"community": "Other", "community_other": "Nagavasam"})
+    assert db.scalar("SELECT community FROM pk_profiles WHERE user_id = ?", (uid,)) == "Nagavasam"
     page = client.get("/profile/edit/basics").get_data(as_text=True)
-    assert 'value="Velama"' in page and 'value="Other" selected' in page
+    assert 'value="Nagavasam"' in page and 'value="Other" selected' in page
     post(client, "/profile/edit/basics", base | {"community": "Kapu"})
     assert db.scalar("SELECT community FROM pk_profiles WHERE user_id = ?", (uid,)) == "Kapu"
+    r = post(client, "/profile/edit/basics", base | {"religion": "Muslim", "community": ""})       # D165: no caste asked
+    assert r.status_code != 400
+    assert db.scalar("SELECT community FROM pk_profiles WHERE user_id = ?", (uid,)) is None
 
 
 def test_profession_only_when_working(client):

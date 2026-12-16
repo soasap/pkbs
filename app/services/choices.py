@@ -80,8 +80,19 @@ def height_label(cm) -> str:
     inches = round(int(cm) / 2.54)
     return f"{inches // 12}'{inches % 12}\" ({cm} cm)"
 
-# Caste (required on the profile). "Other" lets the family type their own (requirement D67).
-CASTES = ["Kapu", "Reddy", "Chowdary"]
+# Caste (D67, D165). Asked only when the religion is Hindu (then required); for every other religion the caste
+# boxes are hidden and not needed. "Other" lets the family type their own.
+# D165: Telugu communities of Andhra Pradesh and Telangana, A to Z ("Prefer not to say" last). When Karnataka,
+# Tamil Nadu and Kerala communities open, their castes and sub-divisions are added the same way.
+CASTES = sorted([
+    "Agnikula Kshatriya", "Arya Vysya / Komati", "Balija", "Boya / Valmiki", "Brahmin - Niyogi", "Brahmin - Vaidiki",
+    "Brahmin - Other", "Devanga", "Erukala", "Gandla / Teli", "Gangaputra", "Gavara", "Golla / Yadava", "Gond",
+    "Goud / Gouda", "Jangam", "Kalinga", "Kamma / Chowdary", "Kapu", "Koya", "Kshatriya / Raju", "Kummari",
+    "Kuruma / Kuruba", "Lambadi / Banjara / Sugali", "Madiga", "Mala", "Medari", "Mudiraj / Mutrasi", "Munnuru Kapu",
+    "Nayi Brahmin", "Ontari", "Padmashali", "Perika", "Rajaka / Chakali", "Reddy", "Sagara / Uppara", "Settibalija",
+    "Telaga", "Turpu Kapu", "Vadabalija", "Vaddera", "Velama", "Viswabrahmin / Vishwakarma",
+]) + ["Prefer not to say"]
+CASTE_RELIGIONS = ["Hindu"]      # caste is asked (and required) only for these religions
 CASTE_OTHER = "Other"
 
 # Where you live (D68): United States or India; the State list follows the country picked.
