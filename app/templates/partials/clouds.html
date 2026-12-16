@@ -12,12 +12,13 @@
   ("c4", "సంబరాలు", "Celebrations", '<path d="M16 3v5M9 6l3 4M23 6l-3 4M5 12l4 1M27 12l-4 1"/><circle cx="11" cy="17" r="2"/><circle cx="21" cy="17" r="2"/><path d="M6 14l4 6v8M26 14l-4 6v8M14 28v-5a2 2 0 0 1 4 0v5"/>'),
 ] %}
 <div class="ring">
+  {% set lw = logo_words() %}
   {% for cls, te, en, icon in badges %}
   <div class="cloud {{ cls }}" title="{{ en }}">
     <svg class="shape" viewBox="0 0 208 140" aria-hidden="true"><use href="#cloud" fill="currentColor"/><use href="#cloud" fill="none" stroke="#e9cf9a" stroke-width="2" transform="translate(9 7) scale(.913 .9)"/></svg>
     <div class="in">
       <svg viewBox="0 0 32 32" aria-hidden="true">{{ icon|safe }}</svg>
-      <span class="word" lang="te">{{ te }}</span>
+      <span class="word" lang="{{ lw.lang }}">{{ lw.words[loop.index0] }}</span>
     </div>
   </div>
   {% endfor %}

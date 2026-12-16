@@ -11,7 +11,12 @@
   <form method="post" class="row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="vendor" value="{{ v.id }}">
     <button class="btn small gold" name="action" value="approve">Approve</button><button class="btn small line" name="action" value="reject">Reject</button></form>
 </div>{% else %}<p class="muted">Nothing waiting.</p>{% endfor %}
-<h2 style="margin-top:20px">Listed ({{ listed|length }})</h2>
+<h2 style="margin-top:20px">Listed ({{ total }})</h2>
+{# D163: 50 a page, pick a state to narrow it #}
+<form method="get" class="row" style="gap:8px;align-items:center;margin-bottom:8px">
+  <select name="state" aria-label="State" style="max-width:220px"><option value="">All states</option>{% for s in C.US_STATES %}<option {{ 'selected' if s == state }}>{{ s }}</option>{% endfor %}</select>
+  <button class="btn tiny">Show</button>{% if pages > 1 %}<span class="small muted">page {{ page }} / {{ pages }}</span>{% endif %}
+</form>
 <div class="card" style="overflow-x:auto"><table class="table">
   <tr><th>Business</th><th>Kind</th><th>Place</th><th>Rating</th><th>Verified</th><th>Featured</th><th>Commission</th><th></th></tr>
   {% for v in listed %}<tr><td>{% if v.status == 'approved' %}<a href="{{ url_for('family.vendor_page', vid=v.id) }}">{{ v.name }}</a>{% else %}{{ v.name }}{% endif %}</td><td class="small">{{ v.kind }}</td><td class="small">{{ v.city or '' }}{{ ', ' if v.city and v.state }}{{ v.state or '' }}</td>
@@ -27,4 +32,7 @@
       {% else %}<select name="months" aria-label="Months"><option>1</option><option selected>3</option><option>6</option><option>12</option></select><button class="btn tiny gold" name="action" value="feature">Feature</button>{% endif %}{% endif %}</form></td></tr>
   {% else %}<tr><td colspan="8">No businesses yet.</td></tr>{% endfor %}
 </table></div>
+{% if pages > 1 %}<nav class="pager">{% if page > 1 %}<a class="btn tiny line" href="{{ url_for('family.check_vendors', state=state, page=page - 1) }}">← Previous</a>{% endif %}
+  <span class="small muted">{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn tiny line" href="{{ url_for('family.check_vendors', state=state, page=page + 1) }}">Next →</a>{% endif %}</nav>{% endif %}
 {% endblock %}

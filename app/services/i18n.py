@@ -541,6 +541,9 @@ TE = {
     'Continue with Google': 'Google తో కొనసాగండి',
     'Confirmed by Google. No password needed.': 'Google ధృవీకరించింది. పాస్‌వర్డ్ అవసరం లేదు.',
     'or': 'లేదా',
+    # D164 the tagline in the visitor's language
+    'Where hearts meet': 'మనసులు కలిసే వేళ',
+    'Find your life partner': 'మీ జీవిత భాగస్వామిని కనుగొనండి',
     # D157 cloud read-more boxes
     'Select one and log in': 'ఒకటి ఎంచుకుని లాగిన్ అవ్వండి',
     'Click to read more': 'మరిన్ని వివరాలకు క్లిక్ చేయండి',
@@ -578,7 +581,7 @@ TE = {
     'A real person in your corner, not just an app.': 'కేవలం యాప్ కాదు, మీ పక్కన ఒక నిజమైన మనిషి.',
     'Book a home visit from your dashboard.': 'మీ డాష్\u200cబోర్డ్ నుంచి ఇంటి సందర్శన బుక్ చేయండి.',
     'Your matchmaker meets your family, understands what you want and checks the profile.': 'మీ పెద్ద మీ కుటుంబాన్ని కలిసి, మీకేం కావాలో అర్థం చేసుకుని, ప్రొఫైల్ తనిఖీ చేస్తారు.',
-    'They suggest matches, talk to the other family and arrange the first meeting (పెళ్ళిచూపులు).': 'జోడీలు సూచిస్తారు, అవతలి కుటుంబంతో మాట్లాడతారు, పెళ్ళిచూపులు ఏర్పాటు చేస్తారు.',
+    'They suggest matches, talk to the other family and arrange the first meeting.': 'జోడీలు సూచిస్తారు, అవతలి కుటుంబంతో మాట్లాడతారు, పెళ్ళిచూపులు ఏర్పాటు చేస్తారు.',
     'Stuck anywhere? They call. You are never on your own.': 'ఎక్కడైనా ఆగిపోయారా? వాళ్ళే ఫోన్ చేస్తారు. మీరు ఎప్పుడూ ఒంటరి కాదు.',
     'Said yes? We have the rest.': 'సరే అన్నారా? మిగతాది మేం చూసుకుంటాం.',
     'Press "We are engaged" on your talk page.': 'మీ మాట్లాడుకునే పేజీలో "మాకు నిశ్చితార్థం అయింది" నొక్కండి.',

@@ -476,8 +476,14 @@ def check_vendors():
         flash("Done.")
         return redirect(url_for("family.check_vendors"))
     pending = db.query("SELECT * FROM pk_vendors WHERE status = 'pending' ORDER BY created_at")
-    listed = vendors_in()
-    return render_template("family/check_vendors.html", pending=pending, listed=listed)
+    # D163: the listed businesses come 50 a page, with a state filter (the page used to carry all of them: 1.6 MB)
+    state = request.args.get("state") if request.args.get("state") in C.US_STATES else None
+    listed = vendors_in(state=state)
+    per, total = 50, len(listed)
+    pages = max(1, (total + per - 1) // per)
+    page = min(max(request.args.get("page", 1, type=int) or 1, 1), pages)
+    return render_template("family/check_vendors.html", pending=pending, listed=listed[(page - 1) * per: page * per],
+                           total=total, page=page, pages=pages, state=state or "")
 
 
 @bp.route("/vendors/suggest/<int:uid>", methods=["POST"])

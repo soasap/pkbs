@@ -2,10 +2,10 @@
 
 The home page shows a slowly turning gold wheel carrying four words (పెళ్ళిచూపులు, కుటుంబాలు, బంధుత్వాలు,
 సంబరాలు) that light up one by one round a glowing P, which then becomes PKBS.
-The words change language every day, in turn: English, Telugu, Hindi, Tamil, Kannada. The letters PKBS stay.
+D162 (Suresh garu): the words follow the language the visitor picks on the site: English normally, Telugu after
+"తెలుగు", and Hindi, Tamil, Kannada, Spanish or Japanese the day such a language is switched on (markets.py).
+A language not listed here shows English. The letters PKBS stay.
 """
-from datetime import date
-
 # (code, font size in the logo, the four words P K B S)
 LANGS = [
     ("en", 26, ("Meeting", "Families", "Relations", "Celebrations")),
@@ -13,11 +13,15 @@ LANGS = [
     ("hi", 30, ("रिश्ता देखना", "परिवार", "रिश्ते", "उत्सव")),
     ("ta", 21, ("பெண் பார்த்தல்", "குடும்பங்கள்", "உறவுகள்", "கொண்டாட்டங்கள்")),
     ("kn", 23, ("ಹೆಣ್ಣು ನೋಡುವುದು", "ಕುಟುಂಬಗಳು", "ಬಂಧುತ್ವಗಳು", "ಸಂಭ್ರಮಗಳು")),
+    ("es", 22, ("Encuentro", "Familias", "Parientes", "Celebraciones")),
+    ("ja", 26, ("お見合い", "家族", "親戚", "お祝い")),
 ]
 
 
-def words_for(day=None):
-    """Today's language for the logo: {"lang", "size", "words"}. Day 1 of the cycle is English."""
-    day = day or date.today()
-    code, size, words = LANGS[day.toordinal() % len(LANGS)]
+def words_for(lang=None):
+    """The logo words in the page language ("te" for Telugu, anything else English): {"lang", "size", "words"}."""
+    if lang is None:
+        from app.services import i18n
+        lang = i18n.lang()
+    code, size, words = next((x for x in LANGS if x[0] == lang), LANGS[0])
     return {"lang": code, "size": size, "words": words}

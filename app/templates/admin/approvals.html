@@ -27,7 +27,7 @@
 </div>
 <div class="card org-table" id="requests" style="overflow-x:auto">
   {% if pick %}<p class="small" style="margin:0 0 8px"><b>{{ pick }}</b>: {{ rows|length }} waiting</p>{% endif %}
-  <table class="table small">
+  <table class="table small appr-req">
     <tr><th>Member</th><th>State</th><th>What</th><th>Asked by</th><th>Suggested</th><th>Waiting for</th><th>Decide</th><th>Comments</th><th>Asked (UTC)</th></tr>
     {% for r in rows %}<tr>
       <td><a href="{{ url_for('profile.view', uid=r.member_id) }}">{{ r.ref }} {{ r.first_name or '' }} {{ r.last_name or '' }}</a></td>

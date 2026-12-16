@@ -6,12 +6,12 @@
     పెళ్ళిచూపులు (maroon)  కుటుంబాలు (green)  బంధుత్వాలు (deep teal)  సంబరాలు (orange-red)
 #}
 <!doctype html>
-<html lang="te">
+<html lang="{{ LANG or 'en' }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PKBS · Coming soon</title>
-<meta name="description" content="PKBS: పెళ్ళిచూపులు, కుటుంబాలు, బంధుత్వాలు, సంబరాలు. Where families, relationships and celebrations come together. Coming soon.">
+<meta name="description" content="PKBS: {{ logo_words().words | join(', ') }}. Where families, relationships and celebrations come together. Coming soon.">
 <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -126,7 +126,7 @@
 {% include "partials/clouds.html" %}
 
 <section class="tag">
-  <p class="te">మనసులు కలిసే వేళ…</p>
+  <p class="te">{{ t('Where hearts meet') }}…</p>
   <div class="divider"><span></span><b>&#10084;</b><span></span></div>
   <p class="en">Where families, relationships<br>&amp; celebrations come together</p>
 </section>

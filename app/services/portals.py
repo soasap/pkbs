@@ -36,7 +36,14 @@ def allowed(u) -> set:
     memo = getattr(g, "_pk_portals", None)
     if memo is not None and memo[0] == u["id"]:
         return memo[1]
-    rows = [r["portal"] for r in db.query("SELECT portal FROM pk_portal_access WHERE user_id = ?", (u["id"],))]
+    # D163: the whole (small) access table is read once per page, so a list of 50 staff costs one query, not 50
+    every = getattr(g, "_pk_portal_rows", None)
+    if every is None:
+        every = {}
+        for r in db.query("SELECT user_id, portal FROM pk_portal_access"):
+            every.setdefault(r["user_id"], []).append(r["portal"])
+        g._pk_portal_rows = every
+    rows = every.get(u["id"], [])
     got = {p for p in rows if p in GRANTABLE} if rows else set(DEFAULTS.get(u.get("staff_level") or None, DEFAULTS[None]))
     if u.get("can_geo"):
         got.add("geo")                                   # the older "may see the login map" switch still counts
@@ -50,6 +57,8 @@ def can(u, key: str) -> bool:
 
 def save(uid: int, keys, by: int) -> None:
     """The Super Admin's choice for one person ('_set' marks that a choice was made, even an empty one)."""
+    g.pop("_pk_portal_rows", None)
+    g.pop("_pk_portals", None)
     db.execute("DELETE FROM pk_portal_access WHERE user_id = ?", (uid,))
     for k in ["_set"] + [k for k in keys if k in GRANTABLE]:
         db.execute("INSERT INTO pk_portal_access (user_id, portal, granted_by, created_at) VALUES (?, ?, ?, ?)",

@@ -1,12 +1,12 @@
 {# PKBS home logo (D159): design option B from the logo canvas, the turning mandala. No square tile: the background is
    left out so the gold circle sits straight on the maroon home card. A slow gold wheel carries the four words; each
    lights up in turn, and at the same time the centre shows its letter with the word under it (P పెళ్ళిచూపులు,
-   K కుటుంబాలు, B బంధుత్వాలు, S సంబరాలు); last, PKBS glows (D160; 12-second loop). The words change language every day (services/logo.py): English, Telugu, Hindi, Tamil, Kannada.
+   K కుటుంబాలు, B బంధుత్వాలు, S సంబరాలు); last, PKBS glows (D160; 12-second loop). The words follow the language the visitor picks on the site (services/logo.py, D162).
    Use once per page:  {% with width=380 %}{% include "partials/logo_mandala.html" %}{% endwith %}
    Styles: ".md-" block in pkbs.css. #}
 {% set w = width or 380 %}{% set lw = logo_words() %}
 <svg class="md-logo" width="{{ w }}" height="{{ w }}" viewBox="70 60 460 460" role="img"
-     aria-label="PKBS: {{ lw.words | join(', ') }} · మనసులు కలిసే వేళ">
+     aria-label="PKBS: {{ lw.words | join(', ') }} · {{ t('Where hearts meet') }}">
   <defs>
     <linearGradient id="mdGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1c1"/><stop offset=".45" stop-color="#e9c46a"/><stop offset="1" stop-color="#b8862b"/></linearGradient>
     <filter id="mdGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -26,7 +26,7 @@
   <circle cx="300" cy="290" r="118" fill="#5d111b" stroke="url(#mdGold)" stroke-width="4"/>
   <circle cx="300" cy="290" r="108" fill="none" stroke="#e9c46a" stroke-width="1" opacity=".6"/>
   {# D160: the centre spells it out: P with its word, then K, B and S with theirs, one after another; last, PKBS #}
-  {% set csz = {"en": 22, "te": 24, "hi": 24, "ta": 18, "kn": 19}[lw.lang] %}
+  {% set csz = {"en": 22, "te": 24, "hi": 24, "ta": 18, "kn": 19, "es": 20, "ja": 26}.get(lw.lang, 22) %}
   {% for ch in "PKBS" %}
   <g class="md-c md-c{{ loop.index }}">
     <text x="300" y="318" font-family="Cinzel, 'Cormorant Garamond', Georgia, serif" font-weight="900" font-size="104" fill="url(#mdGold)" text-anchor="middle" filter="url(#mdGlow)">{{ ch }}</text>

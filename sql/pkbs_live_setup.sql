@@ -790,6 +790,12 @@ CALL pk_add_index('pk_vendor_leads', 'pk_idx_leads_vendor', '(vendor_id, created
 CALL pk_add_index('pk_plan_items', 'pk_idx_plan_items', '(plan_id, kind)');
 CALL pk_add_index('pk_ledger', 'pk_idx_ledger_date', '(entry_date, direction)');
 CALL pk_add_index('pk_ledger', 'pk_idx_ledger_ref', '(ref)');
+CALL pk_add_index('pk_profiles', 'pk_idx_prof_visited', '(visited_by, visited_at)');
+CALL pk_add_index('pk_requests', 'pk_idx_requests_decided', '(decided_by, decided_at)');
+CALL pk_add_index('pk_vendor_leads', 'pk_idx_leads_handled', '(handled_by, status)');
+CALL pk_add_index('pk_ledger', 'pk_idx_ledger_lead', '(lead_id)');
+CALL pk_add_index('pk_blocks', 'pk_idx_blocks_target', '(target_id, user_id)');
+CALL pk_add_index('pk_vendor_reviews', 'pk_idx_vreviews_vendor', '(vendor_id, rating)');
 
 CALL pk_drop_kind_checks();
 DROP PROCEDURE pk_drop_kind_checks;

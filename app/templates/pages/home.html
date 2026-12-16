@@ -1,6 +1,6 @@
 {# Public home page: one screen, no scrolling. Four pictures in arch windows with marigold swags,
    the turning mandala logo in the middle (D159), the tagline and the way in. "How it works" has its own page. #}
-{% extends "base.html" %}{% block body_class %}home{% endblock %}{% block title %}మనసులు కలిసే వేళ · Find your life partner{% endblock %}
+{% extends "base.html" %}{% block body_class %}home{% endblock %}{% block title %}{{ t('Where hearts meet') }} · {{ t('Find your life partner') }}{% endblock %}
 {% block full %}
 {% include "partials/promise_ribbon.html" %}
 <section class="hero">
@@ -10,16 +10,16 @@
     {# left side: పెళ్ళిచూపులు on top, బంధుత్వాలు below (the four corners follow the theme picture) #}
     <div class="hero-side">
       <figure class="corner"><img class="hero-pic" src="{{ art('young_couple') }}" alt="A young couple laughing together over coffee">
-        <figcaption lang="te" style="--c:var(--brand)">పెళ్ళిచూపులు</figcaption></figure>
+        <figcaption style="--c:var(--brand)">{{ logo_words().words[0] }}</figcaption></figure>
       <figure class="corner low"><img class="hero-pic" src="{{ art('bandhutvalu') }}" alt="Family members laughing together">
-        <figcaption lang="te" style="--c:var(--teal)">బంధుత్వాలు</figcaption></figure>
+        <figcaption style="--c:var(--teal)">{{ logo_words().words[2] }}</figcaption></figure>
     </div>
 
     {# centre: logo, the four clouds, tagline, and the way in #}
     <div class="hero-centre">
       {# D159: the turning mandala logo (option B), big, straight on the card; its four words change language daily #}
       {% with width=350 %}{% include "partials/logo_mandala.html" %}{% endwith %}
-      <p class="tagline-te" lang="te">మనసులు కలిసే వేళ…</p>
+      <p class="tagline-te">{{ t('Where hearts meet') }}…</p>
       <div class="divider"><span></span><b>&#10084;</b><span></span></div>
       <p class="tagline-en">{{ t('Where families, relationships & celebrations come together') }}</p>
 
@@ -31,7 +31,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="from" value="home">
           <div class="hl-mode" role="radiogroup" aria-label="{{ t('What would you like to do?') }}">
-            {# D160: a paper-clip note points at the two choices a few seconds after the page opens (first visit only) #}
+            {# D160: a paper-clip note points at the two choices a few seconds after the page opens (every visit) #}
             <span class="hl-clip" id="hl-clip" role="note" hidden><b aria-hidden="true">📎</b> {{ t('Select one and log in') }}</span>
             <label><input type="radio" name="mode" value="match" required> 👫 {{ t('Find a match') }}</label>
             <label><input type="radio" name="mode" value="plan"> 🎊 {{ t('Plan my wedding') }}</label>
@@ -48,14 +48,17 @@
               join = document.getElementById("hl-join"), radios = f.querySelectorAll("input[name=mode]");
           function chosen() { for (var i = 0; i < radios.length; i++) if (radios[i].checked) return radios[i].value; return ""; }
           function ask() { pick.hidden = false; radios[0].focus(); }
-          var clip = document.getElementById("hl-clip"), seen = false;
-          try { seen = localStorage.getItem("pkbs_clip") === "1"; } catch (e) {}
+          var clip = document.getElementById("hl-clip");
           function hideClip() { clip.classList.remove("on"); setTimeout(function () { clip.hidden = true; }, 400); }
-          if (!seen) {
-            setTimeout(function () { if (!chosen()) { clip.hidden = false; requestAnimationFrame(function () { clip.classList.add("on"); }); } }, 3000);
-            setTimeout(hideClip, 13000);
-            try { localStorage.setItem("pkbs_clip", "1"); } catch (e) {}
+          /* shown to everyone (we cannot tell a new visitor from a returning one, and the choice is never pre-ticked):
+             3 seconds after the page opens it pops up for 4 seconds, then again every 30 seconds until a choice is made */
+          function showClip() {
+            if (chosen()) return;
+            clip.hidden = false; requestAnimationFrame(function () { clip.classList.add("on"); });
+            setTimeout(hideClip, 4000);
           }
+          setTimeout(showClip, 3000);
+          var again = setInterval(function () { if (chosen()) clearInterval(again); else showClip(); }, 30000);
           for (var i = 0; i < radios.length; i++) {
             radios[i].addEventListener("change", function () { pick.hidden = true; hideClip(); });
             radios[i].addEventListener("invalid", function (e) { e.preventDefault(); ask(); });
@@ -79,9 +82,9 @@
     {# right side: కుటుంబాలు on top, సంబరాలు below #}
     <div class="hero-side">
       <figure class="corner"><img class="hero-pic" src="{{ art('hero_family') }}" alt="A family sitting together and talking">
-        <figcaption lang="te" style="--c:var(--green)">కుటుంబాలు</figcaption></figure>
+        <figcaption style="--c:var(--green)">{{ logo_words().words[1] }}</figcaption></figure>
       <figure class="corner low"><img class="hero-pic" src="{{ art('sambaralu') }}" alt="A plate of jasmine and wedding jewellery">
-        <figcaption lang="te" style="--c:var(--orange)">సంబరాలు</figcaption></figure>
+        <figcaption style="--c:var(--orange)">{{ logo_words().words[3] }}</figcaption></figure>
     </div>
   </div>
   </div>

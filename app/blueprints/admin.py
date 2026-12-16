@@ -123,9 +123,16 @@ def decide_photo(pid, decision):
 def reports():
     rows = db.query("SELECT r.*, p.first_name, p.last_name FROM pk_reports r LEFT JOIN pk_profiles p "
                     "ON p.user_id = r.target_id WHERE r.status = 'open' ORDER BY r.id LIMIT 100")
+    # D163: how many reports each person has, in one query (was one query per row)
+    ids = sorted({r["target_id"] for r in rows if r["target_id"]})
+    counts = {}
+    if ids:
+        counts = {r["target_id"]: int(r["n"]) for r in db.query(
+            f"SELECT target_id, COUNT(*) AS n FROM pk_reports WHERE target_id IN ({','.join('?' * len(ids))}) GROUP BY target_id",
+            tuple(ids))}
     for r in rows:
         r["ref"] = members.ref(r["target_id"]) if r["target_id"] else "(deleted)"
-        r["count"] = db.scalar("SELECT COUNT(*) AS n FROM pk_reports WHERE target_id = ?", (r["target_id"],)) or 0
+        r["count"] = counts.get(r["target_id"], 0)
     return render_template("admin/reports.html", rows=rows)
 
 
@@ -883,13 +890,18 @@ def my_work():
                      f"WHERE r.status = 'open' AND u.admin_id {w_sql}", *w_par),
     }
 
-    # month by month, stacked
+    # month by month, stacked. D163: one grouped query per series for the whole range (was one per series per month)
+    month_key = "SUBSTR(CAST(created_at AS CHAR), 1, 7)"
+    per = []
+    for _l, _c, sql in SERIES:
+        q = sql.format(who=w_sql).replace("SELECT COUNT(*) AS n", f"SELECT {month_key} AS m, COUNT(*) AS n", 1)
+        per.append({str(r["m"]): int(r["n"] or 0) for r in db.query(f"{q} GROUP BY {month_key}", (*w_par, *rng))})
     months, m = [], start
     while m < end:
-        nxt = _add_months(m, 1)
-        vals = [n(sql.format(who=w_sql), *w_par, m.isoformat(), nxt.isoformat()) for _l, _c, sql in SERIES]
+        key = f"{m.year:04d}-{m.month:02d}"
+        vals = [x.get(key, 0) for x in per]
         months.append({"label": f"{MONTHS[m.month - 1]} {str(m.year)[2:]}", "vals": vals, "sum": sum(vals)})
-        m = nxt
+        m = _add_months(m, 1)
     mtop = max([x["sum"] for x in months] + [1])
 
     if who:

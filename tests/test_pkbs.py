@@ -317,7 +317,7 @@ def test_coming_soon_switch(client):
     site_switch.set_live(False)
     for url in ("/", "/search", "/plans/", "/profile/edit/basics"):
         html = client.get(url).get_data(as_text=True)
-        assert "Coming soon" in html and "పెళ్ళిచూపులు" in html, url
+        assert "Coming soon" in html and "Meeting" in html, url          # D164: English words on the English site
     assert client.get("/healthz").status_code == 200
     assert client.get("/account/login").status_code == 200          # Super Admin can still sign in
     # a signed-in member still sees Coming Soon; an admin sees the full site
@@ -1967,8 +1967,8 @@ def test_home_arch_logo_changes_language_daily(client):
     html = client.get("/").get_data(as_text=True)
     assert 'class="md-logo"' in html and html.count('class="md-w md-') == 4
     assert html.count('class="md-c md-c') == 4                         # D160: P, K, B, S each with its word
-    seen = {logo.words_for(date(2026, 12, 1) + timedelta(days=n))["lang"] for n in range(5)}
-    assert seen == {"en", "te", "hi", "ta", "kn"}                     # five days, five languages
+    assert logo.words_for("en")["words"][0] == "Meeting"                 # D162: English page -> English words
+    assert logo.words_for("te")["words"][0] == "పెళ్ళిచూపులు"            # Telugu page -> Telugu words
     assert all(len(words) == 4 for _, _, words in logo.LANGS)
 
 

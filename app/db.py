@@ -921,6 +921,13 @@ INDEXES = [
     "CREATE INDEX pk_idx_plan_items ON pk_plan_items (plan_id, kind)",
     "CREATE INDEX pk_idx_ledger_date ON pk_ledger (entry_date, direction)",
     "CREATE INDEX pk_idx_ledger_ref ON pk_ledger (ref)",
+    # D163 speed review: the Finance staff table counted these row by row without an index (0.7 s locally)
+    "CREATE INDEX pk_idx_prof_visited ON pk_profiles (visited_by, visited_at)",
+    "CREATE INDEX pk_idx_requests_decided ON pk_requests (decided_by, decided_at)",
+    "CREATE INDEX pk_idx_leads_handled ON pk_vendor_leads (handled_by, status)",
+    "CREATE INDEX pk_idx_ledger_lead ON pk_ledger (lead_id)",
+    "CREATE INDEX pk_idx_blocks_target ON pk_blocks (target_id, user_id)",
+    "CREATE INDEX pk_idx_vreviews_vendor ON pk_vendor_reviews (vendor_id, rating)",
 ]
 
 
