@@ -1065,6 +1065,8 @@ def approvals():
                           "AND body LIKE '[Request %'", tuple(part)):
             rid = c["body"][9:].split("]", 1)[0]
             talk[rid] = talk.get(rid, 0) + 1
+    # D161: requests that reached the Super Admin stage stay listed (a vacant post sends them there), but the
+    # Super Admin sees them as "You", never as "Super Admin".
     by_state = {}
     for r in rows:
         r["stage_name"] = org.STAGE_NAMES.get(r["stage"] or "state", "")
@@ -1073,6 +1075,7 @@ def approvals():
             "Staff post: " + org.STAFF_POSTS.get(r.get("proposed_level") or "pedda", "") + (f" ({r['proposed_area']})" if r.get("proposed_area") else "")
         r["family_state"] = (org.family_state(r["member_id"]) if r["member_id"] else None) or "—"
         r["asked_title"] = _asker_title(r["asked_by"])
+        r["asked_role"] = _asker_role(r["asked_by"])
         r["comments"] = talk.get(str(r["id"]), 0)
         st = by_state.setdefault(r["family_state"], {"state": r["family_state"], "n": 0, "oldest": r["asked_at"],
                                                       "stages": {}})
@@ -1086,7 +1089,7 @@ def approvals():
     shown = [r for r in rows if not pick or r["family_state"] == pick]
     return render_template("admin/approvals.html", rows=shown, states=sorted(by_state.values(), key=lambda x: -x["n"]),
                            pick=pick, total=len(rows), done=done, kinds=REQUEST_KINDS, site_fee=site_fee,
-                           hours=org.ESCALATE_HOURS)
+                           hours=org.ESCALATE_HOURS, my_stage=org.STAGE_NAMES.get(org.level_stage(me) or "", ""))
 
 
 # ---------- D102: one request on its own page: the family, every comment, and the decision ----------
@@ -1107,6 +1110,14 @@ def _asker_title(uid):
     if not u:
         return "—"
     return f"{u['first_name'] or ''} {u['last_name'] or ''}".strip() + f" ({org.title(u)})"
+
+
+def _asker_role(uid) -> str:
+    """D161: the role word for colouring: 'sc', 'rm', 'mm' (Matchmaker) or ''."""
+    u = _staff_rows([uid]).get(uid) if uid else None
+    if not u or u["role"] >= db.ROLE_SUPER:
+        return ""
+    return {"state": "sc", "region": "rm"}.get(u.get("staff_level"), "mm")
 
 
 def _request_comment(r, me, text):

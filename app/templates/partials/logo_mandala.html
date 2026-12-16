@@ -1,7 +1,7 @@
 {# PKBS home logo (D159): design option B from the logo canvas, the turning mandala. No square tile: the background is
    left out so the gold circle sits straight on the maroon home card. A slow gold wheel carries the four words; each
-   lights up in turn while a big glowing P sits in the middle; then the P becomes PKBS with "మనసులు కలిసే వేళ"
-   (12-second loop). The words change language every day (services/logo.py): English, Telugu, Hindi, Tamil, Kannada.
+   lights up in turn, and at the same time the centre shows its letter with the word under it (P పెళ్ళిచూపులు,
+   K కుటుంబాలు, B బంధుత్వాలు, S సంబరాలు); last, PKBS glows (D160; 12-second loop). The words change language every day (services/logo.py): English, Telugu, Hindi, Tamil, Kannada.
    Use once per page:  {% with width=380 %}{% include "partials/logo_mandala.html" %}{% endwith %}
    Styles: ".md-" block in pkbs.css. #}
 {% set w = width or 380 %}{% set lw = logo_words() %}
@@ -25,10 +25,16 @@
   </g>
   <circle cx="300" cy="290" r="118" fill="#5d111b" stroke="url(#mdGold)" stroke-width="4"/>
   <circle cx="300" cy="290" r="108" fill="none" stroke="#e9c46a" stroke-width="1" opacity=".6"/>
-  <text class="md-p" x="300" y="330" font-family="Cinzel, 'Cormorant Garamond', Georgia, serif" font-weight="900" font-size="120" fill="url(#mdGold)" text-anchor="middle">P</text>
+  {# D160: the centre spells it out: P with its word, then K, B and S with theirs, one after another; last, PKBS #}
+  {% set csz = {"en": 22, "te": 24, "hi": 24, "ta": 18, "kn": 19}[lw.lang] %}
+  {% for ch in "PKBS" %}
+  <g class="md-c md-c{{ loop.index }}">
+    <text x="300" y="318" font-family="Cinzel, 'Cormorant Garamond', Georgia, serif" font-weight="900" font-size="104" fill="url(#mdGold)" text-anchor="middle" filter="url(#mdGlow)">{{ ch }}</text>
+    <text x="300" y="358" font-family="Mandali, 'Noto Sans Telugu', 'Nirmala UI', sans-serif" font-size="{{ csz }}" font-weight="700" fill="#ffe7a8" text-anchor="middle" lang="{{ lw.lang }}">{{ lw.words[loop.index0] }}</text>
+  </g>
+  {% endfor %}
   <g class="md-pk">
-    <text x="300" y="312" font-family="Cinzel, 'Cormorant Garamond', Georgia, serif" font-weight="900" font-size="54" fill="url(#mdGold)" text-anchor="middle" filter="url(#mdGlow)">PKBS</text>
-    <text x="300" y="346" font-family="Mandali, 'Noto Sans Telugu', 'Nirmala UI', sans-serif" font-size="17" font-weight="500" fill="#ffe7a8" text-anchor="middle" lang="te">మనసులు కలిసే వేళ</text>
+    <text x="300" y="309" font-family="Cinzel, 'Cormorant Garamond', Georgia, serif" font-weight="900" font-size="58" fill="url(#mdGold)" text-anchor="middle" filter="url(#mdGlow)">PKBS</text>
   </g>
   <path class="md-star" d="M300 66 l5 12 12 5 -12 5 -5 12 -5 -12 -12 -5 12 -5z" fill="#fff6d8" aria-hidden="true"/>
 </svg>

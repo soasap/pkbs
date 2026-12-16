@@ -1966,6 +1966,7 @@ def test_home_arch_logo_changes_language_daily(client):
     from app.services import logo
     html = client.get("/").get_data(as_text=True)
     assert 'class="md-logo"' in html and html.count('class="md-w md-') == 4
+    assert html.count('class="md-c md-c') == 4                         # D160: P, K, B, S each with its word
     seen = {logo.words_for(date(2026, 12, 1) + timedelta(days=n))["lang"] for n in range(5)}
     assert seen == {"en", "te", "hi", "ta", "kn"}                     # five days, five languages
     assert all(len(words) == 4 for _, _, words in logo.LANGS)

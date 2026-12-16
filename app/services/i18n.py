@@ -542,6 +542,7 @@ TE = {
     'Confirmed by Google. No password needed.': 'Google ధృవీకరించింది. పాస్‌వర్డ్ అవసరం లేదు.',
     'or': 'లేదా',
     # D157 cloud read-more boxes
+    'Select one and log in': 'ఒకటి ఎంచుకుని లాగిన్ అవ్వండి',
     'Click to read more': 'మరిన్ని వివరాలకు క్లిక్ చేయండి',
     'Close': 'మూసివేయండి',
     'No bots. No fake profiles. No catfish.': 'బాట్\u200cలు లేవు. నకిలీ ప్రొఫైల్\u200cలు లేవు. మోసాలు లేవు.',

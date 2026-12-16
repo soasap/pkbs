@@ -1,46 +1,52 @@
-{# D88/D91/D102: "Your approval". A small table by state, then one compact row per request; "Open" shows the family,
+{# D88/D91/D102/D161: "Your approval". A small table by state, then one compact row per request; "Open" shows the family,
    every comment (Matchmaker, State Coordinator, Regional Manager) and the Approve / Decline / Pass up buttons.
    Requests wait for the State Coordinator, then the Regional Manager, then the Super Admin (moves up by itself after
    {{ hours }} hours or when a post is vacant). #}
 {% extends "base.html" %}{% block title %}Your approval{% endblock %}
+{# D161: each level in its own bright, glowing colour; "View" sits next to "Waiting", dates go last #}
+{# your own level shows as "You" (a Super Admin never sees "Super Admin" on their own approval list) #}
+{% macro stg(name) %}{% if name == my_stage %}<span class="stg stg-you">You</span>{% else %}<span class="stg stg-{{ {'Super Admin': 'sa', 'Regional Manager': 'rm', 'State Coordinator': 'sc'}.get(name, 'x') }}">{{ name }}</span>{% endif %}{% endmacro %}
 {% block content %}
 <h1>✅ Your approval</h1>
-<p class="muted small">Requests go to the State Coordinator first, then the Regional Manager, then the Super Admin. If nobody decides
+<p class="muted small"><span class="stg stg-you">You</span> = waiting for your decision.
+  Requests go to the <span class="stg stg-sc">State Coordinator</span> first, then the <span class="stg stg-rm">Regional Manager</span>. If nobody decides
   within {{ hours }} hours, or the post is vacant, a request moves up by itself. A higher level can decide anything below it.
   Usual home-visit fee: <b>${{ site_fee }}</b> (<a href="{{ url_for('billing.plans') }}#visit">change</a>).</p>
 
 {% if states %}
 <div class="card org-table" style="overflow-x:auto;margin-bottom:14px">
   <table class="table small">
-    <tr><th>State</th><th>Waiting</th><th>Waiting for</th><th>Oldest (UTC)</th><th>View</th></tr>
+    <tr><th>State</th><th>Waiting</th><th>View</th><th>Waiting for</th><th>Oldest (UTC)</th></tr>
     {% for s in states %}<tr class="{{ 'mine' if pick == s.state }}">
       <td><b>{{ s.state }}</b></td><td>{{ s.n }}</td>
-      <td>{% for k, v in s.stages.items() %}{{ k }} {{ v }}{{ ' · ' if not loop.last }}{% endfor %}</td>
-      <td>{{ (s.oldest|string)[:16] }}</td>
-      <td><a class="btn tiny line show-me" href="{{ url_for('admin.approvals', state=s.state) }}">Open</a></td></tr>{% endfor %}
+      <td><a class="btn tiny line show-me" href="{{ url_for('admin.approvals', state=s.state) }}#requests">View</a></td>
+      <td>{% for k, v in s.stages.items() %}{{ stg(k) }} {{ v }}{{ ' · ' if not loop.last }}{% endfor %}</td>
+      <td>{{ (s.oldest|string)[:16] }}</td></tr>{% endfor %}
     {% if pick %}<tr><td colspan="5"><a class="small" href="{{ url_for('admin.approvals') }}">◂ Show all {{ total }}</a></td></tr>{% endif %}
   </table>
 </div>
-<div class="card org-table" style="overflow-x:auto">
+<div class="card org-table" id="requests" style="overflow-x:auto">
+  {% if pick %}<p class="small" style="margin:0 0 8px"><b>{{ pick }}</b>: {{ rows|length }} waiting</p>{% endif %}
   <table class="table small">
-    <tr><th>Member</th><th>State</th><th>What</th><th>Asked by</th><th>Suggested</th><th>Waiting for</th><th>Comments</th><th>Asked (UTC)</th><th>Decide</th></tr>
+    <tr><th>Member</th><th>State</th><th>What</th><th>Asked by</th><th>Suggested</th><th>Waiting for</th><th>Decide</th><th>Comments</th><th>Asked (UTC)</th></tr>
     {% for r in rows %}<tr>
       <td><a href="{{ url_for('profile.view', uid=r.member_id) }}">{{ r.ref }} {{ r.first_name or '' }} {{ r.last_name or '' }}</a></td>
-      <td>{{ r.family_state }}</td><td>{{ r.what }}</td><td>{{ r.asked_title }}</td>
-      <td>${{ r.amount if r.amount is not none else '—' }}</td><td>{{ r.stage_name }}</td>
-      <td>{{ r.comments + (1 if r.note else 0) }}</td><td>{{ (r.asked_at|string)[:16] }}</td>
-      <td><a class="btn tiny line show-me" href="{{ url_for('admin.approval_detail', rid=r.id) }}">Open</a></td></tr>{% endfor %}
+      <td>{{ r.family_state }}</td><td>{{ r.what }}</td><td>{% set nm, _, role = r.asked_title.partition(' (') %}{{ nm }}{% if role %} <span class="stg stg-{{ r.asked_role or 'x' }}">{{ role[:-1] }}</span>{% endif %}</td>
+      <td>${{ r.amount if r.amount is not none else '—' }}</td><td>{{ stg(r.stage_name) }}</td>
+      <td><a class="btn tiny line show-me" href="{{ url_for('admin.approval_detail', rid=r.id) }}">View</a></td>
+      <td>{{ r.comments + (1 if r.note else 0) }}</td><td>{{ (r.asked_at|string)[:16] }}</td></tr>{% endfor %}
   </table>
 </div>
 {% else %}<div class="card">Nothing waiting for you today. 🎉</div>{% endif %}
 
 {% if done %}<h2 style="margin-top:20px">Recently decided</h2>
 <div class="card org-table" style="overflow-x:auto"><table class="table small">
-  <tr><th>When (UTC)</th><th>What</th><th>Member</th><th>Asked</th><th>Decided</th><th>Reply</th><th>View</th></tr>
-  {% for d in done %}<tr><td>{{ (d.decided_at|string)[:16] }}</td><td>{{ kinds.get(d.kind, d.kind) }}</td>
+  <tr><th>What</th><th>Member</th><th>Asked</th><th>Decided</th><th>View</th><th>Reply</th><th>When (UTC)</th></tr>
+  {% for d in done %}<tr><td>{{ kinds.get(d.kind, d.kind) }}</td>
     <td>{{ d.first_name or '' }} {{ d.last_name or '' }}</td>
     <td>${{ d.amount if d.amount is not none else '—' }}</td>
     <td>{% if d.status == 'approved' %}<span class="pill ok">${{ d.decided_amount }}</span>{% else %}<span class="pill bad">Declined</span>{% endif %}</td>
-    <td>{{ d.reply or '' }}</td><td><a class="btn tiny line show-me" href="{{ url_for('admin.approval_detail', rid=d.id) }}">Open</a></td></tr>{% endfor %}
+    <td><a class="btn tiny line show-me" href="{{ url_for('admin.approval_detail', rid=d.id) }}">View</a></td>
+    <td>{{ d.reply or '' }}</td><td>{{ (d.decided_at|string)[:16] }}</td></tr>{% endfor %}
 </table></div>{% endif %}
 {% endblock %}

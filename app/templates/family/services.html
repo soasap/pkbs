@@ -46,18 +46,21 @@ document.querySelectorAll(".pick-find").forEach(function (box) {
   {% if page < pages %}<a class="btn tiny line" href="{{ url_for('family.services', state=state, kind=kind, q=q, page=page + 1) }}">{{ t('Next') }} →</a>{% endif %}</nav>{% endif %}
 {% endif %}
 {% if me and me.role >= ROLE_ADMIN %}
-<p style="margin-top:16px"><a class="btn small gold" href="{{ url_for('family.check_vendors') }}">Businesses waiting for approval</a></p>
-<form class="card stack" method="post" style="margin-top:16px;max-width:620px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<p class="svc-wait" style="margin-top:16px"><a class="btn small gold" href="{{ url_for('family.check_vendors') }}">Businesses waiting for approval</a></p>
+{# D161: a small, neat "Add a service" box (two short columns) instead of a tall full-width form #}
+<form class="card add-svc" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <h2>{{ t('Add a service') }}</h2>
-  <label>{{ t('Kind') }}<select name="kind">{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
-  <label>{{ t('Name') }}<input type="text" name="name" maxlength="120" required></label>
-  <label>{{ t('State') }}<select name="state" autocomplete="pkbs-no-autofill"><option value="">{{ t('Choose') }}</option>{% for s in C.US_STATES %}<option>{{ s }}</option>{% endfor %}</select></label>
-  <label>{{ t('City') }}<input type="text" name="city" autocomplete="pkbs-no-autofill" maxlength="80"></label>
-  <label>{{ t('Phone') }}<input type="text" name="phone" maxlength="30"></label>
-  <label>{{ t('Website') }}<input type="text" name="website" maxlength="200"></label>
-  <label>{{ t('Price range') }}<select name="price_range"><option value="">{{ t('Choose') }}</option>{% for p in prices %}<option>{{ p }}</option>{% endfor %}</select></label>
-  <label>{{ t('About') }}<input type="text" name="about" maxlength="1000" placeholder="e.g. Telugu weddings, vegetarian menus"></label>
-  <button class="btn small">{{ t('Add') }}</button>
+  <div class="add-grid">
+    <label>{{ t('Kind') }}<select name="kind">{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
+    <label>{{ t('Name') }}<input type="text" name="name" maxlength="120" required></label>
+    <label>{{ t('State') }}<select name="state" autocomplete="pkbs-no-autofill"><option value="">{{ t('Choose') }}</option>{% for s in C.US_STATES %}<option>{{ s }}</option>{% endfor %}</select></label>
+    <label>{{ t('City') }}<input type="text" name="city" autocomplete="pkbs-no-autofill" maxlength="80"></label>
+    <label>{{ t('Phone') }}<input type="text" name="phone" maxlength="30"></label>
+    <label>{{ t('Website') }}<input type="text" name="website" maxlength="200"></label>
+    <label>{{ t('Price range') }}<select name="price_range"><option value="">{{ t('Choose') }}</option>{% for p in prices %}<option>{{ p }}</option>{% endfor %}</select></label>
+    <label>{{ t('About') }}<input type="text" name="about" maxlength="1000" placeholder="e.g. Telugu weddings"></label>
+  </div>
+  <button class="btn tiny">{{ t('Add') }}</button>
 </form>
 {% endif %}
 {% endblock %}

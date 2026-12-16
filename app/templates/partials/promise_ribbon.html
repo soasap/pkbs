@@ -81,7 +81,7 @@
 <section class="promise" aria-label="{{ t('Our promises') }}">
   <ul class="promise-track">
     {% for icon, text, hook, steps in promises %}
-    <li class="promise-cloud k{{ loop.index0 % 6 }}" style="--i:{{ loop.index0 }}" data-k="{{ loop.index0 }}"
+    <li class="promise-cloud k{{ loop.index0 % 8 }}" style="--i:{{ loop.index0 }}" data-k="{{ loop.index0 }}"
         tabindex="0" role="button" aria-haspopup="dialog" title="{{ t('Click to read more') }}">
       {# D152 glossy: a white-to-colour sheen, a soft shine near the top and a white rim #}
       {% set g = 'pc' ~ loop.index0 %}
@@ -102,7 +102,7 @@
 <dialog class="promise-more" id="promise-more" aria-labelledby="pm-title">
   <button type="button" class="pm-x" aria-label="{{ t('Close') }}">✕</button>
   {% for icon, text, hook, steps in promises %}
-  <div class="pm-item k{{ loop.index0 % 6 }}" data-k="{{ loop.index0 }}" hidden>
+  <div class="pm-item k{{ loop.index0 % 8 }}" data-k="{{ loop.index0 }}" hidden>
     <p class="pm-icon" aria-hidden="true">{{ icon }}</p>
     <h2 {% if loop.first %}id="pm-title"{% endif %}>{{ t(text) }}</h2>
     <p class="pm-hook">{{ t(hook) }}</p>

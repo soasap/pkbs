@@ -18,7 +18,7 @@
     {% if r.kind == 'staff' %}<div class="small">Post: <b>{{ what }}</b></div>
     {% elif r.kind == 'member_ok' %}<div class="small">The Matchmaker finished the home visit and every check. Look at the profile and the log, then approve to open PKBS to this family.</div>
     {% else %}<div class="small">Suggested amount: <b>${{ r.amount if r.amount is not none else '—' }}</b> · Usual fee: ${{ site_fee }}</div>{% endif %}
-    <div class="small">Status: {% if r.status == 'pending' %}<span class="pill">Waiting for {{ stage }}</span>
+    <div class="small">Status: {% if r.status == 'pending' %}<span class="pill">Waiting for <span class="stg stg-{{ {'Super Admin': 'sa', 'Regional Manager': 'rm', 'State Coordinator': 'sc'}.get(stage, 'x') }}">{{ stage }}</span></span>
       {% elif r.status == 'approved' %}<span class="pill ok">Approved{% if r.kind not in ('staff', 'member_ok') %} ${{ r.decided_amount }}{% endif %} by {{ decider }}</span>
       {% else %}<span class="pill bad">Declined by {{ decider }}</span>{% endif %}</div>
   </section>

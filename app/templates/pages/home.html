@@ -31,6 +31,8 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="from" value="home">
           <div class="hl-mode" role="radiogroup" aria-label="{{ t('What would you like to do?') }}">
+            {# D160: a paper-clip note points at the two choices a few seconds after the page opens (first visit only) #}
+            <span class="hl-clip" id="hl-clip" role="note" hidden><b aria-hidden="true">📎</b> {{ t('Select one and log in') }}</span>
             <label><input type="radio" name="mode" value="match" required> 👫 {{ t('Find a match') }}</label>
             <label><input type="radio" name="mode" value="plan"> 🎊 {{ t('Plan my wedding') }}</label>
             <span class="hl-pick" id="hl-pick" role="alert" hidden>{{ t('Please select one of these.') }}</span>
@@ -38,7 +40,7 @@
           <input type="email" name="email" placeholder="{{ t('Email') }}" autocomplete="email" required aria-label="{{ t('Email') }}">
           <button class="hl-go" type="submit">{{ t('Log in') }}</button>
           <input type="password" name="password" placeholder="{{ t('Password') }}" autocomplete="current-password" required aria-label="{{ t('Password') }}">
-          <a class="hl-join" id="hl-join" href="{{ url_for('auth.join') }}" data-match="{{ url_for('auth.join', mode='match') }}" data-plan="{{ url_for('auth.join', mode='plan') }}">{{ t('Create a free profile') }}</a>
+          <a class="hl-join" id="hl-join" href="{{ url_for('auth.join') }}" data-match="{{ url_for('auth.join', mode='match') }}" data-plan="{{ url_for('auth.join', mode='plan') }}">{{ t('Join free') }}</a>
         </form>
         <script>
         (function () {   /* D123: no choice made -> "Please select one of these." (Log in and Create a free profile) */
@@ -46,8 +48,16 @@
               join = document.getElementById("hl-join"), radios = f.querySelectorAll("input[name=mode]");
           function chosen() { for (var i = 0; i < radios.length; i++) if (radios[i].checked) return radios[i].value; return ""; }
           function ask() { pick.hidden = false; radios[0].focus(); }
+          var clip = document.getElementById("hl-clip"), seen = false;
+          try { seen = localStorage.getItem("pkbs_clip") === "1"; } catch (e) {}
+          function hideClip() { clip.classList.remove("on"); setTimeout(function () { clip.hidden = true; }, 400); }
+          if (!seen) {
+            setTimeout(function () { if (!chosen()) { clip.hidden = false; requestAnimationFrame(function () { clip.classList.add("on"); }); } }, 3000);
+            setTimeout(hideClip, 13000);
+            try { localStorage.setItem("pkbs_clip", "1"); } catch (e) {}
+          }
           for (var i = 0; i < radios.length; i++) {
-            radios[i].addEventListener("change", function () { pick.hidden = true; });
+            radios[i].addEventListener("change", function () { pick.hidden = true; hideClip(); });
             radios[i].addEventListener("invalid", function (e) { e.preventDefault(); ask(); });
           }
           join.addEventListener("click", function (e) {

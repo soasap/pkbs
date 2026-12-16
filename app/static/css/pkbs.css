@@ -1229,22 +1229,25 @@ body.home .ring { width: min(262px, 100%); }
    Rich jewel colours (maroon-rose, peacock blue, emerald, royal purple, saffron, rani pink) with white words, so
    they never melt into the cream page. Pointing at any cloud stops every cloud; the open "read more" box too. */
 .promise-cloud { cursor: pointer; pointer-events: auto; color: #fff !important; }
-.promise-cloud .ct { text-shadow: 0 1px 2px rgba(0, 0, 0, .35); font-weight: 600; }
-.promise-cloud svg.c .shine { opacity: .28; }
-.promise-cloud svg.c .sweep { opacity: .30; }
-.promise-cloud svg.c { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 8px var(--cs)) drop-shadow(0 6px 10px rgba(60, 10, 20, .22)); }
+.promise-cloud .ct { text-shadow: 0 1px 2px rgba(40, 10, 20, .45), 0 0 6px rgba(40, 10, 20, .25); font-weight: 600; }
+.promise-cloud svg.c .shine { opacity: .42; }
+.promise-cloud svg.c .sweep { opacity: .38; }
+.promise-cloud svg.c { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 8px var(--cs)) drop-shadow(0 4px 8px rgba(60, 10, 20, .12)); }
 .promise-cloud:focus-visible { outline: none; }
 .promise-cloud:focus-visible svg.c path.body { stroke: #f4b63f; stroke-width: 4; }
 .promise-track:has(.promise-cloud:hover) .promise-cloud, .promise-track:has(.promise-cloud:focus-visible) .promise-cloud,
 .promise.paused .promise-cloud { animation-play-state: paused; }
 .promise-cloud:hover { z-index: 3; }
 .promise-cloud:hover svg.c { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 16px var(--cs)) drop-shadow(0 8px 14px rgba(60, 10, 20, .3)); }
-.promise-cloud.k0, .pm-item.k0 { --ct: #ec7f98; --cf: #b8284a; --cf2: #85122f; --cs: #d94a6b; }  /* maroon-rose */
-.promise-cloud.k1, .pm-item.k1 { --ct: #6cbbe6; --cf: #1769a8; --cf2: #0b467a; --cs: #2f8fd0; }  /* peacock blue */
-.promise-cloud.k2, .pm-item.k2 { --ct: #6fd3a4; --cf: #148a58; --cf2: #0a5c3b; --cs: #23a86d; }  /* emerald */
-.promise-cloud.k3, .pm-item.k3 { --ct: #b59af0; --cf: #6a3fb8; --cf2: #43218a; --cs: #8a5fd8; }  /* royal purple */
-.promise-cloud.k4, .pm-item.k4 { --ct: #f8b56a; --cf: #d9661a; --cf2: #a1440c; --cs: #ee8433; }  /* saffron */
-.promise-cloud.k5, .pm-item.k5 { --ct: #f387c2; --cf: #c2257f; --cf2: #8a145a; --cs: #e04a9d; }  /* rani pink */
+.promise-cloud.k0, .pm-item.k0 { --ct: #f4c2cf; --cf: #d9849b; --cf2: #b85c77; --cs: #e7a0b4; }  /* soft rose */
+.promise-cloud.k1, .pm-item.k1 { --ct: #c9e2f4; --cf: #7fb0d9; --cf2: #5a8fbf; --cs: #9cc4e6; }  /* soft peacock blue */
+.promise-cloud.k2, .pm-item.k2 { --ct: #f8d9b6; --cf: #e8a46a; --cf2: #c98146; --cs: #f0bb8a; }  /* soft saffron */
+.promise-cloud.k3, .pm-item.k3 { --ct: #e0d3f4; --cf: #a98bd6; --cf2: #8767b8; --cs: #c0a8e6; }  /* soft royal purple */
+.promise-cloud.k4, .pm-item.k4 { --ct: #c8eada; --cf: #78bf98; --cf2: #559f79; --cs: #98d2b2; }  /* soft emerald */
+.promise-cloud.k5, .pm-item.k5 { --ct: #f6cde4; --cf: #d987b6; --cf2: #b96398; --cs: #e8a6cb; }  /* soft rani pink */
+/* D160: eight clouds, eight different colours; soft silky mid-tones so they do not outshine the pictures below */
+.promise-cloud.k6, .pm-item.k6 { --ct: #c4eaea; --cf: #6fc0c2; --cf2: #4c9ea1; --cs: #92d3d4; }  /* soft turquoise */
+.promise-cloud.k7, .pm-item.k7 { --ct: #f3e3b8; --cf: #d2ae5e; --cf2: #ae8a3d; --cs: #e2c47e; }  /* soft gold */
 .promise-cloud .spark { color: #fff7d6; }
 /* the read-more box */
 .promise-more { width: min(460px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 18px; overflow: hidden;
@@ -1323,16 +1326,23 @@ body.home .hero-centre .md-logo { margin: -6px auto -4px; }
 .md-logo .md-w { opacity: .28; animation: md-w 12s ease-in-out infinite; }
 .md-logo .md-2 { animation-delay: 2.2s; } .md-logo .md-3 { animation-delay: 4.4s; } .md-logo .md-4 { animation-delay: 6.6s; }
 @keyframes md-w { 0% { opacity: .28; } 4%, 14% { opacity: 1; } 20%, 100% { opacity: .28; } }
+/* D160: the centre shows P K B S one at a time, each with its word under it, then PKBS (12 s, same beat as the wheel) */
+.md-logo .md-c1 { opacity: 0; animation: md-c1 12s ease-in-out infinite; }
+@keyframes md-c1 { 0% { opacity: 0; } 2.00%, 15.50% { opacity: 1; } 18.30%, 100% { opacity: 0; } }
+.md-logo .md-c2 { opacity: 0; animation: md-c2 12s ease-in-out infinite; }
+@keyframes md-c2 { 0%, 18.33% { opacity: 0; } 20.33%, 33.83% { opacity: 1; } 36.63%, 100% { opacity: 0; } }
+.md-logo .md-c3 { opacity: 0; animation: md-c3 12s ease-in-out infinite; }
+@keyframes md-c3 { 0%, 36.66% { opacity: 0; } 38.66%, 52.16% { opacity: 1; } 54.96%, 100% { opacity: 0; } }
+.md-logo .md-c4 { opacity: 0; animation: md-c4 12s ease-in-out infinite; }
+@keyframes md-c4 { 0%, 54.99% { opacity: 0; } 56.99%, 70.49% { opacity: 1; } 73.29%, 100% { opacity: 0; } }
 .md-logo .md-pk { opacity: 0; transform-origin: 300px 290px; animation: md-pk 12s ease-in-out infinite; }
-@keyframes md-pk { 0%, 72% { opacity: 0; transform: scale(.92); } 80%, 96% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-.md-logo .md-p { animation: md-p 12s ease-in-out infinite; }
-@keyframes md-p { 0%, 66% { opacity: 1; filter: url(#mdGlow); } 72%, 100% { opacity: 0; } }
+@keyframes md-pk { 0%, 73% { opacity: 0; transform: scale(.9); } 77%, 97% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 .md-logo .md-star { animation: md-star 2.4s ease-in-out infinite; }
 @keyframes md-star { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
 @media (max-width: 899px) { body.home .hero-centre .md-logo { width: min(330px, 86vw); } }
 @media (prefers-reduced-motion: reduce) {
   .md-logo .md-wheel, .md-logo .md-petals, .md-logo .md-star { animation: none; }
-  .md-logo .md-w { animation: none; opacity: 1; } .md-logo .md-p { animation: none; opacity: 0; }
+  .md-logo .md-w { animation: none; opacity: 1; } .md-logo .md-c { animation: none; opacity: 0; }
   .md-logo .md-pk { animation: none; opacity: 1; }
 }
 
@@ -1351,3 +1361,79 @@ body.home .hero-centre .tagline-en { margin-top: 4px; }
 /* D159: the card grows with its content (bigger logo, Google button) instead of cutting the sign-in box off */
 body.home .hero-card { height: auto; min-height: max(600px, calc(100vh - 246px)); max-height: none; }
 @media (max-width: 899px) { body.home .hero-card { min-height: 0; } }
+
+/* D160: paper-clip note "Select one and log in" above the two home choices; slides in, wiggles, then fades */
+.hl-mode { position: relative; }
+.hl-clip { position: absolute; left: 50%; bottom: calc(100% + 10px); z-index: 5; white-space: nowrap;
+  padding: 6px 12px 6px 10px; border-radius: 4px; font-size: .78rem; font-weight: 800; color: #5a0a20;
+  background: linear-gradient(180deg, #fffdf3, #fdf0c8); border: 1px solid #e3c477;
+  box-shadow: 0 6px 14px rgba(40, 8, 14, .35); transform: translate(-50%, -8px) rotate(-3deg); opacity: 0;
+  transition: opacity .35s, transform .35s; pointer-events: none; }
+.hl-clip b { display: inline-block; transform: rotate(-30deg); margin-right: 2px; }
+.hl-clip::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -7px; border: 7px solid transparent;
+  border-top-color: #fdf0c8; }
+.hl-clip.on { opacity: 1; transform: translate(-50%, 0) rotate(-3deg); animation: hl-wiggle 1.6s ease-in-out .4s 3; }
+@keyframes hl-wiggle { 0%, 100% { transform: translate(-50%, 0) rotate(-3deg); } 50% { transform: translate(-50%, -4px) rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { .hl-clip.on { animation: none; } }
+
+/* D160: "Join free" (shorter, same as the top menu) and smaller buttons, both the same size, centred in their column */
+body.home .hero .hero-login .hl-grid .hl-go, body.home .hero .hero-login .hl-grid a.hl-join {
+  width: 72%; justify-self: center; height: 26px; line-height: 23px; font-size: .76rem; padding: 0 10px; }
+body.home .hero .hero-login .hl-grid .hl-go { line-height: 1; }
+@media (max-width: 520px) { body.home .hero .hero-login .hl-grid .hl-go, body.home .hero .hero-login .hl-grid a.hl-join { width: 100%; height: 30px; line-height: 27px; } }
+
+/* D161: the three approval levels, each in its own bright glowing colour */
+.stg { font-weight: 800; letter-spacing: .01em; white-space: nowrap; }
+.stg-sa { color: #e0162b; text-shadow: 0 0 6px rgba(255, 40, 60, .45); }        /* Super Admin: red */
+.stg-rm { color: #1546c4; text-shadow: 0 0 6px rgba(40, 100, 255, .45); }       /* Regional Manager: deep blue */
+.stg-sc { color: #0b8a3a; text-shadow: 0 0 6px rgba(20, 200, 90, .45); }        /* State Coordinator: deep green */
+.stg-you { color: #fff; background: linear-gradient(180deg, #ff3b55, #c8102e); padding: 1px 9px; border-radius: 999px;
+           box-shadow: 0 0 8px rgba(255, 40, 70, .55); text-shadow: none; }                   /* waiting for you */
+
+/* D161: compact "Add a service" box on Wedding services (staff): two short columns, small boxes */
+.add-svc { max-width: 460px; margin-top: 14px; padding: 12px 14px; }
+.add-svc h2 { margin: 0 0 8px; font-size: 1rem; }
+.add-svc .add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-bottom: 8px; }
+.add-svc label { display: flex; flex-direction: column; gap: 2px; margin: 0; font-size: .74rem; font-weight: 700; color: #6b3a2e; }
+.add-svc input, .add-svc select { width: 100%; max-width: none; height: 28px; padding: 0 8px; margin: 0; font-size: .8rem; }
+@media (max-width: 520px) { .add-svc .add-grid { grid-template-columns: 1fr; } }
+/* the box stands apart from the cream page: deep maroon frame and title band, a darker sand body */
+.add-svc { border: 2px solid #6e1424; border-radius: 12px; background: #f1dcc3; overflow: hidden; padding: 0 0 12px;
+           box-shadow: 0 6px 16px rgba(60, 10, 20, .18); }
+.add-svc h2 { margin: 0 0 10px; padding: 8px 14px; color: #fbe3a4; background: linear-gradient(180deg, #8a1c2b, #5e0a1e); }
+.add-svc .add-grid, .add-svc > .btn { margin-left: 14px; margin-right: 14px; }
+.add-svc input, .add-svc select { background: #fff; border: 1.5px solid #8a1c2b; border-radius: 7px; }
+.add-svc label { color: #4a0f1a; }
+.stg-mm { color: #b8560f; text-shadow: 0 0 6px rgba(255, 140, 40, .4); }        /* Matchmaker: saffron */
+.stg-x { color: inherit; }
+
+/* D161 site-wide: every boxed form (form.card.stack - staff tools on profiles, wedding pages, services) looks the same:
+   a deep maroon frame, a darker sand body so it does not melt into the cream page, its title on a maroon band,
+   and short boxes instead of full-width ones. */
+form.card.stack { max-width: 560px; border: 2px solid #6e1424; border-radius: 12px; background: #f1dcc3;
+                  box-shadow: 0 6px 16px rgba(60, 10, 20, .16); padding: 0 16px 14px; overflow: hidden; }
+form.card.stack > h2:first-of-type, form.card.stack > h3:first-of-type {
+  margin: 0 -16px 10px; padding: 8px 16px; font-size: 1rem; color: #fbe3a4; background: linear-gradient(180deg, #8a1c2b, #5e0a1e); }
+form.card.stack > input[type=hidden]:first-child + h2, form.card.stack > input[type=hidden]:first-child + h3 { margin-top: 0; }
+form.card.stack input:not([type=checkbox]):not([type=radio]):not([type=hidden]), form.card.stack select {
+  max-width: 340px; height: 30px; padding: 0 8px; font-size: .84rem; background: #fff; border: 1.5px solid #8a1c2b; border-radius: 7px; }
+form.card.stack textarea { max-width: 100%; background: #fff; border: 1.5px solid #8a1c2b; border-radius: 7px; font-size: .84rem; }
+form.card.stack label { color: #4a0f1a; font-weight: 600; }
+/* thick frame on every such form; the Add a service box about half its old size */
+form.card.stack, .add-svc { border-width: 3px; }
+.add-svc { max-width: 540px; }
+.add-svc input, .add-svc select { height: 30px; }
+/* centred on the page */
+.add-svc, form.card.stack[style*="max-width"] { margin-left: auto; margin-right: auto; }
+.svc-wait { text-align: center; }
+
+/* D161: left-menu group headers (Finance Portal, Wedding Portal, Geo Portal ...) in a thick, glowing royal blue,
+   so they stand apart from the reddish links inside them */
+:root { --nav-head: #1c3fa8; }
+.staff-menu .mgrp > summary, .staff-menu .msub > summary, .admin-side .admin-groups .grp > b {
+  color: var(--nav-head); font-weight: 900; font-size: 1.02em; text-shadow: 0 0 6px rgba(60, 110, 255, .35); }
+.staff-menu .mgrp > summary::after { color: var(--nav-head); }
+.staff-menu .mgrp[open] > summary { color: #13308a; }
+/* D161: the State / Kind pickers above lists are short boxes, not half the page wide */
+.pick-box { flex: 0 1 230px; max-width: 230px; }
+.pick-box input, .pick-box select { width: 100%; height: 30px; font-size: .84rem; }
