@@ -239,7 +239,7 @@
     <div class="facts">
       <div><b>{{ t('Age') }}</b>{{ age }}</div><div><b>{{ t('Height') }}</b>{{ C.height_label(p.height_cm) }}</div>
       <div><b>{{ t('Marital status') }}</b>{{ p.marital_status or '' }}</div><div><b>{{ t('Lives in') }}</b>{{ p.city or '' }}{% if p.state %}, {{ p.state }}{% endif %}</div>
-      <div><b>{{ t('Religion') }}</b>{{ p.religion or '' }}</div><div><b>{{ t('Community') }}</b>{{ p.community or '' }}{% if p.community_no_bar %} (no bar){% endif %}</div>
+      <div><b>{{ t('Community') }}</b>{{ p.community or '' }}{% if p.community_no_bar %} (no bar){% endif %}</div>
       <div><b>{{ t('Mother tongue') }}</b>{{ p.mother_tongue or '' }}</div>{% if heritage %}<div><b>{{ t('Heritage') }}</b>{{ heritage }}</div>{% endif %}<div><b>{{ t('Residency') }}</b>{{ p.residency or '' }}</div>
       <div><b>{{ t('Education') }}</b>{{ p.education or '' }}{% if p.education_field %}, {{ p.education_field }}{% endif %}</div><div><b>{{ t('Profession') }}</b>{{ p.profession or '' }}</div>
       <div><b>{{ t('Income') }}</b>{{ p.income or '' }}</div><div><b>{{ t('Diet') }}</b>{{ p.diet or '' }}</div>

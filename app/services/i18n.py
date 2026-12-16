@@ -401,7 +401,7 @@ TE = {
     'One payment, no auto-renew.': 'ఒక్కసారే చెల్లింపు, ఆటోమేటిక్‌గా మళ్ళీ కట్టదు.',
     'How PKBS works': 'PKBS ఎలా పనిచేస్తుంది',
     'Meet the right match': 'సరైన జోడీని కలవండి',
-    'Matches that fit your wishes and theirs, both ways. Search by state, language, religion, community and more.': 'ఇరువైపులా కోరికలకు సరిపోయే జోడీలు. రాష్ట్రం, భాష, మతం, కులం ఇంకా వాటితో వెతకండి.',
+    'Matches that fit your wishes and theirs, both ways. Search by state, language, community and more.': 'ఇరువైపులా కోరికలకు సరిపోయే జోడీలు. రాష్ట్రం, భాష, మతం, కులం ఇంకా వాటితో వెతకండి.',
     'Families together': 'కుటుంబాలు కలిసి',
     'Parents, brothers and sisters can create and manage a profile. Family details and values sit right on the profile.': 'తల్లిదండ్రులు, అన్నదమ్ములు, అక్కచెల్లెళ్ళు ప్రొఫైల్ తెరిచి చూసుకోవచ్చు. కుటుంబ వివరాలు, విలువలు ప్రొఫైల్\u200cలోనే ఉంటాయి.',
     'Relationships, safely': 'భద్రంగా బంధుత్వాలు',

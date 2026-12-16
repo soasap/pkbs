@@ -7,7 +7,7 @@
     <h2>{{ t('Search') }}</h2>
     <label>{{ t('Age from / to') }}</label>
     <div class="row"><input type="number" name="age_min" min="18" max="90" value="{{ f.age_min or '' }}" style="width:45%" aria-label="Age from"><input type="number" name="age_max" min="18" max="90" value="{{ f.age_max or '' }}" style="width:45%" aria-label="Age to"></div>
-    {% for key, label, opts in [('religion','Religion',C.RELIGIONS),('mother_tongue','Mother tongue',C.TONGUES),('state','State',C.US_STATES + C.INDIA_STATES),('marital_status','Marital status',C.MARITAL),('education_min','Education at least',C.EDUCATION),('diet','Diet',C.DIET),('residency','Residency',C.RESIDENCY)] %}
+    {% for key, label, opts in [('mother_tongue','Mother tongue',C.TONGUES),('state','State',C.US_STATES + C.INDIA_STATES),('marital_status','Marital status',C.MARITAL),('education_min','Education at least',C.EDUCATION),('diet','Diet',C.DIET),('residency','Residency',C.RESIDENCY)] %}
       <label for="f_{{ key }}">{{ t(label) }}</label><select id="f_{{ key }}" name="{{ key }}"><option value="">{{ t('Any') }}</option>{% for o in opts %}<option value="{{ o }}" {{ 'selected' if f[key] == o }}>{{ t(o) }}</option>{% endfor %}</select>
     {% endfor %}
     <label for="f_comm">{{ t('Community') }}</label><input id="f_comm" type="text" name="community" value="{{ f.community or '' }}" maxlength="40">

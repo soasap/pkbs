@@ -17,7 +17,6 @@ STEPS = {
         ("marital_status", "Marital status", "select", C.MARITAL, True),
         ("has_children", "Children", "select", C.CHILDREN, False),
         ("mother_tongue", "Mother tongue", "select", C.TONGUES, True),
-        ("religion", "Religion", "select", C.RELIGIONS, True),
         ("community", "Caste", "caste", C.CASTES, True),
         ("sub_caste", "Sub-caste (optional)", "text", None, False),
         ("community_no_bar", "Community no bar (open to all communities)", "check", None, False),
@@ -104,7 +103,6 @@ STEPS = {
         ("pref_height_min", "Height from", "height", None, False),
         ("pref_height_max", "Height to", "height", None, False),
         ("pref_marital", "Marital status", "multi", C.MARITAL, False),
-        ("pref_religions", "Religion", "multi", C.RELIGIONS, False),
         ("pref_tongues", "Mother tongue", "multi", C.TONGUES, False),
         ("pref_states", "Lives in (states)", "multi", C.US_STATES, False),
         ("pref_education", "Education at least", "select", C.EDUCATION, False),
@@ -172,11 +170,7 @@ def clean(step: str, form) -> tuple[dict, list]:
             values[col + "_married"] = str(sum(1 for r in rows if r.endswith(":Married"))) if raw else None
             values[col] = raw or None
             continue
-        if kind == "caste":                      # D165: from the list, or Other + typed in; only for Hindu families
-            if form.get("religion") is not None and (form.get("religion") or "") not in C.CASTE_RELIGIONS \
-                    and col == "community":
-                values[col] = None               # another religion: no caste asked
-                continue
+        if kind == "caste":                      # D166: from the list, or Other + typed in (any family, any faith)
             if raw == C.CASTE_OTHER:
                 raw = (form.get(col + "_other") or "").strip()[:TEXT_LIMITS.get(col, 80)]
                 if not raw:
@@ -199,8 +193,7 @@ def clean(step: str, form) -> tuple[dict, list]:
                 raw = None
         else:
             raw = raw[:TEXT_LIMITS.get(col, 80)] or None
-        if required and not raw and not (kind == "caste" and col == "community"
-                                         and (form.get("religion") or "") not in C.CASTE_RELIGIONS):
+        if required and not raw:
             problems.append(f"Please fill in: {label.split(' (')[0]}.")
         values[col] = raw
     for col in ("about_family", "pref_about"):

@@ -115,10 +115,10 @@ can_see_contact = can_talk
 
 # ---------- completeness ----------
 FIELDS_FOR_SCORE = ["first_name", "last_name", "birth_date", "height_cm", "marital_status", "mother_tongue",
-                    "religion", "city", "state", "residency", "education", "profession", "income", "diet",
+                    "city", "state", "residency", "education", "profession", "income", "diet",
                     "family_type", "about", "pref_age_min", "pref_age_max"]
 REQUIRED_TO_SUBMIT = ["first_name", "last_name", "gender", "birth_date", "height_cm", "marital_status",
-                      "mother_tongue", "religion", "city", "state", "education", "profession", "about"]
+                      "mother_tongue", "community", "city", "state", "education", "profession", "about"]
 
 
 def completeness(p, has_photo: bool) -> int:
@@ -156,7 +156,7 @@ def search(viewer, f: dict, page: int = 1):
     if youngest:
         where.append("p.birth_date <= ?")
         params.append(youngest.isoformat())
-    for key, col in [("religion", "religion"), ("mother_tongue", "mother_tongue"), ("state", "state"),
+    for key, col in [("mother_tongue", "mother_tongue"), ("state", "state"),
                      ("marital_status", "marital_status"), ("diet", "diet"), ("residency", "residency")]:
         val = f.get(key)
         if val:
@@ -205,7 +205,7 @@ def fits(prefs: dict, other: dict) -> bool:
         return False
     if prefs.get("pref_height_max") and h and h > prefs["pref_height_max"]:
         return False
-    for pref, col in [("pref_religions", "religion"), ("pref_tongues", "mother_tongue"),
+    for pref, col in [("pref_tongues", "mother_tongue"),
                       ("pref_marital", "marital_status"), ("pref_states", "state")]:
         allowed = _split(prefs.get(pref))
         if allowed and other.get(col) not in allowed:
@@ -250,7 +250,7 @@ def is_spotlight(p) -> bool:
 def card(p) -> dict:
     """Short facts for a profile card."""
     bits = [f"{age(p)} yrs" if age(p) else "", choices.height_label(p.get("height_cm")).split(" (")[0],
-            p.get("religion") or "", p.get("mother_tongue") or ""]
+            p.get("community") or "", p.get("mother_tongue") or ""]
     where = ", ".join(x for x in [p.get("city"), p.get("state")] if x)
     return {"id": p["user_id"], "name": display_name(p), "line1": " · ".join(b for b in bits if b),
             "line2": " · ".join(x for x in [p.get("profession"), where] if x),

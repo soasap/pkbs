@@ -5,7 +5,7 @@
      cstate    states of the country chosen in another field (India or United States)
      siblings  how many, then a row for each: Elder / Younger, Married / Not married
    Working status: profession, employer, work city and income are hidden for "Not working" and "Student".
-   D165: caste, sub-caste, community no bar and gothram show (and caste is required) only when the religion is Hindu.
+   D166: no Religion box; caste is required for everyone (list, or Other + typed in).
    Country / state / city boxes have the browser's address autofill switched off (it filled wrong values). #}
 {% extends "base.html" %}{% block title %}My profile{% endblock %}
 
@@ -16,8 +16,7 @@
   {% set val = p[col] %}
   {% set nofill = 'autocomplete=pkbs-no-autofill' if col in place_fields else '' %}
   {% set work = col in work_fields %}
-  {% set castey = col in ('community', 'sub_caste', 'community_no_bar', 'gothram') %}
-  <div class="fld"{% if work %} data-work{% if p.employed_in in C.NOT_WORKING %} hidden{% endif %}{% endif %}{% if castey %} data-caste{% if p.religion and p.religion not in C.CASTE_RELIGIONS %} hidden{% endif %}{% endif %}>
+  <div class="fld"{% if work %} data-work{% if p.employed_in in C.NOT_WORKING %} hidden{% endif %}{% endif %}>
   {% if kind == 'check' %}
     <label class="check"><input type="checkbox" name="{{ col }}" value="1" {{ 'checked' if val }}> {{ t(label) }}</label>
   {% else %}
@@ -105,16 +104,6 @@
 
 <script>
 (function () {
-  /* D165: caste boxes only for Hindu families; for any other religion they hide and are not required */
-  var rel = document.getElementById("religion"), casteReligions = {{ C.CASTE_RELIGIONS|tojson }};
-  if (rel) rel.addEventListener("change", function () {
-    var on = !rel.value || casteReligions.indexOf(rel.value) >= 0;
-    document.querySelectorAll("[data-caste]").forEach(function (f) {
-      f.hidden = !on;
-      var c = f.querySelector("select#community");
-      if (c) c.required = on;
-    });
-  });
   /* Working status: hide profession, employer, work city and income for "Not working" and "Student" */
   var ws = document.getElementById("employed_in");
   if (ws) ws.addEventListener("change", function () {

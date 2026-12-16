@@ -6,6 +6,7 @@ MARITAL = ["Never married", "Divorced", "Widowed", "Awaiting divorce", "Annulled
 CHILDREN = ["No", "Yes, living with me", "Yes, not living with me"]
 TONGUES = ["Assamese", "Bengali", "English", "Gujarati", "Hindi", "Kannada", "Kashmiri", "Konkani", "Malayalam",
            "Marathi", "Marwari", "Odia", "Punjabi", "Rajasthani", "Sindhi", "Tamil", "Telugu", "Tulu", "Urdu", "Other"]
+# D166: no longer asked on the profile or used in search; kept only to read older profiles
 RELIGIONS = ["Hindu", "Muslim", "Christian", "Sikh", "Jain", "Buddhist", "Parsi", "Jewish", "Spiritual",
              "No religion", "Other"]
 US_STATES = ["Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware",
@@ -80,8 +81,8 @@ def height_label(cm) -> str:
     inches = round(int(cm) / 2.54)
     return f"{inches // 12}'{inches % 12}\" ({cm} cm)"
 
-# Caste (D67, D165). Asked only when the religion is Hindu (then required); for every other religion the caste
-# boxes are hidden and not needed. "Other" lets the family type their own.
+# Caste (D67, D165, D166). Required. There is no Religion box (D166: PKBS is for Hindu Telugu families); a family
+# of any other faith or community chooses "Other" and types what they want to show.
 # D165: Telugu communities of Andhra Pradesh and Telangana, A to Z ("Prefer not to say" last). When Karnataka,
 # Tamil Nadu and Kerala communities open, their castes and sub-divisions are added the same way.
 CASTES = sorted([
@@ -92,7 +93,6 @@ CASTES = sorted([
     "Nayi Brahmin", "Ontari", "Padmashali", "Perika", "Rajaka / Chakali", "Reddy", "Sagara / Uppara", "Settibalija",
     "Telaga", "Turpu Kapu", "Vadabalija", "Vaddera", "Velama", "Viswabrahmin / Vishwakarma",
 ]) + ["Prefer not to say"]
-CASTE_RELIGIONS = ["Hindu"]      # caste is asked (and required) only for these religions
 CASTE_OTHER = "Other"
 
 # Where you live (D68): United States or India; the State list follows the country picked.

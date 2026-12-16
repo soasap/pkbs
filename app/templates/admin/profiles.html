@@ -7,7 +7,7 @@
 <div class="card" style="margin-bottom:12px">
   <p><b><a href="{{ url_for('profile.view', uid=r.user_id) }}">{{ r.first_name }} {{ r.last_name }}</a></b> · {{ r.ref }} · {{ r.gender }}, {{ r.age }} · {{ r.city }}, {{ r.state }}
     {% if not r.email_verified %}<span class="pill warn">Email not confirmed</span>{% endif %}</p>
-  <p class="small muted">{{ r.profession }} · {{ r.education }} · {{ r.religion }} · {{ r.mother_tongue }}</p>
+  <p class="small muted">{{ r.profession }} · {{ r.education }} · {{ r.community or '' }} · {{ r.mother_tongue }}</p>
   <p class="small" style="white-space:pre-line">{{ r.about }}</p>
   <div class="row">
     <form method="post" action="{{ url_for('admin.decide_profile', uid=r.user_id, decision='approve') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small">Approve</button></form>

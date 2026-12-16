@@ -39,7 +39,7 @@ def _cards(rows):
 
 
 # ---------- search and suggested matches ----------
-SEARCH_KEYS = ["age_min", "age_max", "religion", "mother_tongue", "state", "marital_status", "education_min",
+SEARCH_KEYS = ["age_min", "age_max", "mother_tongue", "state", "marital_status", "education_min",
                "diet", "residency", "community", "with_photo", "sort"]
 SAVED_MAX = 5
 
